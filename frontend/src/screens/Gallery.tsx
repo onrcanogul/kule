@@ -1,7 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { createFakeBackend } from '../backend.fake';
 import { Button, Dot, Kbd, Marker, Pane, ProgressBar, Segments, StatusText, Stepper, Switch } from '../components/primitives';
 import { t } from '../i18n/tr';
 import type { StatusLike } from '../lib/status';
+import { createStore } from '../store';
+import { MainWindow } from './MainWindow';
+import { samples } from './samples';
 
 const NOW = new Date('2026-12-27T11:04:00Z');
 
@@ -19,6 +23,19 @@ export const GALLERY_STATES: StatusLike[] = [
   { status: 'queued', stale: false },
   { status: 'blocked', stale: false },
 ];
+
+// GalleryScreen shows one sample full size, at #/gallery/<name>/<selected task>.
+export function GalleryScreen({ path }: { path: string }) {
+  const [name, select] = path.split('/');
+  const snapshot = samples[name] ?? samples.main;
+  const store = useMemo(() => createStore(createFakeBackend(snapshot)), [snapshot]);
+  useEffect(() => {
+    const off = store.connect();
+    if (select) void Promise.resolve().then(() => setTimeout(() => store.select(select)));
+    return off;
+  }, [store, select]);
+  return <MainWindow store={store} fixedNow={new Date(snapshot.generatedAt)} />;
+}
 
 export function Gallery() {
   const [on, setOn] = useState(true);
@@ -47,6 +64,11 @@ export function Gallery() {
           <Dot color="var(--ok)">dot</Dot>
         </div>
         <Button variant="primary" block hint="enter">block</Button>
+      </Pane>
+      <Pane title={t('gallery.screens')}>
+        <div className="gallery-row">
+          {Object.keys(samples).map((name) => <a key={name} className="accent" href={`#/gallery/${name}`}>{name}</a>)}
+        </div>
       </Pane>
     </main>
   );

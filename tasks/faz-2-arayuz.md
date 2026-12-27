@@ -23,7 +23,7 @@ Her görevde ekran görüntüsüyle karşılaştır: `design/ana-pencere.png`. �
 - **Not:** `Button` dört görünüm taşır: `primary`, `plain`, `outline` (sıra sende satırı), `quiet`.
 
 ### 2b · Ana pencere, örnek veriyle
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 2a
 - **Dal:** `task/2b-main-static`
 - **Oku:** `docs/06-arayuz.md` (ana pencere, alt çubuk, daralma)
@@ -37,7 +37,7 @@ Her görevde ekran görüntüsüyle karşılaştır: `design/ana-pencere.png`. �
   - 1100px ve 760px genişliklerde `docs/06`'daki daralma kuralları çalışır; hiçbir metin taşmaz ya da kesilmez (başlıktaki `…` dışında).
   - Her kart türü (olağan, seçili, kesikli) ve her bağlantı türü (düz, kesikli) doğru çizilir.
 - **Doğrula:** `cd frontend && npm test -- --run && npm run build`
-- **Not:**
+- **Not:** Ana pencere 1360, 1100 ve 760 genişliklerinde tarayıcıda `design/ana-pencere.png` ile karşılaştırıldı. Farklar: sıra sende listesi en eskiden başlar (K-09), izin görevinde `terminalde sor` düğmesi var. 1100px'te kart sütunları 202px'in altına inmez, panel yatay kayar; yoksa durum metni kesiliyordu. 2c ile birlikte yazıldı.
 
 ### 2c · Etkileşim ve klavye
 - **Durum:** bekliyor

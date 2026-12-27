@@ -1,0 +1,35 @@
+import { t } from '../i18n/tr';
+import { counts } from '../lib/tasks';
+import type { UiState } from '../store';
+import type { PlanSnapshot } from '../types/snapshot';
+import { Kbd } from './primitives';
+
+export function StatusBar({ snapshot, ui }: { snapshot: PlanSnapshot; ui: UiState }) {
+  const c = counts(snapshot);
+  const parts = [
+    { n: c.total, label: t('bar.total'), color: 'var(--text)' },
+    { n: c.done, label: t('bar.done'), color: 'var(--ok)' },
+    { n: c.attention, label: t('bar.attention'), color: 'var(--accent)' },
+    { n: c.running, label: t('bar.running'), color: 'var(--run)' },
+    { n: c.waiting, label: t('bar.waiting') },
+  ];
+  return (
+    <footer className="bar">
+      {ui.error || ui.notice ? (
+        <span role="alert" className="bar-message" data-error={!!ui.error}>{ui.error ?? ui.notice}</span>
+      ) : (
+        <span>
+          {parts.map((p, i) => (
+            <span key={p.label}>{i > 0 && ' · '}<span style={{ color: p.color }}>{p.n}</span> {p.label}</span>
+          ))}
+        </span>
+      )}
+      <span className="bar-keys">
+        <span><Kbd>j</Kbd> <Kbd>k</Kbd> {t('bar.move')}</span>
+        <span><Kbd>{t('key.enter')}</Kbd> {t('bar.open')}</span>
+        <span><Kbd>{t('key.space')}</Kbd> {t('bar.pause')}</span>
+        <span><Kbd>?</Kbd> {t('bar.help')}</span>
+      </span>
+    </footer>
+  );
+}

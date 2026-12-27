@@ -10,5 +10,5 @@ export default defineConfig({
   },
   build: { target: 'safari15', chunkSizeWarningLimit: 1000 },
   plugins: [react()],
-  test: { environment: 'jsdom', setupFiles: './src/test-setup.ts', css: false },
+  test: { environment: 'jsdom', env: { TZ: 'Europe/Istanbul' }, setupFiles: './src/test-setup.ts', css: false },
 });

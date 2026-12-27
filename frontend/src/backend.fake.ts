@@ -1,0 +1,40 @@
+import type { Backend } from './backend';
+import type { PlanSnapshot } from './types/snapshot';
+
+// createFakeBackend serves a fixed snapshot. Plan controls change it locally;
+// everything else is only logged.
+export function createFakeBackend(initial: PlanSnapshot, log: (...args: unknown[]) => void = console.log): Backend {
+  let snap = initial;
+  const listeners = new Set<(s: PlanSnapshot) => void>();
+  const setPlan = async (patch: Partial<PlanSnapshot['plan']>) => {
+    snap = { ...snap, plan: { ...snap.plan, ...patch } };
+    listeners.forEach((fn) => fn(snap));
+  };
+  const note = (name: string) => async (...args: unknown[]) => log(name, ...args);
+  return {
+    getSnapshot: async () => snap,
+    onSnapshot: (fn) => {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    onSelect: () => () => {},
+    act: note('act'),
+    getTaskText: async (_, kind) => (kind === 'log' ? '--- FAIL: TestDaily\n--- FAIL: TestEmpty\nFAIL\n' : '--- a/x.go\n+++ b/x.go\n@@ -1,2 +1,2 @@\n package x\n-old\n+new\n'),
+    getTaskEvents: async () => [],
+    setMaxParallel: (maxParallel) => setPlan({ maxParallel }),
+    setAutoAdvance: (autoAdvance) => setPlan({ autoAdvance }),
+    setRunState: (runState) => setPlan({ runState }),
+    editPlan: note('editPlan'),
+    createPlan: note('createPlan'),
+    trustCommands: note('trustCommands'),
+    addProject: note('addProject'),
+    openProject: note('openProject'),
+    removeProject: note('removeProject'),
+    bindSession: note('bindSession'),
+    installHooks: async (agent) => { log('installHooks', agent); return ''; },
+    uninstallHooks: async (agent) => { log('uninstallHooks', agent); return ''; },
+    linkKulectl: async () => { log('linkKulectl'); return ''; },
+    tryNextPort: note('tryNextPort'),
+    showMain: note('showMain'),
+  };
+}

@@ -1,0 +1,60 @@
+import { useEffect, useRef } from 'react';
+import { AgentsPane } from '../components/AgentsPane';
+import { AttentionPane } from '../components/AttentionPane';
+import { BoardPane } from '../components/BoardPane';
+import { HelpPane } from '../components/HelpPane';
+import { PlanPane } from '../components/PlanPane';
+import { ProblemPane } from '../components/ProblemPane';
+import { StatusBar } from '../components/StatusBar';
+import { TaskDetailPane } from '../components/TaskDetailPane';
+import { TopBar } from '../components/TopBar';
+import { ViewerPane } from '../components/ViewerPane';
+import { useKeyboard } from '../keyboard';
+import { selectedTask, useNow, useStore, type Store } from '../store';
+
+export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date }) {
+  const ui = useStore(store);
+  const { snapshot } = ui;
+  const now = useNow(snapshot, fixedNow);
+  const search = useRef<HTMLInputElement>(null);
+  useKeyboard(store, search);
+  useEffect(() => {
+    document.querySelector(`[data-card="${CSS.escape(ui.selected ?? '')}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [ui.selected]);
+
+  if (!snapshot) return <main className="window" aria-busy="true" />;
+  const { problem } = snapshot;
+  const task = selectedTask(ui);
+  const common = { snapshot, store, ui, now };
+  const hasPlan = snapshot.phases.length > 0;
+  return (
+    <div className="window">
+      <TopBar
+        snapshot={snapshot}
+        query={ui.query}
+        onSearch={store.search}
+        searchRef={search}
+        project={<span className="project-name">{snapshot.project.name}</span>}
+      />
+      {problem ? <ProblemPane snapshot={snapshot} problem={problem} store={store} /> : <PlanPane snapshot={snapshot} store={store} />}
+      {hasPlan && (
+        <div className="columns">
+          <main className="column">
+            <AttentionPane {...common} />
+            <BoardPane {...common} />
+          </main>
+          <div className="column">
+            {ui.viewer ? <ViewerPane viewer={ui.viewer} onClose={store.closeViewer} /> : (
+              <>
+                <AgentsPane {...common} />
+                {task && <TaskDetailPane {...common} task={task} />}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+      <StatusBar snapshot={snapshot} ui={ui} />
+      {ui.help && <HelpPane onClose={() => store.toggleHelp(false)} />}
+    </div>
+  );
+}

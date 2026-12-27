@@ -1,0 +1,27 @@
+import type { ActionId, AgentName, PlanSnapshot, RunState, TaskEvent } from './types/snapshot';
+
+// Backend is everything the UI may ask of the Go side. The live one talks to
+// Wails; tests and the gallery use createFakeBackend.
+export interface Backend {
+  getSnapshot(): Promise<PlanSnapshot>;
+  onSnapshot(fn: (snap: PlanSnapshot) => void): () => void;
+  onSelect(fn: (taskKey: string) => void): () => void;
+  act(taskKey: string, action: ActionId): Promise<void>;
+  getTaskText(taskKey: string, kind: 'diff' | 'log'): Promise<string>;
+  getTaskEvents(taskKey: string, limit: number): Promise<TaskEvent[]>;
+  setMaxParallel(n: number): Promise<void>;
+  setAutoAdvance(on: boolean): Promise<void>;
+  setRunState(state: Exclude<RunState, 'idle'>): Promise<void>;
+  editPlan(): Promise<void>;
+  createPlan(): Promise<void>;
+  trustCommands(): Promise<void>;
+  addProject(): Promise<void>;
+  openProject(path: string): Promise<void>;
+  removeProject(path: string): Promise<void>;
+  bindSession(id: number, taskKey: string): Promise<void>;
+  installHooks(agent: AgentName): Promise<string>;
+  uninstallHooks(agent: AgentName): Promise<string>;
+  linkKulectl(): Promise<string>;
+  tryNextPort(): Promise<void>;
+  showMain(taskKey: string): Promise<void>;
+}

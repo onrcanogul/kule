@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { t } from './i18n/tr';
-import { Gallery } from './screens/Gallery';
+import { Gallery, GalleryScreen } from './screens/Gallery';
 
 function useHash(): string {
   const [hash, setHash] = useState(window.location.hash);
@@ -15,5 +14,5 @@ function useHash(): string {
 export function App() {
   const hash = useHash();
   if (hash === '#/gallery') return <Gallery />;
-  return <main>{t('app.name')}</main>;
+  return <GalleryScreen path={hash.replace('#/gallery/', '')} />;
 }
