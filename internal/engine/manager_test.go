@@ -1,0 +1,316 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"kule/internal/collector"
+	"kule/internal/snapshot"
+	"kule/internal/state"
+	"kule/internal/store"
+)
+
+// managedBy starts an engine whose manager answers with say, and one session
+// outside the plan.
+func managedBy(t *testing.T, say func(question string) (string, error)) (*fixture, store.Session) {
+	t.Helper()
+	before := listenSettle
+	listenSettle = 0
+	t.Cleanup(func() { listenSettle = before })
+	f := start(t, testPlan)
+	f.run.set(func() {
+		f.run.prints = "codex-cli 1"
+		f.run.answers = func(_, question string) (string, error) {
+			answer, err := say(question)
+			if err != nil {
+				return "", err
+			}
+			text, _ := json.Marshal(answer)
+			return `{"type":"thread.started","thread_id":"t1"}` + "\n" + `{"type":"item.completed","item":{"type":"agent_message","text":` + string(text) + `}}`, nil
+		}
+	})
+	return f, f.outside("s-one")
+}
+
+func (f *fixture) outside(id string) store.Session {
+	f.t.Helper()
+	x, err := f.store.SaveSession(store.Session{Agent: "claude", AgentSession: id, Cwd: f.repo, StartedAt: f.now()})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	if err := f.store.SeeSession(x.ID, "", state.Running, "", f.now()); err != nil {
+		f.t.Fatal(err)
+	}
+	return x
+}
+
+// ends is what the engine does when a session's turn is over.
+func (f *fixture) ends(id int64, reply string) {
+	f.t.Helper()
+	if err := f.store.SeeSession(id, "", state.Idle, "", f.now()); err != nil {
+		f.t.Fatal(err)
+	}
+	x, err := f.store.Session(id)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	if err := f.report(x, state.SessionDetail{Reply: reply}, state.Outcome{Kind: state.OutcomeDone, Text: reply}); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func (f *fixture) listens(ctx context.Context, id string) chan collector.Mail {
+	out := make(chan collector.Mail, 1)
+	body := sample(f.t, "claude/stop", map[string]any{"session_id": id, "cwd": f.repo})
+	go func() { out <- f.HandleListen(ctx, "claude", body) }()
+	return out
+}
+
+func (f *fixture) listening(id int64) {
+	f.t.Helper()
+	eventually(f.t, "the session to listen", func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		for _, b := range f.boxes {
+			if b.session == id {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+func (f *fixture) relays(kind, status string) []snapshot.Relay {
+	f.t.Helper()
+	out := []snapshot.Relay{}
+	if m := f.snap().Manager; m != nil {
+		for _, r := range m.Relays {
+			if r.Kind == kind && r.Status == status {
+				out = append(out, r)
+			}
+		}
+	}
+	return out
+}
+
+func (f *fixture) settled() {
+	f.t.Helper()
+	eventually(f.t, "the manager to finish", func() bool {
+		m := f.snap().Manager
+		return m != nil && m.AskedAt == ""
+	})
+}
+
+func message(id int64, text string) string {
+	return fmt.Sprintf(`{"note":"next step","messages":[{"session":"s%d","text":%q}]}`, id, text)
+}
+
+func answered(t *testing.T, mail chan collector.Mail) collector.Mail {
+	t.Helper()
+	select {
+	case m := <-mail:
+		return m
+	case <-time.After(5 * time.Second):
+		t.Fatal("no answer to the listening session")
+		return collector.Mail{}
+	}
+}
+
+func TestManagerMessageWaitsForApproval(t *testing.T) {
+	questions := make(chan string, 9)
+	var f *fixture
+	var x store.Session
+	f, x = managedBy(t, func(q string) (string, error) { questions <- q; return message(x.ID, "build the menu"), nil })
+	if err := f.ConnectManager("", "", " "); err == nil {
+		t.Error("a new manager needs to know about the project")
+	}
+	f.ends(x.ID, "nobody asked") // no manager yet
+	if err := f.ConnectManager("t1", "gm", "the game is called X"); err != nil {
+		t.Fatal(err)
+	}
+	if q := <-questions; !strings.Contains(q, "the game is called X") || strings.Contains(q, "nobody asked") || !strings.Contains(q, sessionMark(x.ID)+" |") {
+		t.Errorf("%s", q)
+	}
+	f.settled()
+	mail := f.listens(t.Context(), "s-one")
+	f.listening(x.ID)
+	open := f.relays(store.RelayMessage, store.RelayProposed)
+	if len(open) != 1 || open[0].Text != "build the menu" || open[0].SessionName == "" || len(f.relays(store.RelayNote, store.RelayDone)) != 1 {
+		t.Fatalf("%+v", f.snap().Manager)
+	}
+	select {
+	case m := <-mail:
+		t.Fatalf("sent without approval: %+v", m)
+	case <-time.After(50 * time.Millisecond):
+	}
+	if err := f.AnswerRelay(open[0].ID, "send"); err != nil {
+		t.Fatal(err)
+	}
+	if m := answered(t, mail); !strings.HasSuffix(m.Text, "build the menu") {
+		t.Errorf("%+v", m)
+	}
+	if s, _ := f.store.Session(x.ID); s.Status != state.Running {
+		t.Errorf("%+v", s)
+	}
+	if err := f.AnswerRelay(open[0].ID, "send"); err == nil {
+		t.Error("sent twice")
+	}
+	f.ends(x.ID, "the menu is there")
+	if q := <-questions; !strings.Contains(q, "the menu is there") {
+		t.Errorf("%s", q)
+	}
+	f.settled()
+	open = f.relays(store.RelayMessage, store.RelayProposed)
+	if err := f.AnswerRelay(open[0].ID, "drop"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.TellManager("take a break"); err != nil {
+		t.Fatal(err)
+	}
+	if q := <-questions; !strings.Contains(q, "held back your message to "+sessionMark(x.ID)) || !strings.Contains(q, "take a break") {
+		t.Errorf("%s", q)
+	}
+}
+
+func TestAutomaticMessagesStopAfterAWhile(t *testing.T) {
+	var f *fixture
+	var x store.Session
+	f, x = managedBy(t, func(string) (string, error) { return message(x.ID, "go on"), nil })
+	if err := f.ConnectManager("t1", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	f.settled()
+	if err := f.AnswerRelay(f.relays(store.RelayMessage, store.RelayProposed)[0].ID, "drop"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SetManagerAuto(true); err != nil {
+		t.Fatal(err)
+	}
+	for i := range maxStreak {
+		mail := f.listens(t.Context(), "s-one")
+		f.listening(x.ID)
+		f.ends(x.ID, fmt.Sprintf("step %d", i))
+		if m := answered(t, mail); !strings.HasSuffix(m.Text, "go on") {
+			t.Fatalf("%d: %+v", i, m)
+		}
+		f.settled()
+	}
+	f.ends(x.ID, "one too many")
+	f.settled()
+	open := f.relays(store.RelayMessage, store.RelayProposed)
+	if len(open) != 1 {
+		t.Fatalf("%+v", f.snap().Manager.Relays)
+	}
+	if err := f.AnswerRelay(open[0].ID, "send"); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := f.store.AutoStreak(x.ID); err != nil || n != 0 {
+		t.Error(n, err)
+	}
+	// It was sent while nobody listened: the next turn's end picks it up.
+	if m := answered(t, f.listens(t.Context(), "s-one")); !strings.HasSuffix(m.Text, "go on") {
+		t.Errorf("%+v", m)
+	}
+}
+
+func TestManagerFailureKeepsTheReports(t *testing.T) {
+	fail := true
+	questions := make(chan string, 9)
+	f, x := managedBy(t, func(q string) (string, error) {
+		questions <- q
+		if fail {
+			return "", errors.New("usage limit")
+		}
+		return `{"note":"","messages":[{"session":"s999","text":"hi"}]}`, nil
+	})
+	if err := f.ConnectManager("t1", "", "hello"); err != nil {
+		t.Fatal(err)
+	}
+	<-questions
+	eventually(t, "the error", func() bool { return strings.Contains(f.snap().Manager.Error, "usage limit") })
+	fail = false
+	f.ends(x.ID, "done here")
+	if q := <-questions; !strings.Contains(q, "hello") || !strings.Contains(q, "done here") {
+		t.Errorf("%s", q)
+	}
+	f.settled()
+	if m := f.snap().Manager; m.Error != "" || len(f.relays(store.RelayMessage, store.RelayProposed)) != 0 || len(f.relays(store.RelayNote, store.RelayDone)) != 1 {
+		t.Errorf("a message for nobody is shown to the user: %+v", m)
+	}
+	if err := f.DisconnectManager(); err != nil || f.snap().Manager != nil {
+		t.Error(err)
+	}
+	if err := f.TellManager("x"); err == nil {
+		t.Error("nobody is there")
+	}
+}
+
+func TestListeningEnds(t *testing.T) {
+	f, x := managedBy(t, func(string) (string, error) { return `{"note":"","messages":[]}`, nil })
+	if m := answered(t, f.listens(t.Context(), "unknown")); !m.Over {
+		t.Errorf("%+v", m)
+	}
+	first := f.listens(t.Context(), "s-one")
+	f.listening(x.ID)
+	ctx, leave := context.WithCancel(t.Context())
+	second := f.listens(ctx, "s-one")
+	if m := answered(t, first); !m.Over {
+		t.Errorf("a newer one takes its place: %+v", m)
+	}
+	leave()
+	answered(t, second)
+	third := f.listens(t.Context(), "s-one")
+	f.listening(x.ID)
+	f.leaveListening("claude", state.Event{Kind: state.PromptSubmitted, AgentSession: "s-one"})
+	if m := answered(t, third); !m.Over {
+		t.Errorf("the user went on: %+v", m)
+	}
+	fourth := f.listens(t.Context(), "s-one")
+	f.listening(x.ID)
+	go f.Close()
+	if m := answered(t, fourth); m.Over || m.Text != "" {
+		t.Errorf("kule closed, the session asks again: %+v", m)
+	}
+}
+
+func TestConversations(t *testing.T) {
+	f, _ := managedBy(t, nil)
+	f.run.set(func() {
+		f.run.talks = `{"id":2,"result":{"data":[{"id":"a","name":"Game","cwd":"/g","updatedAt":1700000000}]}}`
+	})
+	if list, err := f.Conversations(); err != nil || len(list) != 1 || list[0].Name != "Game" {
+		t.Errorf("%+v %v", list, err)
+	}
+	f.run.set(func() { f.run.prints = "" })
+	f.managerPath = ""
+	if _, err := f.Conversations(); err == nil {
+		t.Error("codex is not there")
+	}
+}
+
+func TestFollowingSessionsTakesNoPlan(t *testing.T) {
+	f, _ := managedBy(t, func(string) (string, error) { return `{"note":"","messages":[]}`, nil })
+	bare := repository(t, "")
+	if err := os.Remove(filepath.Join(bare, "kule.yaml")); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if err := f.AddProject(bare); err != nil {
+		t.Fatal(err)
+	}
+	if p := f.snap().Problem; p == nil || p.Kind != snapshot.ProblemPlanMissing {
+		t.Fatalf("%+v", p)
+	}
+	if err := f.ConnectManager("", "", "a game"); err != nil {
+		t.Error(err)
+	}
+	if err := f.SetApproval("safe"); err != nil || f.snap().Approvals.Mode != "safe" {
+		t.Error(err, f.snap().Approvals)
+	}
+}

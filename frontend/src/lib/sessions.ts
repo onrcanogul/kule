@@ -1,5 +1,5 @@
 import { searchable, t, type TextKey } from '../i18n';
-import type { PlanSnapshot, UnmatchedSession } from '../types/snapshot';
+import type { PlanSnapshot, Relay, UnmatchedSession } from '../types/snapshot';
 import { agentLabel, type StatusLike } from './status';
 
 export function findSession(snapshot: PlanSnapshot | undefined, id: number | undefined): UnmatchedSession | undefined {
@@ -15,6 +15,11 @@ const AT_REST = { asks: 'waiting', waits: 'waits', done: 'done' } as const;
 // sessionLook lets a session use the same marker and label as a task.
 export function sessionLook(x: UnmatchedSession): StatusLike {
   return { status: x.status === 'idle' && x.outcome ? AT_REST[x.outcome.kind] : x.status, statusReason: x.statusReason, stale: x.stale, lastEvent: { at: x.lastEventAt } };
+}
+
+// proposals are the manager's messages that wait for the user's approval.
+export function proposals(snapshot: PlanSnapshot): Relay[] {
+  return snapshot.manager?.relays.filter((r) => r.kind === 'message' && r.status === 'proposed') ?? [];
 }
 
 // needsUser tells the sessions that cannot go on without the user.

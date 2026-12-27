@@ -29,6 +29,9 @@ type Runner interface {
 	Output(ctx context.Context, args ...string) (string, error)
 	// Ask does the same in a folder, with text on the standard input.
 	Ask(ctx context.Context, dir, text string, args ...string) (string, error)
+	// Talk keeps a program open after writing text to it and returns the first
+	// line it prints that contains mark.
+	Talk(ctx context.Context, text, mark string, args ...string) (string, error)
 	ShellPath() string
 	Diff(ctx context.Context, project, worktree, base, branch string) (string, error)
 }

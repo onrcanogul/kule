@@ -56,6 +56,7 @@ type Engine struct {
 
 	events     sync.Mutex // held while one hook event is interpreted
 	scheduling sync.Mutex // held during one scheduling round
+	delivering sync.Mutex // held while messages are handed to a session
 	runner     func() (Runner, error)
 
 	mu       sync.Mutex // guards everything below
@@ -80,6 +81,10 @@ type Engine struct {
 
 	drafts  map[int64]*draft // proposals for new tasks, by project id
 	draftID int64            // of the newest one
+
+	consults    map[int64]*consultation // with the manager, by project id
+	managerPath string                  // the manager's program, once found
+	boxes       map[string]*mailbox     // idle sessions waiting for a message, by agent/session
 
 	closed    bool
 	launching map[int64]context.CancelFunc // sessions being opened, by task id
@@ -120,7 +125,7 @@ func New(opts Options) (*Engine, error) {
 	}
 	e := &Engine{opts: opts, paths: opts.Paths, log: opts.Log, store: st, cfg: cfg, changed: make(chan struct{}, 1),
 		notifications: "unknown", tools: tools{tmux: true, kulectl: true}, noticed: map[int64]time.Time{}, silent: map[int64]time.Time{},
-		drafts: map[int64]*draft{}, launching: map[int64]context.CancelFunc{}, asked: map[int64]*question{}, progress: map[int64]progress{}, last: map[int64]chan struct{}{}, opened: map[int64]time.Time{}}
+		consults: map[int64]*consultation{}, boxes: map[string]*mailbox{}, drafts: map[int64]*draft{}, launching: map[int64]context.CancelFunc{}, asked: map[int64]*question{}, progress: map[int64]progress{}, last: map[int64]chan struct{}{}, opened: map[int64]time.Time{}}
 	e.ctx, e.cancel = context.WithCancel(context.Background())
 	// Asking the login shell for PATH takes a moment, so it waits until needed.
 	e.runner = sync.OnceValues(func() (Runner, error) {
@@ -292,6 +297,9 @@ func (e *Engine) Snapshot() (snapshot.PlanSnapshot, error) {
 	snap.Project = snapshot.Project{Name: project.Name, Path: project.Path}
 	snap.Problem = problem
 	snap.Draft = e.draftView(project.ID)
+	if snap.Manager, err = e.managerView(project); err != nil {
+		return snap, err
+	}
 	snap.Collector = snapshot.Collector{Online: online, Port: cfg.Port, Error: collectorErr}
 	statuses, err := e.hookStatuses(project.Path, e.now())
 	if err != nil {

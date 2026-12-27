@@ -1,4 +1,4 @@
-import { Call, Events } from '@wailsio/runtime';
+import { Call, Clipboard, Events } from '@wailsio/runtime';
 import type { Backend } from './backend';
 import type { ActionId, PlanSnapshot } from './types/snapshot';
 
@@ -29,6 +29,13 @@ export const wailsBackend: Backend = {
   noteSession: (id, note) => call('NoteSession', id, note),
   answerSession: (permission, allow) => call('AnswerSession', permission, allow),
   setApproval: (mode) => call('SetApproval', mode),
+  conversations: () => call('Conversations'),
+  connectManager: (thread, name, brief) => call('ConnectManager', thread, name, brief),
+  disconnectManager: () => call('DisconnectManager'),
+  setManagerAuto: (on) => call('SetManagerAuto', on),
+  tellManager: (text) => call('TellManager', text),
+  answerRelay: (id, answer) => call('AnswerRelay', id, answer),
+  copy: (text) => Clipboard.SetText(text),
   getSessionDetail: (id) => call('GetSessionDetail', id),
   openSession: (id) => call('OpenSession', id),
   installHooks: (agent) => call('InstallHooks', agent),

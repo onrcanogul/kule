@@ -234,6 +234,13 @@ Buttons by status:
 
 For a `blocked` task, `start now` skips the dependency, so it asks for a one-line confirmation: `{id} is not done yet. start anyway?`
 
+**Manager pane** (sessions screen only, K-39): above the permissions pane.
+
+- Not connected: one line on what it does and `connect a manager`. The form lists the user's Codex conversations as radio buttons, those of this project first, under `start a new conversation`; a new one needs a text to start from. The form says that messages go to OpenAI.
+- Connected: name, `thinking about what comes next · {time}` or `waits until a session finishes`, the error with `try again`, `connect again` while the sessions' hooks are too old to take messages, the switch `send without asking me`, the last 4 things said (`show everything` opens the rest), a field to write to the manager, `disconnect`.
+
+Messages waiting for approval are in the main column below `your turn`: `the manager wants to send` with `send` and `do not send`; `your turn` is left out while it has nothing else to show, and the counts at the bottom and in the menu bar include them. Those on their way are below them; if the session cannot be reached, `copy and open the session` lets the user pass the message on.
+
 **Permissions pane:** three options (radio buttons) below the agents pane: `always ask`, `ask when risky, approve the rest`, `approve everything`. Below them, what the selected one does, and the last 5 requests, opened with `show recent requests` (command / decision · time · session or task). The rule belongs to the open project. The `auto-approve all` switch in the plan pane is a shortcut for the same rule: turning it on selects `approve everything` and also approves the requests waiting at that moment, turning it off goes back to `always ask`.
 
 **When a permission request arrives:** the window comes to the front of all windows and to the current desktop, without taking keyboard focus. It returns to its normal order when the request closes or the window loses focus; for a question that cannot be answered here, it stays on top for 10 seconds. A new request is scrolled into view, and `allow` is ignored for the first second. A request approved automatically does not bring the window forward.
@@ -290,6 +297,8 @@ When a task passes its check, `2b is done` is sent, and `the plan is finished` f
 When a session outside the plan asks for permission, `{session} needs permission` is sent, or `{session} waits for your answer` if only its own window can answer. When a session outside the plan finishes its turn, `{session} is done` is sent; when it wants an answer, `{session} waits for your answer`. The body holds the sentence of the result. `attention_only` sends the second one. A session on hold sends no notification.
 
 When a proposal for a new plan is ready, `the new plan waits for your approval` is sent; when it failed, `the new plan could not be prepared` with the reason. Both levels except `off` send them.
+
+When the manager proposes messages, `the manager's messages wait for your approval` is sent; when it could not be asked, `the manager could not be asked` with the reason. When it only has a note for the user, `the manager has a word for you` is sent, not with `attention_only`.
 
 Clicking a notification opens the window and selects the task or session. No second notification is sent for the same task within 60 s. Events older than a minute (those that piled up while the app was closed) produce no notification; the window already shows the result.
 

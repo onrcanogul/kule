@@ -34,6 +34,8 @@ task build && open bin/kule.app
 3. **Connect the agents.** The `connected` button at the top right shows what is missing. `connect` adds the hooks of kule to the settings file of the agent and backs up the file first; `disconnect` takes them out again. Codex also has to trust them: open codex, type `/hooks` and trust the hooks of kule.
 4. **Watch the `your turn` list.** That is all you need to follow your own sessions.
 
+Optional: let a manager direct your sessions. `connect a manager` picks one of your Codex conversations, or starts a new one from a summary you paste. When a session finishes, kule asks it what comes next and passes the answer on, after you approve it or on its own. This needs the ChatGPT app or Codex, signed in; the last messages of your sessions go to OpenAI and use your allowance there. Claude Code has to be connected again if you connected it with an older kule.
+
 To run a plan as well:
 
 5. **Press `new plan` and say what you want done.** Claude looks through the project and splits it into tasks with check commands. You can ask for changes; nothing is written or started until you approve. This uses your Claude account.

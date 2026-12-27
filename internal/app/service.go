@@ -60,6 +60,18 @@ func (s *Service) DraftPlan(text string) error { return s.engine.DraftPlan(text)
 func (s *Service) AcceptDraft(id int64, start bool) error { return s.engine.AcceptDraft(id, start) }
 func (s *Service) DropDraft(id int64) error               { return s.engine.DropDraft(id) }
 
+// The manager is a Codex conversation that directs the user's sessions.
+func (s *Service) Conversations() ([]snapshot.Conversation, error) { return s.engine.Conversations() }
+func (s *Service) ConnectManager(thread, name, brief string) error {
+	return s.engine.ConnectManager(thread, name, brief)
+}
+func (s *Service) DisconnectManager() error      { return s.engine.DisconnectManager() }
+func (s *Service) SetManagerAuto(on bool) error  { return s.engine.SetManagerAuto(on) }
+func (s *Service) TellManager(text string) error { return s.engine.TellManager(text) }
+
+// AnswerRelay decides about a message of the manager: "send", "drop" or "taken".
+func (s *Service) AnswerRelay(id int64, answer string) error { return s.engine.AnswerRelay(id, answer) }
+
 func (s *Service) OpenProject(path string) error   { return s.engine.OpenProject(path) }
 func (s *Service) RemoveProject(path string) error { return s.engine.RemoveProject(path) }
 

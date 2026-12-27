@@ -217,6 +217,32 @@ CREATE TABLE verify_runs (
   finished_at TEXT
 );
 CREATE INDEX verify_task ON verify_runs(task_id, id);
+
+-- The manager is a conversation with another agent that decides what the user's
+-- sessions do next. thread is that agent's id for it, empty before the first answer.
+CREATE TABLE managers (
+  project_id INTEGER PRIMARY KEY REFERENCES projects(id),
+  thread     TEXT NOT NULL DEFAULT '',
+  name       TEXT NOT NULL DEFAULT '',
+  auto       INTEGER NOT NULL DEFAULT 0,
+  asked_at   TEXT
+);
+
+-- What went back and forth. kind: report (a session to the manager), user (the
+-- user to the manager), message (the manager to a session), note (the manager
+-- to the user). status: proposed, queued, done, dropped or replaced.
+CREATE TABLE relays (
+  id         INTEGER PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id),
+  session_id INTEGER REFERENCES sessions(id),
+  kind       TEXT NOT NULL,
+  text       TEXT NOT NULL,
+  status     TEXT NOT NULL,
+  auto       INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  settled_at TEXT
+);
+CREATE INDEX relays_project ON relays(project_id, id);
 ```
 
 Notes:
@@ -224,6 +250,7 @@ Notes:
 - An event is two rows: first the raw row with `kind = 'raw'`, then the normalized row derived from it (`uid = 'raw:<id>'`). Because the table is never updated, the interpretation goes into a separate row; the uniqueness of `uid` prevents the same event from being processed twice.
 - `file_settings`: the last `settings` values in the file. A setting changed from the interface is kept until that setting changes in the file.
 - `agent_override`: the agent chosen with `change agent`; it is not written to `kule.yaml`.
+- `relays`: a newer report or proposal for the same session replaces the open one (`replaced`). `auto` marks a message that went out without the user.
 - Times are UTC, as RFC 3339 text.
 - `tasks.status` is derived data: it must be possible to recompute it by replaying the `events` table from the start. The test for this is written in task 1c.
 - When the plan file changes, tasks are matched by `key`: existing tasks keep their status, new tasks are added, and tasks deleted from the file are not deleted from the database but marked as `removed`.
@@ -253,6 +280,7 @@ export interface PlanSnapshot {
   problem?: Problem;
   plan: PlanView;
   draft?: PlanDraft;
+  manager?: Manager;
   phases: PhaseView[];
   attention: string[];
   agents: AgentView[];
@@ -272,6 +300,26 @@ export interface PlanSnapshot {
 export type HookStatus = 'missing' | 'waiting' | 'ok';
 
 // A request for new tasks and what came of it (K-38). Kept in memory, not in the database.
+export interface Manager {
+  name?: string;
+  auto: boolean; // its messages go out without the user's approval
+  listening: boolean; // false: the sessions' hooks cannot take messages yet
+  askedAt?: string; // while its answer is awaited
+  error?: string;
+  relays: Relay[]; // oldest first
+}
+
+export interface Relay {
+  id: number; // goes back with the answer
+  kind: 'report' | 'user' | 'message' | 'note';
+  session?: number;
+  sessionName?: string;
+  text: string;
+  status: 'proposed' | 'queued' | 'done' | 'dropped' | 'replaced';
+  auto: boolean;
+  at: string;
+}
+
 export interface PlanDraft {
   id: number; // goes back with the answer
   status: 'working' | 'ready' | 'failed';

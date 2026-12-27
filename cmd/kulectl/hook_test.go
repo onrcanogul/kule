@@ -50,6 +50,7 @@ func spooled(t *testing.T, p config.Paths) []spool.Entry {
 }
 
 type accept struct {
+	mail   chan collector.Mail
 	got    chan collector.Incoming
 	err    *error
 	answer *collector.Decision
@@ -60,6 +61,15 @@ func (a accept) HandleEvent(in collector.Incoming) error { a.got <- in; return *
 func (a accept) HandlePermission(_ context.Context, in collector.Incoming) collector.Decision {
 	a.got <- in
 	return *a.answer
+}
+
+func (a accept) HandleListen(ctx context.Context, _ string, _ []byte) collector.Mail {
+	select {
+	case m := <-a.mail:
+		return m
+	case <-ctx.Done():
+		return collector.Mail{}
+	}
 }
 
 func serve(t *testing.T, p config.Paths) accept {
@@ -73,7 +83,7 @@ func serve(t *testing.T, p config.Paths) accept {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	a := accept{make(chan collector.Incoming, 10), new(error), new(collector.Decision)}
+	a := accept{make(chan collector.Mail, 5), make(chan collector.Incoming, 10), new(error), new(collector.Decision)}
 	s, err := collector.Listen(0, collector.Options{Token: token, Agents: []string{"claude", "codex"}, Store: st, Handler: a, Now: time.Now, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
@@ -355,5 +365,29 @@ func TestHookDecide(t *testing.T) {
 	}
 	if got := spooled(t, p); len(got) != 0 {
 		t.Errorf("%+v", got)
+	}
+}
+
+func TestListenWakesTheSession(t *testing.T) {
+	before := listenStep
+	listenStep = 10 * time.Millisecond
+	t.Cleanup(func() { listenStep = before })
+	p := home(t)
+	a := serve(t, p)
+	a.mail <- collector.Mail{} // kule went away for a moment
+	a.mail <- collector.Mail{Text: "build the menu"}
+	const body = `{"hook_event_name":"Stop","session_id":"s"}`
+	if code, out, errOut := call(t, body, "hook", "claude", "--listen"); code != wakeCode || out != "" || errOut != "build the menu\n" {
+		t.Errorf("%d %q %q", code, out, errOut)
+	}
+	a.mail <- collector.Mail{Over: true}
+	if code, out, errOut := call(t, body, "hook", "claude", "--listen"); code != 0 || out != "" || errOut != "" {
+		t.Errorf("%d %q %q", code, out, errOut)
+	}
+	if code, _, _ := call(t, "not json", "hook", "claude", "--listen"); code != 0 {
+		t.Error(code)
+	}
+	if got := spooled(t, p); len(got) != 0 {
+		t.Errorf("listening is no event: %+v", got)
 	}
 }

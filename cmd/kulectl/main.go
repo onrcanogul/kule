@@ -55,7 +55,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	case "status":
 		return status(args[1:], stdout, stderr)
 	case "hook":
-		return hook(args[1:], stdin, stdout)
+		return hook(args[1:], stdin, stdout, stderr)
 	case "run":
 		return runTask(args[1:], stdout, stderr)
 	case "install-hooks", "uninstall-hooks":

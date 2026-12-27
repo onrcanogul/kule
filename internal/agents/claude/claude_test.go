@@ -90,7 +90,7 @@ func TestHookConfig(t *testing.T) {
 	got := string(Adapter{}.HookConfig("kulectl hook claude", 90))
 	for _, want := range []string{
 		`"PermissionRequest":[{"hooks":[{"type":"command","command":"kulectl hook claude --decide","timeout":90}]}]`,
-		`"Stop":[{"hooks":[{"type":"command","command":"kulectl hook claude"}]}]`,
+		`"Stop":[{"hooks":[{"type":"command","command":"kulectl hook claude"}]},{"hooks":[{"type":"command","command":"kulectl hook claude --listen","timeout":86400,"asyncRewake":true}]}]`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%s missing in %s", want, got)

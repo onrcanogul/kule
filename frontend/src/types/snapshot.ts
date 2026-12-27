@@ -23,6 +23,7 @@ export interface PlanSnapshot {
   problem?: Problem;
   plan: PlanView;
   draft?: PlanDraft;
+  manager?: Manager;
   phases: PhaseView[];
   attention: string[];
   agents: AgentView[];
@@ -37,6 +38,35 @@ export interface PlanSnapshot {
     hooks: Record<AgentName, HookStatus>;
   };
   generatedAt: string;
+}
+
+// The Codex conversation that decides what the user's sessions do next.
+export interface Manager {
+  name?: string;
+  auto: boolean; // its messages go out without the user's approval
+  listening: boolean; // false: the sessions' hooks cannot take messages yet
+  askedAt?: string; // while its answer is awaited
+  error?: string;
+  relays: Relay[]; // oldest first
+}
+
+export interface Relay {
+  id: number; // goes back with the answer
+  kind: 'report' | 'user' | 'message' | 'note';
+  session?: number;
+  sessionName?: string;
+  text: string;
+  status: 'proposed' | 'queued' | 'done' | 'dropped' | 'replaced';
+  auto: boolean;
+  at: string;
+}
+
+// A conversation that can be chosen as the manager.
+export interface Conversation {
+  id: string;
+  name: string;
+  dir: string;
+  at: string;
 }
 
 // A request for new tasks and what came of it. Nothing of it is in the plan

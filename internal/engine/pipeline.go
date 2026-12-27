@@ -42,6 +42,9 @@ func (e *Engine) interpret(in collector.Incoming, live bool) (state.Event, store
 		_, err := e.store.AppendEvent(row)
 		return state.Event{Kind: state.Ignored}, store.Session{}, store.Task{}, err
 	}
+	if live {
+		e.leaveListening(in.Agent, ev)
+	}
 	session, task, err := e.attach(in, &ev)
 	if err != nil {
 		return ev, session, task, err

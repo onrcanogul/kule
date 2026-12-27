@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -16,6 +17,8 @@ type script struct {
 	answers map[string]any // prefix -> string or error
 	missing []string
 }
+
+func (s *script) Talk(ctx context.Context, c Command, _ string) (string, error) { return s.Run(ctx, c) }
 
 func (s *script) Run(_ context.Context, c Command) (string, error) {
 	line := strings.Join(c.Args, " ")
@@ -131,5 +134,16 @@ func TestWithEnv(t *testing.T) {
 	got := WithEnv([]string{"A=1", "PATH=/x", "AB=2"}, "PATH=/y", "C=3")
 	if !slices.Equal(got, []string{"A=1", "AB=2", "PATH=/y", "C=3"}) {
 		t.Error(got)
+	}
+}
+
+func TestTalk(t *testing.T) {
+	s := System{Path: "/bin:/usr/bin", Env: os.Environ()}
+	line, err := s.Talk(t.Context(), Command{Args: []string{"cat"}, Stdin: "a\nmark b\nc\n"}, "mark")
+	if err != nil || line != "mark b\n" { // cat stays open; it is stopped after the line
+		t.Errorf("%q %v", line, err)
+	}
+	if _, err := s.Talk(t.Context(), Command{Args: []string{"sh", "-c", "echo sorry >&2; exit 3"}}, "mark"); err == nil || !strings.Contains(err.Error(), "sorry") {
+		t.Error(err)
 	}
 }

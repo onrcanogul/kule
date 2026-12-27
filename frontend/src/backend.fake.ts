@@ -39,6 +39,16 @@ export function createFakeBackend(initial: PlanSnapshot, log: (...args: unknown[
     noteSession: note('noteSession'),
     answerSession: note('answerSession'),
     setApproval: note('setApproval'),
+    conversations: async () => [
+      { id: 'c1', name: 'shop roadmap', dir: '~/code/shop-api', at: '2026-12-27T09:00:00Z' },
+      { id: 'c2', name: 'docker notes', dir: '~/notes', at: '2026-12-20T09:00:00Z' },
+    ],
+    connectManager: note('connectManager'),
+    disconnectManager: note('disconnectManager'),
+    setManagerAuto: note('setManagerAuto'),
+    tellManager: note('tellManager'),
+    answerRelay: note('answerRelay'),
+    copy: note('copy'),
     getSessionDetail: async () => ({
       branch: 'main', activity: 'Bash: run the tests', prompt: 'add the tests too', reply: 'i fixed the payment flow and am writing the tests now.',
       steps: [{ text: 'look into the flow', status: 'done' }, { text: 'write the tests', status: 'active' }, { text: 'run them all', status: 'pending' }],

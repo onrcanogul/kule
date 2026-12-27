@@ -62,6 +62,12 @@ func (l Launcher) Ask(ctx context.Context, dir, text string, args ...string) (st
 	return l.Exec.Run(ctx, Command{Dir: dir, Stdin: text, Args: args})
 }
 
+// Talk writes text to a program that stays open and returns the first line it
+// prints that contains mark. The program is then stopped.
+func (l Launcher) Talk(ctx context.Context, text, mark string, args ...string) (string, error) {
+	return l.Exec.Talk(ctx, Command{Dir: l.Home, Stdin: text, Args: args}, mark)
+}
+
 // Job is everything needed to open a task.
 type Job struct {
 	Project  string // project root

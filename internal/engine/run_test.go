@@ -33,6 +33,7 @@ type fakeRunner struct {
 	asideErr error
 	prints   string   // by any program
 	printed  []string // the programs asked to
+	talks    string   // the line a program that stays open answers with
 }
 
 func (r *fakeRunner) note(call string, j runner.Job) {
@@ -361,6 +362,12 @@ func (r *fakeRunner) Output(_ context.Context, args ...string) (string, error) {
 		return "", errors.New("not installed")
 	}
 	return r.prints, nil
+}
+
+func (r *fakeRunner) Talk(_ context.Context, text, mark string, args ...string) (string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.talks, nil
 }
 
 func (r *fakeRunner) Ask(ctx context.Context, dir, text string, args ...string) (string, error) {

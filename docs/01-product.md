@@ -56,6 +56,7 @@ Kule does two things:
 - Running the check command automatically
 - Permission bridge: allowing / denying from the app
 - New plan: describing the work in the window and having Claude split it into tasks (K-38)
+- Manager: a Codex conversation decides what the user's own sessions do next; kule carries the messages back and forth (K-39)
 
 ### Later
 

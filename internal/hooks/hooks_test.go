@@ -109,7 +109,10 @@ func TestReinstallReplacesOldCommand(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := read1(t, path); strings.Contains(got, "My Apps") || strings.Count(got, "hook claude") != 10 {
+	if !Runs(a, path, "--listen") || Runs(a, path, "--other") || Runs(agents.All["codex"], path, "--listen") {
+		t.Error("the listening hook is not recognised")
+	}
+	if got := read1(t, path); strings.Contains(got, "My Apps") || strings.Count(got, "hook claude") != 11 || strings.Count(got, "hook claude --listen") != 1 {
 		t.Error(got)
 	}
 }

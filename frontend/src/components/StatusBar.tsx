@@ -1,5 +1,5 @@
 import { languages, t } from '../i18n';
-import { needsUser } from '../lib/sessions';
+import { needsUser, proposals } from '../lib/sessions';
 import { counts } from '../lib/tasks';
 import { viewOf, type Store, type UiState } from '../store';
 import type { PlanSnapshot } from '../types/snapshot';
@@ -11,7 +11,7 @@ export function StatusBar({ snapshot, store, ui }: { snapshot: PlanSnapshot; sto
   const current = snapshot.unmatchedSessions.filter((x) => x.current);
   const parts: { n: number; label: string; color?: string }[] = !plan ? [
     { n: current.length, label: t('bar.sessions'), color: 'var(--text)' },
-    { n: current.filter(needsUser).length, label: t('bar.asking'), color: 'var(--accent)' },
+    { n: current.filter(needsUser).length + proposals(snapshot).length, label: t('bar.asking'), color: 'var(--accent)' },
   ] : [
     { n: c.total, label: t('bar.total'), color: 'var(--text)' },
     { n: c.done, label: t('bar.done'), color: 'var(--ok)' },

@@ -99,6 +99,12 @@ func Installed(a agents.Adapter, path string) bool {
 	return remove(&doc, a.Name()) == nil && !same(before, doc.bytes())
 }
 
+// Runs reports whether the file has the agent call kule's hook with arg.
+func Runs(a agents.Adapter, path, arg string) bool {
+	raw, err := os.ReadFile(path)
+	return err == nil && regexp.MustCompile(`kulectl[\\'"]* hook `+regexp.QuoteMeta(a.Name()+" "+arg)+`\b`).Match(raw)
+}
+
 func badFile(path string, err error) error {
 	return i18n.Err("%s could not be read and was left alone: %w", path, err)
 }

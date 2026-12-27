@@ -48,6 +48,15 @@ var All = map[string]Adapter{
 // Planner is the agent that splits a request into tasks (K-38).
 var Planner = claude.Adapter{}
 
+// Manager is the agent that decides what the user's sessions do next (K-39).
+var Manager = codex.Adapter{}
+
+// ManagerListMark is part of the line that answers its ListRequest.
+const ManagerListMark = codex.ListMark
+
+// Conversation is one the user has with the manager's agent.
+type Conversation = codex.Conversation
+
 // Names lists the agent names in order.
 func Names() []string {
 	names := make([]string, 0, len(All))

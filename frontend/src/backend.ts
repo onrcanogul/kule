@@ -1,5 +1,5 @@
 import type { Language } from './i18n';
-import type { ActionId, AgentName, ApprovalMode, HookChange, KulectlLink, PlanSnapshot, RunState, SessionDetail, TaskEvent } from './types/snapshot';
+import type { ActionId, AgentName, ApprovalMode, Conversation, HookChange, KulectlLink, PlanSnapshot, RunState, SessionDetail, TaskEvent } from './types/snapshot';
 
 // Backend is everything the UI may ask of the Go side. The live one talks to
 // Wails; tests and the gallery use createFakeBackend.
@@ -35,6 +35,17 @@ export interface Backend {
   // answerSession answers the request with this id, of a session outside the plan.
   answerSession(permission: number, allow: boolean): Promise<void>;
   setApproval(mode: ApprovalMode): Promise<void>;
+  // conversations lists what can be connected as the manager; an empty thread
+  // starts a new conversation with brief.
+  conversations(): Promise<Conversation[]>;
+  connectManager(thread: string, name: string, brief: string): Promise<void>;
+  disconnectManager(): Promise<void>;
+  setManagerAuto(on: boolean): Promise<void>;
+  // tellManager with an empty text tries again to send what is waiting.
+  tellManager(text: string): Promise<void>;
+  // answerRelay: "taken" says that the user passes the message on themselves.
+  answerRelay(id: number, answer: 'send' | 'drop' | 'taken'): Promise<void>;
+  copy(text: string): Promise<void>;
   getSessionDetail(id: number): Promise<SessionDetail>;
   // openSession shows the session in the agent's own app.
   openSession(id: number): Promise<void>;
