@@ -33,6 +33,8 @@ export function SetupPane({ snapshot, store, ui }: { snapshot: PlanSnapshot; sto
               const hook = env.hooks[agent];
               const change = ui.hookChanges[agent];
               const busy = ui.connecting === agent;
+              // Claude Code's hooks go into the project's own settings.
+              const homeless = agent === 'claude' && hook === 'missing' && !project.path;
               return (
                 <Step key={agent} look={hook} name={agentLabel(agent)} state={t(`setup.hook.${hook}`)}>
                   {hook === 'missing' && <p>{t(`setup.why.${agent}`)}</p>}
@@ -43,8 +45,10 @@ export function SetupPane({ snapshot, store, ui }: { snapshot: PlanSnapshot; sto
                       {change.backup && <span className="line">{t('setup.backup', { path: change.backup })}</span>}
                     </p>
                   )}
-                  {hook === 'missing'
-                    ? <Button variant="primary" disabled={busy || (agent === 'claude' && !project.path)} onClick={() => store.connectAgent(agent)}>{t('setup.connect')}</Button>
+                  {homeless
+                    ? <><p className="accent">{t('setup.projectFirst')}</p><Button variant="primary" onClick={() => store.run(store.backend.addProject())}>{t('projects.add')}</Button></>
+                    : hook === 'missing'
+                    ? <Button variant="primary" disabled={busy} onClick={() => store.connectAgent(agent)}>{t('setup.connect')}</Button>
                     : <Button disabled={busy} onClick={() => store.disconnectAgent(agent)}>{t('setup.disconnect')}</Button>}
                 </Step>
               );

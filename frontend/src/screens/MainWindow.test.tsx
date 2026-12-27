@@ -398,3 +398,18 @@ test('a request that does not fit says that there is more', async () => {
   push(asks(2, 'x'.repeat(200)));
   expect(screen.getByText(t('attention.more'))).toBeTruthy();
 });
+
+test('connecting claude code without a project asks for the project first', async () => {
+  const addProject = vi.fn(async () => {});
+  const missing = { ...base.environment, hooks: { ...base.environment.hooks, claude: 'missing' as const } };
+  const { user, push } = await open({ ...base, project: { ...base.project, path: '' }, environment: missing }, { addProject });
+  await user.click(screen.getByText(t('top.online')));
+  const dialog = within(screen.getByRole('dialog'));
+  const step = within(dialog.getByText('claude code').closest('li')!);
+  expect(step.queryByText(t('setup.connect'))).toBeNull();
+  expect(step.getByText(t('setup.projectFirst'))).toBeTruthy();
+  await user.click(step.getByText(t('projects.add')));
+  expect(addProject).toHaveBeenCalled();
+  push({ ...base, environment: missing });
+  expect((step.getByText(t('setup.connect')) as HTMLButtonElement).disabled).toBe(false);
+});

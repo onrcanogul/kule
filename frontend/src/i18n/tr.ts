@@ -247,6 +247,7 @@ export const tr = {
   'setup.hook.missing': 'bağlı değil',
   'setup.why.claude': "bağla, projenin .claude/settings.local.json dosyasına kule'nin hook'larını ekler. kule'nin açtığı görevler bu adım olmadan da çalışır; kendi terminalinde açtığın oturumlar ancak bağlıyken görünür.",
   'setup.why.codex': "bağla, codex'in kullanıcı ayarındaki hooks.json dosyasına kule'nin hook'larını ekler. codex görevleri bu adım olmadan başlamaz.",
+  'setup.projectFirst': 'claude code her projeye ayrı bağlanır. önce projeni ekle.',
   'setup.next.claude': 'hook yazıldı. ilk oturumdan olay gelince bağlı görünür.',
   'setup.next.codex': "hook yazıldı ama codex onu sen güvenmeden çalıştırmaz: codex'i aç, /hooks yaz ve kule hook'larına güven. ilk olay gelince bağlı görünür.",
   'setup.connect': 'bağla',
