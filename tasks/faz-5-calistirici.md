@@ -42,7 +42,7 @@ Bu faza başlamadan önce `docs/07-kararlar.md` içindeki V-01 (tmux), V-02 (yal
 - **Not:** `LaunchCommand` yerine var olan `agents.Command` kullanıldı. Uç nokta `/v1/tasks/done`; kimlik başlıkta gider, çünkü görev çoğu zaman dizinden bulunuyor. Etkilerin çalıştırılması 5d'de.
 
 ### 5c · Kontrol koşucusu
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 1d
 - **Dal:** `task/5c-verify`
 - **Oku:** `docs/04-durum-makinesi.md` (geçiş tablosu, `verifying`), `docs/02-mimari.md` (güvenlik notları)
@@ -58,7 +58,7 @@ Bu faza başlamadan önce `docs/07-kararlar.md` içindeki V-01 (tmux), V-02 (yal
   - Zaman aşımında alt süreçler de ölür (test: `sleep` başlatan komut).
   - Özet üretici Go, npm ve bilinmeyen çıktı örnekleriyle test edilmiştir.
 - **Doğrula:** `go test -race ./internal/runner/...`
-- **Not:**
+- **Not:** Koşucu ve özet burada; `verify_runs` satırı ile olaylar 5d'de motora bağlanıyor. Komut bitince arkada bıraktığı süreçler de kapatılır.
 
 ### 5d · Zamanlayıcı
 - **Durum:** bekliyor
