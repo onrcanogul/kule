@@ -75,3 +75,16 @@ func TestDecisionsAndPaths(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestPermissionDetail(t *testing.T) {
+	for want, input := range map[string]string{
+		"a.go, b/c.go": `{"command":"*** Begin Patch\n*** Update File: a.go\n@@\n-x\n+y\n*** Add File: b/c.go\n+z\n*** End Patch"}`,
+		"ls -la":       `{"command":["ls","-la"]}`,
+		"apply_patch":  `{}`,
+	} {
+		ev, err := Adapter{}.Normalize([]byte(`{"hook_event_name":"PermissionRequest","session_id":"s","tool_name":"apply_patch","tool_input":` + input + `}`))
+		if err != nil || ev.Summary != want {
+			t.Errorf("got %q, want %q (%v)", ev.Summary, want, err)
+		}
+	}
+}

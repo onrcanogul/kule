@@ -175,6 +175,8 @@ Bilinenler:
 
 Claude Code ile aynı şekil: `hookSpecificOutput.decision.behavior` değeri `"allow"` ya da `"deny"` (ret için isteğe bağlı `message`). Eşleşen hook'lardan biri reddederse ret geçerli olur; hiçbiri karar vermezse olağan onay sorusu çıkar.
 
+Kule karar beklerken Codex terminalde `Running hooks` yazar, soruyu ancak hook bitince gösterir (0.180.0). Terminalden cevaplamak isteyen `terminalde sor` der ya da sürenin dolmasını bekler. İzin ver ve reddet gerçek Codex ile sınandı; ret terminalde `Blocked by hook: kule üzerinden reddedildi` olarak görünür. Yama isteklerinde (`apply_patch`) komut yerine dokunulan dosyalar gösterilir.
+
 ### Başlatma
 
 ```

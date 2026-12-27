@@ -5,6 +5,8 @@ package codex
 import (
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 
 	"kule/internal/agents/hookjson"
 	"kule/internal/state"
@@ -28,13 +30,28 @@ func (Adapter) Normalize(raw []byte) (state.Event, error) {
 	case "PostToolUse":
 		return p.Tool(), nil
 	case "PermissionRequest":
-		return p.Make(state.PermissionRequested, p.Detail()), nil
+		return p.Make(state.PermissionRequested, detail(p)), nil
 	case "Stop", "Interrupt":
 		return p.Make(state.TurnCompleted, ""), nil
 	case "SessionEnd":
 		return p.Make(state.SessionEnded, ""), nil
 	}
 	return p.Make(state.Ignored, p.Event), nil
+}
+
+var patchedFile = regexp.MustCompile(`(?m)^\*\*\* (?:Add|Update|Delete) File: (.+)$`)
+
+// detail is the command, or for a patch the files it touches.
+func detail(p hookjson.Payload) string {
+	text := p.Detail()
+	var files []string
+	for _, m := range patchedFile.FindAllStringSubmatch(text, -1) {
+		files = append(files, strings.TrimSpace(m[1]))
+	}
+	if len(files) > 0 {
+		return strings.Join(files, ", ")
+	}
+	return text
 }
 
 // CanDecide reports whether a yes or no from kule answers the request.

@@ -23,7 +23,7 @@ Amaç: terminale gitmeden karar verebilmek. Bu faz bittiğinde sürüm 2 tamamd�
 - **Not:** Gerçek etkileşimli Claude Code oturumunda ret, zaman aşımı ve terminalden vazgeçme denendi. **İzin ver** gerçek Claude Code'da denenmedi (onay kullanıcıya ait), sahte istekle test edildi. Açık bir istek varken gelen `tool_used` olayları yok sayılır: paralel alt agent'ın işi, isteğin cevaplandığı anlamına gelmez.
 
 ### 6b · İzin köprüsü (Codex)
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 6a
 - **Dal:** `task/6b-codex-permission`
 - **Oku:** `docs/05-agent-entegrasyonu.md` (bölüm 3 izin kararı)
@@ -35,7 +35,7 @@ Amaç: terminale gitmeden karar verebilmek. Bu faz bittiğinde sürüm 2 tamamd�
   - Gerçek Codex oturumunda izin ver ve reddet uygulamadan çalışır.
   - Köprü kodu (`internal/collector`) içinde agent adına göre dallanma yoktur.
 - **Doğrula:** `go test ./internal/agents/codex/... ./internal/collector/...`
-- **Not:**
+- **Not:** Gerçek Codex 0.180.0 ve yerel sahte modelle, iki paralel istekte önce izin ver sonra reddet uygulamadan çalıştı. Codex girişi bu makinede geçersiz olduğu için gerçek modelle denenmedi.
 
 ### 6c · Görev eylemleri
 - **Durum:** bekliyor
