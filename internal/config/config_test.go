@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -65,5 +66,48 @@ func TestSetPortKeepsOtherLines(t *testing.T) {
 	raw, _ := os.ReadFile(p.Config())
 	if string(raw) != "# mine\nport: 4400\nterminal: iTerm\n" {
 		t.Fatalf("%q", raw)
+	}
+}
+
+func TestOfferKulectl(t *testing.T) {
+	for name, c := range map[string]struct {
+		path   func(home string) string
+		before string // what already sits at the link
+		onPath bool
+		err    bool
+	}{
+		"on the path":     {func(h string) string { return "/usr/bin:" + h + "/.local/bin" }, "", true, false},
+		"not on the path": {func(string) string { return "/usr/bin" }, "", false, false},
+		"the user's own":  {func(h string) string { return h + "/.local/bin" }, "#!/bin/sh", true, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			p := Paths{Dir: filepath.Join(home, ".kule")}
+			want := filepath.Join(home, ".local/bin/kulectl")
+			if c.before != "" {
+				if err := os.MkdirAll(filepath.Dir(want), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(want, []byte(c.before), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for range 2 { // the second time changes nothing
+				link, onPath, err := OfferKulectl(p, home, c.path(home))
+				if (err != nil) != c.err {
+					t.Fatal(err)
+				}
+				if c.err {
+					if raw, _ := os.ReadFile(want); string(raw) != c.before {
+						t.Error("the user's file changed")
+					}
+					continue
+				}
+				to, _ := os.Readlink(link)
+				if link != want || onPath != c.onPath || to != p.Kulectl() {
+					t.Errorf("%s %v %s", link, onPath, to)
+				}
+			}
+		})
 	}
 }

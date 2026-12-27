@@ -65,6 +65,9 @@ func (s *Service) UninstallHooks(agent string) (snapshot.HookChange, error) {
 	return s.engine.UninstallHooks(agent)
 }
 
+// LinkKulectl puts kulectl on the PATH of the user's terminal.
+func (s *Service) LinkKulectl() (snapshot.KulectlLink, error) { return s.engine.LinkKulectl() }
+
 func (s *Service) TryNextPort() error { return s.engine.TryNextPort() }
 
 // ShowMain opens the main window and, when taskKey is given, selects the task.

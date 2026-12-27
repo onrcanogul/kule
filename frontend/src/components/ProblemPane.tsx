@@ -23,7 +23,10 @@ export function ProblemPane({ snapshot, problem, store }: { snapshot: PlanSnapsh
         </ul>
       )}
       <p className="dim">{t(`problem.${problem.kind}.text`, { path })}</p>
-      <Button variant="primary" onClick={() => run(act())}>{t(label)}</Button>
+      <div className="trust-buttons">
+        <Button variant="primary" onClick={() => run(act())}>{t(label)}</Button>
+        {problem.kind === 'no_project' && <Button onClick={() => store.toggleSetup(true)}>{t('problem.setup')}</Button>}
+      </div>
     </Pane>
   );
 }

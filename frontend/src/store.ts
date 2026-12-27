@@ -3,7 +3,7 @@ import type { Backend } from './backend';
 import { t } from './i18n/tr';
 import { agentLabel } from './lib/status';
 import { actionsFor, allTasks, findTask } from './lib/tasks';
-import type { ActionId, AgentName, HookChange, PlanSnapshot, TaskView } from './types/snapshot';
+import type { ActionId, AgentName, HookChange, KulectlLink, PlanSnapshot, TaskView } from './types/snapshot';
 
 export interface Viewer {
   taskKey: string;
@@ -22,6 +22,7 @@ export interface UiState {
   setup: boolean;
   connecting?: AgentName;
   hookChanges: Partial<Record<AgentName, HookChange>>; // shown in the setup pane
+  kulectlLink?: KulectlLink;
   error?: string;
   notice?: string;
 }
@@ -98,6 +99,7 @@ export function createStore(backend: Backend) {
     toggleSetup: (setup = !state.setup) => set({ setup, hookChanges: setup ? state.hookChanges : {} }),
     connectAgent: (agent: AgentName) => changeHooks(agent, backend.installHooks),
     disconnectAgent: (agent: AgentName) => changeHooks(agent, backend.uninstallHooks),
+    linkKulectl: async () => set({ kulectlLink: await run(backend.linkKulectl()) }),
     closeViewer: () => set({ viewer: undefined }),
     cancelConfirm: () => set({ confirm: undefined }),
 

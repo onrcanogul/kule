@@ -117,6 +117,21 @@ func (e *Engine) connectable(agent string) (agents.Adapter, string, error) {
 	return a, e.project.Path, nil
 }
 
+// LinkKulectl makes kulectl available in the user's terminal.
+func (e *Engine) LinkKulectl() (snapshot.KulectlLink, error) {
+	r, err := e.runner()
+	if err != nil {
+		return snapshot.KulectlLink{}, err
+	}
+	link, onPath, err := config.OfferKulectl(e.paths, e.opts.Home, r.ShellPath())
+	if err != nil {
+		return snapshot.KulectlLink{}, err
+	}
+	e.checkTools()
+	e.touch()
+	return snapshot.KulectlLink{Path: link, OnPath: onPath}, nil
+}
+
 // watchEnvironment notices tools and hooks that appear or vanish while kule is
 // open: the user installs tmux, or edits a settings file.
 func (e *Engine) watchEnvironment() {

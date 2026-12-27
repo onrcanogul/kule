@@ -43,6 +43,11 @@ export interface HookChange {
   changed: boolean;
 }
 
+export interface KulectlLink {
+  path: string;
+  onPath: boolean;
+}
+
 export interface Project {
   name: string;
   path: string;

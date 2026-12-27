@@ -53,7 +53,8 @@ export function SetupPane({ snapshot, store, ui }: { snapshot: PlanSnapshot; sto
               {!env.tmux && <><p>{t('setup.tmuxWhy')}</p><div className="command"><span className="dim">$ </span>brew install tmux</div></>}
             </Step>
             <Step look={env.kulectlInPath ? 'ok' : 'optional'} name="kulectl" state={t(env.kulectlInPath ? 'setup.found' : 'setup.optional')}>
-              {!env.kulectlInPath && <p>{t('setup.kulectlWhy')}</p>}
+              {ui.kulectlLink && <p className="wrap">{t(ui.kulectlLink.onPath ? 'setup.linked' : 'setup.linkedOffPath', { path: ui.kulectlLink.path })}</p>}
+              {!env.kulectlInPath && !ui.kulectlLink && <><p>{t('setup.kulectlWhy')}</p><Button onClick={() => store.linkKulectl()}>{t('setup.link')}</Button></>}
             </Step>
           </ol>
           {ui.error && <p className="help-note fail" role="alert">{ui.error}</p>}

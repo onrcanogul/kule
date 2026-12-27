@@ -4,7 +4,11 @@ vars:
   BIN: bin
   VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
   VERSION:
-    sh: git describe --tags --always --dirty 2>/dev/null || echo dev
+    # A tag vX.Y.Z is the only place a version is written down.
+    sh: (git describe --tags --match 'v[0-9]*' --dirty 2>/dev/null || echo "v0.0.0-$(git rev-parse --short HEAD 2>/dev/null || echo dev)") | sed 's/^v//'
+  # macOS accepts only plain numbers in Info.plist.
+  NUMBER:
+    sh: echo '{{.VERSION}}' | sed -E 's/^([0-9]+(\.[0-9]+){0,2}).*/\1/'
   LDFLAGS: -X kule/internal/version.Version={{.VERSION}}
 
 env:
@@ -32,6 +36,28 @@ tasks:
       - rm {{.BIN}}/kule-arm64 {{.BIN}}/kule-amd64 {{.BIN}}/kulectl-arm64 {{.BIN}}/kulectl-amd64
       - task: bundle
         vars: { FROM: '{{.BIN}}', APP: '{{.BIN}}/kule.app' }
+
+  dist:
+    desc: build bin/kule-<version>.dmg
+    deps: [build]
+    vars: { STAGE: '{{.BIN}}/dmg', DMG: '{{.BIN}}/kule-{{.VERSION}}.dmg' }
+    cmds:
+      - rm -rf {{.STAGE}} {{.DMG}}
+      - mkdir -p {{.STAGE}}
+      - ditto {{.BIN}}/kule.app {{.STAGE}}/kule.app
+      - ln -s /Applications {{.STAGE}}/Applications
+      - hdiutil create -quiet -volname kule -srcfolder {{.STAGE}} -format UDZO {{.DMG}}
+      - rm -rf {{.STAGE}}
+      - echo {{.DMG}}
+
+  icons:
+    desc: redraw the app and menu bar icons
+    cmds:
+      - rm -rf {{.BIN}}/kule.iconset
+      - mkdir -p {{.BIN}}/kule.iconset
+      - swift build/icon/draw.swift internal/app/tray.png {{.BIN}}/kule.iconset
+      - iconutil -c icns {{.BIN}}/kule.iconset -o build/darwin/icons.icns
+      - rm -rf {{.BIN}}/kule.iconset
 
   test:
     desc: run all tests
@@ -79,7 +105,7 @@ tasks:
       - mkdir -p {{.APP}}/Contents/MacOS {{.APP}}/Contents/Resources
       - cp {{.FROM}}/kule {{.FROM}}/kulectl {{.APP}}/Contents/MacOS/
       - cp build/darwin/icons.icns {{.APP}}/Contents/Resources/
-      - sed "s/__VERSION__/{{.VERSION}}/g" build/darwin/Info.plist > {{.APP}}/Contents/Info.plist
+      - sed "s/__VERSION__/{{.NUMBER}}/g" build/darwin/Info.plist > {{.APP}}/Contents/Info.plist
       - xattr -cr {{.APP}}
       - codesign --force --deep --sign - {{.APP}}
 

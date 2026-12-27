@@ -55,9 +55,12 @@ Gerekenler: Go 1.26+, Node 20.19+, `task` (`brew install go-task`), `wails3` (`g
 ```sh
 task dev              # uygulamayı geliştirme modunda aç
 task build            # bin/kule.app üret (arm64 + amd64)
+task dist             # bin/kule-<sürüm>.dmg üret (sürüm git etiketinden gelir: vX.Y.Z)
+task icons            # ikonları build/icon/draw.swift'ten yeniden çiz
 task test             # bütün testler
 task lint             # gofmt, vet, Wails import sınırı
 go test ./...         # arka uç testleri
+go test -tags integration ./internal/runner   # gerçek git ve tmux ile
 cd frontend && npm test       # arayüz testleri
 cd frontend && npm run build  # tip kontrolü + derleme
 sh tasks/durum.sh     # görev durum özeti

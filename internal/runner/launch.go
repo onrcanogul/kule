@@ -42,6 +42,9 @@ func NewLauncher(ctx context.Context, paths config.Paths) (Launcher, error) {
 	}, nil
 }
 
+// ShellPath is the PATH of the user's own shell.
+func (l Launcher) ShellPath() string { return l.Path }
+
 // Has reports whether the user's shell would find a program.
 func (l Launcher) Has(program string) bool {
 	_, err := l.Exec.LookPath(program)

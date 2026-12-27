@@ -212,6 +212,7 @@ export const tr = {
   'problem.addProject': 'bir proje ekle',
   'problem.removeProject': 'listeden kaldır',
   'problem.createPlan': 'örnek plan oluştur',
+  'problem.setup': 'bağlantıları kur',
   'problem.openFile': 'dosyayı aç',
 
   // trust
@@ -248,6 +249,9 @@ export const tr = {
   'setup.optional': "terminal PATH'inde değil",
   'setup.tmuxWhy': 'kule görevleri tmux içinde açar. olmadan da kendi açtığın oturumları izleyebilirsin.',
   'setup.kulectlWhy': "gerekli değil: hook'lar ve kule'nin açtığı görevler kendi yolunu kullanır. yalnızca terminalde elle kulectl yazmak istersen lazım olur.",
+  'setup.link': 'kulectl bağlantısı oluştur',
+  'setup.linked': 'bağlantı oluşturuldu: {path}',
+  'setup.linkedOffPath': "bağlantı oluşturuldu: {path}. bu klasör PATH'inde değil; kabuk ayarına (ör. ~/.zshrc) eklemen gerekiyor.",
 
   // viewer
   'viewer.diff': '{key} · diff',

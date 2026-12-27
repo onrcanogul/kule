@@ -116,3 +116,11 @@ func TestMissingTools(t *testing.T) {
 		t.Errorf("%+v", env)
 	}
 }
+
+func TestLinkKulectl(t *testing.T) {
+	f := newUser(t)
+	link, err := f.LinkKulectl()
+	if err != nil || link.OnPath || link.Path != filepath.Join(f.opts.Home, ".local/bin/kulectl") {
+		t.Errorf("%+v %v", link, err)
+	}
+}

@@ -52,4 +52,8 @@ Bunlar dokümanlara yazıldı ama senin onayından geçmedi.
 4. **Plan düzenleme ekranı.** Tasarımı yok. Sürüm 1'de `kule.yaml` elle yazılıyor. Ekran tasarlanmadan 7d başlamaz.
 5. **Agent bazlı görünüm.** Panoyu "satır = agent" olarak gösteren ikinci görünüm isteniyor mu? Veri modeli buna hazır (`agents` alanı); yalnızca arayüz işi.
 6. **Satış.** Lisans modeli, imzalama ve notarization, otomatik güncelleme, İngilizce arayüz. Sürüm 2 çalışmadan karar gerekmiyor.
+   - `task dist` bugün geçici (ad-hoc) imzalı bir `.dmg` üretir. İndiren kişi ilk açılışta Gatekeeper uyarısı görür ve *Sistem Ayarları > Gizlilik ve Güvenlik > Yine de Aç* demek zorunda kalır.
+   - Uyarısız dağıtım için gerekenler: Apple Developer Program üyeliği; `Developer ID Application` sertifikası; `codesign --options runtime --timestamp` ile önce `kulectl`, sonra `kule`, sonra paket (`--deep` kullanmadan); `.dmg`'nin `xcrun notarytool submit --wait` ile gönderilmesi ve `xcrun stapler staple`.
+   - Hardened runtime altında WebView ve agent başlatma için ek yetki gerekmemesi bekleniyor, ama denenmedi.
+   - Bildirim izni ve Codex'in hook güveni imzaya değil paket kimliğine ve komut yoluna bağlı; imza eklenince yeniden sorulup sorulmadığına bakılmalı.
 7. **Maliyet ve kota.** Paralel agent'lar abonelik kotasını hızlı tüketir. Kule kota bilgisini gösterebilir mi? Hook yüklerinde bu bilgi var mı, araştırılmadı.

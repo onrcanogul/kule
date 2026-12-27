@@ -322,3 +322,5 @@ func (r *fakeRunner) Has(program string) bool {
 	defer r.mu.Unlock()
 	return !r.lacks[program]
 }
+
+func (r *fakeRunner) ShellPath() string { return "/usr/bin" }

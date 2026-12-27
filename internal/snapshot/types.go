@@ -180,3 +180,9 @@ type HookChange struct {
 	Backup  string `json:"backup,omitempty"`
 	Changed bool   `json:"changed"`
 }
+
+// KulectlLink says where kulectl was put for use in a terminal.
+type KulectlLink struct {
+	Path   string `json:"path"`
+	OnPath bool   `json:"onPath"` // false: the user has to add the directory to PATH
+}

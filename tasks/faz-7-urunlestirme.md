@@ -38,7 +38,7 @@ Amaç: başkasının da kurup kullanabileceği hale getirmek. 7a ve 7c sürüm 1
 - **Not:** Temiz bir ev dizininde (agent ayar dosyaları yokken) bağla ve bağlantıyı kaldır pencereden denendi; dosyalar kurulum öncesine döndü. `hook` alanı `agents` yerine `environment.hooks` altında: plan yokken de iki agent'ın durumu gerekiyor. Codex'in /hooks güven adımı kullanıcıya ait, daha önce yalıtılmış bir CODEX_HOME'da doğrulandı.
 
 ### 7c · Paketleme
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 4a
 - **Dal:** `task/7c-packaging`
 - **Oku:** Wails v3 paketleme dokümanı, `docs/07-kararlar.md` (V-02, açık soru 6)
@@ -53,7 +53,7 @@ Amaç: başkasının da kurup kullanabileceği hale getirmek. 7a ve 7c sürüm 1
   - Üretilen `.app` derleme araçları kurulu olmayan bir makinede açılır (yazı tipleri dahil hiçbir şey ağdan yüklenmez).
   - `kulectl` paket içinden çalışır.
 - **Doğrula:** `task build && task dist`
-- **Not:**
+- **Not:** `.dmg` içinden açılan uygulama boş bir ortamla (PATH=/usr/bin:/bin) çalıştı; sistem dışı kitaplık bağı yok, yazı tipleri pakette. Derleme araçları olmayan ayrı bir makinede denenmedi. Henüz git etiketi yok, sürüm `0.0.0-<commit>` görünür; `git tag v0.1.0` yeterli.
 
 ### 7d · Plan düzenleme ekranı
 - **Durum:** bekliyor (tasarım bekliyor)

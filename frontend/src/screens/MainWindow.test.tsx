@@ -339,3 +339,10 @@ test('nothing is reported when everything is connected', async () => {
   await user.click(screen.getByText('bağlantı açık'));
   expect(within(screen.getByRole('dialog')).getAllByText('bağlı')).toHaveLength(2);
 });
+
+test('kulectl is offered to a new user and says what is left to do', async () => {
+  const { user } = await open({ ...samples['no-project'], environment: { ...base.environment, kulectlInPath: false } });
+  await user.click(screen.getByText('bağlantıları kur'));
+  await user.click(screen.getByText('kulectl bağlantısı oluştur'));
+  expect(await screen.findByText(/~\/.local\/bin\/kulectl. bu klasör PATH'inde değil/)).toBeTruthy();
+});
