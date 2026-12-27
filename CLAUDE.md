@@ -43,7 +43,7 @@ Görev bitince kısa bir özet ver: ne yapıldı, ne doğrulandı, açık kalan 
 ## Arayüz kuralları
 
 - Tasarımın doğrusu `design/ana-pencere.png` ve `design/menu-cubugu.png`. Renk, boşluk ve yazı değerleri `docs/06-arayuz.md` içinde; şüphede `design/kaynak/*.dc.html` dosyalarındaki satır içi stillere bak.
-- Tek yazı ailesi (JetBrains Mono) ve tek temel boyut (14px). Hiyerarşi renk ve kalınlıkla kurulur. Gradyan, gölge, cam efekti, emoji yok.
+- Tek yazı ailesi (JetBrains Mono) ve iki boyut: 13px, açıklamalar 12px (`--fs`, `--fs-small`). Hiyerarşi bununla, renk ve kalınlıkla kurulur. Gradyan, gölge, cam efekti, emoji yok.
 - Durum her zaman hem şekil hem renk hem metinle gösterilir; yalnızca renge güvenme.
 - Tıklanabilen her şey gerçek `<button>` ya da `<a>` olur ve klavyeyle erişilir.
 - Yazı tipi dosyaları uygulamayla birlikte paketlenir; çalışma anında ağdan hiçbir şey yüklenmez.

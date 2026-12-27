@@ -538,12 +538,12 @@ test('a session at rest says whether it is done or waits, and for whom', async (
     session(4, { outcome: { kind: 'done', text: 'Commit edildi.' } }),
     session(5, { current: false, outcome: { kind: 'asks', text: 'eski soru?' } }), // put aside by the user
   ] }, { openSession, shelveSession });
-  expect(screen.getByText('1 seni bekliyor · 1 çalışıyor · 1 beklemede · 1 bitti')).toBeTruthy();
+  expect(screen.getByText('1 çalışıyor · 1 beklemede · 1 bitti')).toBeTruthy();
   const row = document.querySelector<HTMLElement>('.attention-row')!;
   expect(document.querySelectorAll('.attention-row')).toHaveLength(1);
   expect(row.textContent).toContain('Arayüzü onaylıyor musun?');
-  expect(rows()[2]!.textContent).toContain(t('status.waits'));
-  expect(rows()[3]!.textContent).toContain('Commit edildi.');
+  expect(rows()[1]!.textContent).toContain(t('status.waits'));
+  expect(rows()[2]!.textContent).toContain('Commit edildi.');
   await user.click(within(row).getByRole('button', { name: t('session.open') }));
   expect(openSession).toHaveBeenCalledWith(1);
   await user.click(within(row).getByRole('button', { name: t('session.shelve') }));

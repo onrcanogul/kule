@@ -26,21 +26,25 @@
 
   /* type */
   --font: 'JetBrains Mono', ui-monospace, monospace;
-  --fs: 14px;
+  --fs: 13px;
   --lh: 1.5;
-  --fs-title: 16px;
-  --fs-id: 40px;
-  --fs-small: 13px;
+  --fs-title: 14px;
+  --fs-id: 20px;
+  --fs-small: 12px;
 
   /* corners */
-  --r-pane: 12px;
-  --r-ctl: 10px;
-  --r-row: 8px;
-  --r-kbd: 6px;
+  --r-pane: 10px;
+  --r-ctl: 8px;
+  --r-row: 6px;
+  --r-kbd: 4px;
   --r-mark: 3px;
 
   /* space */
   --pad-window: 14px 16px;
-  --gap-pane: 22px;
+  --gap-pane: 20px;
   --gap-col: 16px;
+
+  /* height of buttons, inputs and switches */
+  --h-ctl: 30px;
+  --h-row: 28px;
 }

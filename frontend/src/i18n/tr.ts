@@ -93,11 +93,11 @@ export const tr = {
 
   // sessions opened outside kule
   'session.current': 'süren işler',
-  'session.tally.asks': '{n} seni bekliyor',
   'session.tally.running': '{n} çalışıyor',
   'session.tally.waits': '{n} beklemede',
   'session.tally.done': '{n} bitti',
   'session.noCurrent': 'süren iş yok. bir claude oturumu hareket edince burada görünür.',
+  'session.allAsk': 'hepsi senden cevap bekliyor, yukarıda.',
   'session.old': 'eski oturumlar',
   'session.showOld': 'hepsini göster',
   'session.hideOld': 'gizle',

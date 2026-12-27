@@ -64,7 +64,7 @@ function SessionAttention({ session, store, ui, now }: { session: UnmatchedSessi
   const busy = !!ui.busy[sessionKey(session.id)];
   const left = request ? secondsTo(request.expiresAt, now) : Infinity;
   return (
-    <div className="attention-row" data-selected={selected} data-request={request?.id}>
+    <div className="attention-row" data-selected={selected} data-request={request?.id} data-card={sessionKey(session.id)}>
       <button type="button" className="attention-text" data-kind="session" data-select={sessionKey(session.id)} aria-pressed={selected} onClick={() => store.selectSession(session.id)}>
         <Marker task={sessionLook(session)} />
         <span className="wrap">
@@ -76,7 +76,7 @@ function SessionAttention({ session, store, ui, now }: { session: UnmatchedSessi
       {left <= COUNTDOWN_SECONDS && <span className="dim">{t('attention.expires', { n: Math.max(0, left) })}</span>}
       {request && <Button variant="primary" disabled={busy} onClick={() => void store.answerSession(session.id, true)}>{t('action.allow')}</Button>}
       {request && <Button variant="outline" disabled={busy} onClick={() => void store.answerSession(session.id, false)}>{t('action.deny')}</Button>}
-      {session.agent === 'claude' && <Button variant={request ? 'quiet' : 'primary'} onClick={() => store.openSession(session.id)}>{t('session.open')}</Button>}
+      {session.agent === 'claude' && <Button variant={request ? 'quiet' : 'outline'} onClick={() => store.openSession(session.id)}>{t('session.open')}</Button>}
       {asks && <Button variant="quiet" onClick={() => void store.run(store.backend.shelveSession(session.id, false))}>{t('session.shelve')}</Button>}
     </div>
   );

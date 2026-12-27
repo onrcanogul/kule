@@ -1,10 +1,10 @@
 # 06 · Arayüz
 
-Tasarımın doğrusu ekran görüntüleridir: `design/ana-pencere.png` (1360×1020) ve `design/menu-cubugu.png` (380×540). Bu doküman onları ölçülere ve davranışa çevirir. Görüntü ile doküman çelişirse görüntü kazanır; farkı `docs/07-kararlar.md` içine yaz.
+Tasarımın doğrusu ekran görüntüleridir: `design/ana-pencere.png` (1360×1020) ve `design/menu-cubugu.png` (380×540). Bu doküman onları ölçülere ve davranışa çevirir. Görüntü ile doküman çelişirse görüntü kazanır; farkı `docs/07-kararlar.md` içine yaz. Yazı boyutu, köşe ve düğme yüksekliğinde bu doküman geçerlidir (K-35).
 
 ## Yön
 
-"Terminal ruhu, yumuşak hali." Bir TUI gibi tek monospace yazı tipi ve tek boyut; ama köşeler yuvarlak, renkler pastel, boşluk bol. Kullanıcı terminal bilmek zorunda değildir: her durumun düz bir cümlesi ve tıklanacak bir düğmesi vardır.
+"Terminal ruhu, yumuşak hali." Bir TUI gibi tek monospace yazı tipi ve iki boyut (ad ve düğme 13px, açıklama 12px); ama köşeler yuvarlak, renkler pastel, boşluk bol. Kullanıcı terminal bilmek zorunda değildir: her durumun düz bir cümlesi ve tıklanacak bir düğmesi vardır.
 
 Yapma: gradyan, gölge, cam efekti, emoji, ikon paketi, büyük harfli başlık, ikinci bir yazı ailesi.
 
@@ -37,23 +37,27 @@ Yapma: gradyan, gölge, cam efekti, emoji, ikon paketi, büyük harfli başlık,
 
   /* yazı */
   --font: 'JetBrains Mono', ui-monospace, monospace;
-  --fs:        14px;
+  --fs:        13px;          /* ad, durum, düğme */
   --lh:        1.5;
-  --fs-title:  16px;          /* seçili görev başlığı */
-  --fs-id:     40px;          /* seçili görev kimliği */
-  --fs-small:  13px;          /* menü çubuğu penceresi */
+  --fs-title:  14px;          /* seçili görev başlığı */
+  --fs-id:     20px;          /* seçili görev kimliği */
+  --fs-small:  12px;          /* ikinci satır, süre, not, alan listesi, komut, sağ başlık, alt satır */
 
   /* köşe */
-  --r-pane:   12px;
-  --r-ctl:    10px;           /* düğme, kart, girdi */
-  --r-row:     8px;
-  --r-kbd:     6px;
+  --r-pane:   10px;
+  --r-ctl:     8px;           /* düğme, kart, girdi */
+  --r-row:     6px;
+  --r-kbd:     4px;
   --r-mark:    3px;           /* kare işaret */
 
   /* boşluk */
   --pad-window: 14px 16px;
-  --gap-pane:   22px;         /* paneller arası; kenarlıktaki başlığa yer bırakır */
+  --gap-pane:   20px;         /* paneller arası; kenarlıktaki başlığa yer bırakır */
   --gap-col:    16px;
+
+  /* yükseklik */
+  --h-ctl: 30px;              /* düğme, girdi, anahtar, oturum satırı */
+  --h-row: 28px;              /* sağ sütundaki satırlar */
 }
 ```
 
@@ -65,7 +69,7 @@ Yazı tipi dosyaları `frontend/public/fonts/` altında paketlenir (JetBrains Mo
 
 Her durum üç şeyle birlikte gösterilir: şekil, renk, metin.
 
-| Durum | İşaret (12×12) | Renk | Metin |
+| Durum | İşaret (10×10) | Renk | Metin |
 |---|---|---|---|
 | `done` | dolu daire | `--ok` | bitti |
 | `running` | 3px halka, yavaş yanıp sönen | `--run` | çalışıyor |
@@ -94,7 +98,7 @@ Her bölüm bir paneldir: 1px `--border`, `--r-pane`, başlık kenarlığın üs
 ╰─────────────────────────────────────╯
 ```
 
-Uygulaması: panelin ilk çocuğu `margin-top: -11px` alan bir satır; başlığın arka planı `--bg`, yatay dolgusu 8px. Sağ başlık (ör. "şu an 2/3 agent çalışıyor") aynı satırın sağ ucunda, aynı teknikle durur. Panel iç dolgusu `0 8px 8px`.
+Uygulaması: panelin ilk çocuğu `margin-top: -10px` alan bir satır; başlığın arka planı `--bg`, yatay dolgusu 8px. Sağ başlık (ör. "şu an 2/3 agent çalışıyor") aynı satırın sağ ucunda, aynı teknikle durur. Panel iç dolgusu `0 8px 8px`.
 
 ## Ana pencere
 
@@ -102,7 +106,7 @@ Yukarıdan aşağı beş bölge:
 
 ### 1. Üst satır
 
-`kule` (700, `--accent`) · `/` · proje adı (düğme: proje listesi, `proje ekle`, `{proje} projesini kaldır`; `esc` ya da dışarı tıklama kapatır) · arama girdisi (`/  görev, agent veya dal ara`, `--surface`, `--r-ctl`, yükseklik 40) · sağda bağlantı göstergesi (8px daire + "bağlantı açık" / "bağlantı yok").
+`kule` (700, `--accent`) · `/` · proje adı (düğme: proje listesi, `proje ekle`, `{proje} projesini kaldır`; `esc` ya da dışarı tıklama kapatır) · arama girdisi (`/  görev, agent veya dal ara`, `--surface`, `--r-ctl`, yükseklik `--h-ctl`) · sağda bağlantı göstergesi (8px daire + "bağlantı açık" / "bağlantı yok").
 
 ### 2. Plan paneli
 
@@ -150,7 +154,7 @@ Izgara: ilk sütun 150px (faz adı + ilerleme parçaları + `1/3`), sonra eşit 
 - **Sütun = faz içi sıra.** Soldan sağa, önceki bitince başlar.
 - Görevi yapan agent kartın alt satırında yazar; aynı satırdaki görevler farklı agent'larda olabilir.
 
-Kart (`--surface`, `--r-ctl`, dolgu `9px 12px`):
+Kart (`--surface`, `--r-ctl`, dolgu `7px 10px`):
 
 ```
 ● 1a                    bitti
@@ -181,19 +185,19 @@ Faz 3'ten uzun planlar: sütunlar 220px'in altına inmez, panel yatay kayar.
 - **Satır:** işaret · ad (500) · durum · son hareketten beri geçen süre. İkinci satır (`--dim`): adım parçaları ve `{biten}/{hepsi}`, çalışıyorsa şu anki adım, değilse son mesaj. Not varsa üçüncü satır (`--accent`): `not: {not}`.
 - **Süren:** çalışan, izin bekleyen cevabını bekleyen ya da son 12 saatte hareket eden oturum. `eskilere kaldır` ve `süren işlere al` bunu değiştirir; eskilere kaldırılan oturum yeniden çalışınca geri gelir.
 - **Eski:** kapalı durur, `hepsini göster` ile açılır. Arama eşleşenleri kendiliğinden gösterir.
-- Sıra: seni bekleyen, çalışan, beklemede olan, biten; kendi içinde en son hareket eden üstte. Sağ başlık bunların sayısıdır (`2 seni bekliyor · 1 çalışıyor · 3 beklemede · 4 bitti`), sıfır olan yazılmaz.
+- Seni bekleyen oturum yalnızca sıra sende panelindedir, burada tekrarlanmaz. Sıra: çalışan, beklemede olan, biten; kendi içinde en son hareket eden üstte. Sağ başlık bunların sayısıdır (`1 çalışıyor · 3 beklemede · 4 bitti`), sıfır olan yazılmaz. Durum ve süre sabit genişlikte sütunlardır; adım çubuğu yalnızca adımlar bitmemişken görünür.
 - Duran oturumun durumu son turundan okunur (`docs/05`): `cevap bekliyor`, `beklemede`, `bitti`; okunamazsa `boşta`. İkinci satırda bu sonucun okunduğu cümle yazar.
 - Claude'da arşivlenen gizlenir. Claude'un listesinde olmayan oturum 24 saat ses çıkmazsa gizlenir. İzin bekleyen oturum ayrıca sıra sende panelinde çıkar: isteğin tamamı, `izin ver`, `reddet`, `claude'da aç`. Son turu soruyla biten oturum da buradadır: sorunun kendisi, `claude'da aç`, `eskilere kaldır`. Kule'nin tutamadığı soruda (süresi dolmuş istek, `AskUserQuestion`) yalnızca `claude'da aç` kalır.
 
 ### 5. Sağ sütun (360px)
 
-**agent'lar paneli:** her agent için ad (500) + `{n} açık oturum`, altında o agent'ın bitmemiş ve başlamış görevleri: işaret · kimlik · başlık · durum metni. Satır 36px, tıklayınca görev seçilir.
+**agent'lar paneli:** her agent için ad (500) + `{n} açık oturum`, altında o agent'ın bitmemiş ve başlamış görevleri: işaret · kimlik · başlık · durum metni. Satır `--h-row`, tıklayınca görev seçilir.
 
 **Seçili görev paneli:** başlığı `faz {n} · {faz adı}`.
 
 - kimlik (`--fs-id`, 500) + durum hapı (`--surface` zemin, tam yuvarlak, işaret + metin)
 - başlık (`--fs-title`, 500)
-- alan listesi (etiket sütunu 80px, `--dim`): `agent`, `dal`, `son olay`
+- alan listesi (etiket sütunu 72px, `--dim`): `agent`, `dal`, `son olay`
 - `bitince çalışacak kontrol`: `$ {komut}` kutusu (`--surface`, `--r-ctl`), altında son sonuç (`geçti · 13:20`, `kaldı · 2 test kırık · 13:46`, `henüz çalıştırılmadı`)
 - `agent'ın son mesajı`: düz paragraf; mesaj yoksa bölüm çizilmez
 - en altta iki düğme, dikey: birincil (sağında `enter`) ve ikincil (sağında `t`)
@@ -242,7 +246,7 @@ Kısayollar bir girdi odaktayken çalışmaz. Odak halkası: 2px `--accent`, 2px
 
 **İkon:** yanında "sıra sende" sayısı. Sayı 0 ise yalnızca ikon.
 
-**Pencere** (380px geniş, `--r-pane` yerine 16px köşe, yazı `--fs-small`):
+**Pencere** (380px geniş, `--r-pane` yerine 16px köşe, yazı `--fs`):
 
 1. üst satır: `kule / {proje}` · sağda plan durumu
 2. `sıra sende {n}` paneli: en eski bekleyen görev açılmış halde (zemin `--surface-sel`, altında birincil + ikincil düğme; izin isteğinde neye izin verildiği düğmelerin üstünde yazar), diğerleri tek satır (işaret · kimlik · başlık / durum · süre)

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { t } from '../i18n/tr';
-import { sessionKey, sessionLook, sessionMatches, sessionName, sessionTally } from '../lib/sessions';
+import { needsUser, sessionKey, sessionLook, sessionMatches, sessionName, sessionTally } from '../lib/sessions';
 import { duration } from '../lib/time';
 import type { Store, UiState } from '../store';
 import type { UnmatchedSession } from '../types/snapshot';
@@ -9,13 +9,14 @@ import { Button, Marker, Pane, Segments, StatusText } from './primitives';
 interface Props { sessions: UnmatchedSession[]; store: Store; ui: UiState; now: Date }
 
 // CurrentSessions lists the work the user runs in their own sessions, one row
-// per session. kule follows it but does not direct it.
+// per session. kule follows it but does not direct it. The ones that need the
+// user are in the attention pane and not repeated here.
 export function CurrentSessions(props: Props) {
-  const current = props.sessions.filter((x) => x.current);
+  const current = props.sessions.filter((x) => x.current && !needsUser(x));
   if (props.sessions.length === 0) return null;
   return (
     <Pane title={t('session.current')} side={sessionTally(current)}>
-      {current.length === 0 && <p className="pane-note">{t('session.noCurrent')}</p>}
+      {current.length === 0 && <p className="pane-note">{t(props.sessions.some(needsUser) ? 'session.allAsk' : 'session.noCurrent')}</p>}
       {current.map((x) => <SessionRow key={x.id} session={x} {...props} />)}
     </Pane>
   );
@@ -38,6 +39,7 @@ export function OldSessions(props: Props) {
 
 function SessionRow({ session: x, store, ui, now }: { session: UnmatchedSession } & Props) {
   const selected = ui.session === x.id;
+  const underway = x.status === 'running' || x.stepsDone < x.stepsTotal; // a full bar says nothing new
   const doing = x.status === 'running' && x.step ? x.step : (x.outcome?.text ?? x.lastMessage);
   return (
     <button
@@ -54,9 +56,9 @@ function SessionRow({ session: x, store, ui, now }: { session: UnmatchedSession 
       <span className="cut session-name" title={sessionName(x)}>{sessionName(x)}</span>
       <StatusText task={sessionLook(x)} now={now} />
       <span className="dim session-time">{duration(x.lastEventAt, now)}</span>
-      {(doing || x.stepsTotal > 0) && (
+      {(doing || (underway && x.stepsTotal > 0)) && (
         <span className="session-line dim">
-          {x.stepsTotal > 0 && <span className="session-steps"><Segments done={Array.from({ length: x.stepsTotal }, (_, i) => i < x.stepsDone)} />{t('session.progress', { done: x.stepsDone, n: x.stepsTotal })}</span>}
+          {underway && x.stepsTotal > 0 && <span className="session-steps"><Segments done={Array.from({ length: x.stepsTotal }, (_, i) => i < x.stepsDone)} />{t('session.progress', { done: x.stepsDone, n: x.stepsTotal })}</span>}
           <span className="cut">{doing}</span>
         </span>
       )}

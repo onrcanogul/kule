@@ -26,7 +26,6 @@ export function needsUser(x: UnmatchedSession): boolean {
 export function sessionTally(current: UnmatchedSession[]): string {
   const n = (fn: (x: UnmatchedSession) => boolean) => current.filter(fn).length;
   const parts: [TextKey, number][] = [
-    ['session.tally.asks', n(needsUser)],
     ['session.tally.running', n((x) => x.status === 'running')],
     ['session.tally.waits', n((x) => x.outcome?.kind === 'waits')],
     ['session.tally.done', n((x) => x.outcome?.kind === 'done')],
