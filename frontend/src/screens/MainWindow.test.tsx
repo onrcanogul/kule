@@ -1,0 +1,217 @@
+import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { Backend } from '../backend';
+import { createFakeBackend } from '../backend.fake';
+import { createStore } from '../store';
+import type { ActionId, PlanSnapshot, TaskStatus, TaskView } from '../types/snapshot';
+import { MainWindow } from './MainWindow';
+import { base, samples } from './samples';
+
+async function open(snapshot: PlanSnapshot = base, patch: Partial<Backend> = {}) {
+  let push: (s: PlanSnapshot) => void = () => {};
+  const fake = createFakeBackend(snapshot, () => {});
+  const backend: Backend = {
+    ...fake,
+    act: vi.fn(async () => {}),
+    onSnapshot: (fn) => { push = fn; return fake.onSnapshot(fn); },
+    ...patch,
+  };
+  const store = createStore(backend);
+  render(<MainWindow store={store} fixedNow={new Date(snapshot.generatedAt)} />);
+  await act(async () => { store.connect(); });
+  return { store, backend, user: userEvent.setup(), push: (s: PlanSnapshot) => act(() => push(s)) };
+}
+
+const detail = () => within(screen.getByLabelText('seçili görev'));
+const withTask = (key: string, patch: Partial<TaskView>): PlanSnapshot => ({
+  ...base,
+  phases: base.phases.map((p) => ({ ...p, tasks: p.tasks.map((x) => (x.key === key ? { ...x, ...patch } : x)) })),
+});
+
+beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation((...a) => { throw new Error(a.join(' ')); });
+});
+afterEach(() => { vi.restoreAllMocks(); });
+
+test('shows every text of the design', async () => {
+  const { store } = await open();
+  act(() => store.select('2b'));
+  const text = document.body.textContent!;
+  for (const want of [
+    'shop-api', 'bağlantı açık', 'backend v1', '2/9 görev bitti', 'aynı anda', 'sıradakini otomatik başlat', 'planı düzenle',
+    'claude code işi bitirdi, kontrol etmeni bekliyor', 'claude code izin istiyor: docker compose up -d postgres', 'codex bitirdi ama 2 test kırık',
+    'şu an 2/3 agent çalışıyor', '3. adım', 'claude code · 13:20', 'codex · 12:57', 'claude code · 6 dk', 'codex · 18 dk', '1b bitince başlar',
+    '2 açık oturum', 'faz 2 · sipariş', 'task/2b-stock', '14:01izin istendi', '$ go test ./internal/stock/...', 'henüz çalıştırılmadı',
+    'Entegrasyon testi için Postgres konteynerini başlatmam gerekiyor.', '9 görev · 2 bitti · 3 sıra sende · 1 çalışıyor · 3 sırada',
+  ]) expect(text).toContain(want);
+  expect(document.querySelectorAll('.stub[data-kind="solid"]')).toHaveLength(2);
+  expect(document.querySelectorAll('.stub[data-kind="dashed"]')).toHaveLength(3);
+  expect(document.querySelectorAll('.card[data-pending="true"]')).toHaveLength(3);
+});
+
+test('card, attention row and agent row select the same task', async () => {
+  const { user } = await open();
+  for (const selector of ['.card', '.attention-text', '.agent-task']) {
+    await user.click(document.querySelector('.card[data-select="1a"]')!);
+    await user.click(document.querySelector(`${selector}[data-select="1b"]`)!);
+    expect(detail().getByText('JWT login endpoint')).toBeTruthy();
+    expect(document.querySelectorAll('[data-select="1b"][aria-pressed="true"]')).toHaveLength(3);
+  }
+});
+
+const table: [TaskStatus, string | undefined, TaskView['attention'] | undefined, string, string][] = [
+  ['waiting', 'permission', { kind: 'permission', primary: 'allow', secondary: 'deny', since: '' }, 'izin ver', 'reddet'],
+  ['waiting', 'turn_ended', { kind: 'turn_ended', primary: 'openTerminal', secondary: 'markDone', since: '' }, 'terminale git', 'bitti say'],
+  ['waiting', 'session_closed', { kind: 'session_closed', primary: 'restart', secondary: 'markDone', since: '' }, 'yeniden başlat', 'bitti say'],
+  ['running', undefined, undefined, 'terminale git', 'durdur'],
+  ['verifying', undefined, undefined, 'terminale git', 'durdur'],
+  ['review', undefined, { kind: 'review', primary: 'runVerify', secondary: 'openDiff', since: '' }, 'kontrolü çalıştır', "diff'i aç"],
+  ['failed', 'verify_failed', { kind: 'failed', primary: 'retry', secondary: 'openLog', since: '' }, 'tekrar dene', 'logu aç'],
+  ['done', undefined, undefined, "diff'i aç", 'yeniden çalıştır'],
+  ['blocked', undefined, undefined, 'şimdi başlat', 'agent değiştir'],
+  ['ready', undefined, undefined, 'şimdi başlat', 'agent değiştir'],
+  ['queued', undefined, undefined, 'şimdi başlat', 'agent değiştir'],
+];
+test.each(table)('%s/%s offers its two actions', async (status, statusReason, attention, primary, secondary) => {
+  const { store } = await open(withTask('1c', { status, statusReason, attention }));
+  act(() => store.select('1c'));
+  const buttons = detail().getAllByRole('button').map((b) => b.textContent);
+  expect(buttons.slice(0, 2)).toEqual([`${primary}enter`, `${secondary}t`]);
+});
+
+test('every task can be reached and acted on without a mouse', async () => {
+  const { user, store, backend } = await open();
+  act(() => store.select('1a'));
+  const seen = ['1a'];
+  for (let i = 0; i < 8; i++) {
+    await user.keyboard('j');
+    seen.push(store.getState().selected!);
+  }
+  expect(seen).toEqual(['1a', '1b', '1c', '2a', '2b', '2c', '3a', '3b', '4a']);
+  await user.keyboard('j');
+  expect(store.getState().selected).toBe('4a');
+  await user.keyboard('{Enter}');
+  expect(backend.act).toHaveBeenLastCalledWith('4a', 'retry');
+  await user.keyboard('kkkk');
+  expect(store.getState().selected).toBe('2b');
+  await user.keyboard('t');
+  expect(backend.act).toHaveBeenLastCalledWith('2b', 'deny');
+  await user.keyboard('hh');
+  expect(store.getState().selected).toBe('2a');
+  await user.keyboard('l');
+  expect(store.getState().selected).toBe('2b');
+  await user.keyboard('gs');
+  expect(store.getState().selected).toBe('4a');
+  await user.keyboard(' ');
+  expect(store.getState().snapshot!.plan.runState).toBe('paused');
+  expect(screen.getByText(/yeni görev başlamaz/)).toBeTruthy();
+});
+
+test('enter on a selected card runs its action, on another card selects it', async () => {
+  const { user, store, backend } = await open();
+  await user.click(document.querySelector('.card[data-select="1b"]')!);
+  await user.keyboard('{Enter}');
+  expect(backend.act).toHaveBeenCalledExactlyOnceWith('1b', 'runVerify');
+  document.querySelector<HTMLElement>('.card[data-select="2b"]')!.focus();
+  await user.keyboard('{Enter}');
+  expect(store.getState().selected).toBe('2b');
+  expect(backend.act).toHaveBeenCalledOnce();
+});
+
+test('search fades other cards and swallows shortcuts', async () => {
+  const { user, store } = await open();
+  const before = store.getState().selected;
+  await user.keyboard('/');
+  await user.keyboard('jk codex');
+  expect(store.getState().selected).toBe(before);
+  await user.clear(screen.getByLabelText('ara'));
+  await user.keyboard('ödeme');
+  const clear = [...document.querySelectorAll<HTMLElement>('.card[data-faded="false"]')].map((c) => c.dataset.card);
+  expect(clear).toEqual(['2c']);
+  await user.keyboard('{Escape}');
+  expect(store.getState().query).toBe('');
+  expect(document.activeElement).toBe(document.body);
+});
+
+test('starting a blocked task asks first', async () => {
+  const { user, store, backend } = await open();
+  act(() => store.select('1c'));
+  await user.keyboard('{Enter}');
+  expect(screen.getByRole('alert').textContent).toBe('1b henüz bitmedi. yine de başlatılsın mı?');
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('alert')).toBeNull();
+  await user.keyboard('{Enter}{Enter}');
+  expect(backend.act).toHaveBeenCalledExactlyOnceWith('1c', 'startNow');
+});
+
+test('a double click sends one action and shows progress', async () => {
+  let release = () => {};
+  const send = vi.fn((_key: string, _action: ActionId) => new Promise<void>((r) => { release = r; }));
+  const { user } = await open(base, { act: send });
+  const button = within(document.querySelector<HTMLElement>('.attention-row:nth-of-type(4)')!).getByText('izin ver');
+  await user.dblClick(button);
+  expect(send).toHaveBeenCalledOnce();
+  expect(button.textContent).toBe('izin veriliyor…');
+  expect(button).toHaveProperty('disabled', true);
+  await act(async () => release());
+  expect(button.textContent).toBe('izin ver');
+});
+
+test('a failed action is shown for six seconds', async () => {
+  vi.useFakeTimers();
+  try {
+    const { store } = await open(base, { act: async () => { throw new Error('henüz yok'); } });
+    await act(() => store.act('1b', 'runVerify'));
+    expect(screen.getByRole('alert').textContent).toBe('henüz yok');
+    act(() => vi.advanceTimersByTime(6000));
+    expect(screen.queryByRole('alert')).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('selection survives a refresh and falls back when the task is gone', async () => {
+  const { store, push } = await open();
+  act(() => store.select('3b'));
+  push({ ...base, generatedAt: '2026-12-27T11:05:00Z' });
+  expect(store.getState().selected).toBe('3b');
+  push({ ...base, phases: base.phases.filter((p) => p.key !== '3') });
+  expect(store.getState().selected).toBe('4a');
+});
+
+test('diff opens in place of the detail pane and escape closes it', async () => {
+  const { user, store } = await open();
+  act(() => store.select('1a'));
+  await user.keyboard('{Enter}');
+  expect(await screen.findByText('1a · diff')).toBeTruthy();
+  expect(document.querySelector('[data-mark="add"]')!.textContent).toContain('+new');
+  await user.keyboard('{Escape}');
+  expect(screen.queryByText('1a · diff')).toBeNull();
+});
+
+test('edge states', async () => {
+  const text = async (name: string) => {
+    document.body.innerHTML = '';
+    await open(samples[name]);
+    return document.body.textContent!;
+  };
+  expect(await text('no-project')).toContain('bir proje ekle');
+  expect(await text('plan-invalid')).toContain('kule.yaml:31 görev kimliği "2a"');
+  const idle = await text('idle');
+  expect(idle).toContain('planı başlat');
+  expect(document.querySelectorAll('.card[data-pending="false"]')).toHaveLength(0);
+  expect(await text('finished')).toContain('plan tamamlandı. 9 görev, 2 sa 12 dk.');
+  await text('long');
+  expect(document.querySelector<HTMLElement>('.board')!.dataset.wide).toBe('true');
+});
+
+test('question mark toggles the shortcut list', async () => {
+  const { user, backend } = await open();
+  await user.keyboard('?');
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  await user.keyboard('jt');
+  expect(backend.act).not.toHaveBeenCalled();
+  await user.keyboard('?');
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
