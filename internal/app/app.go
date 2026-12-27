@@ -2,7 +2,6 @@ package app
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -14,6 +13,7 @@ import (
 
 	"kule/internal/config"
 	"kule/internal/engine"
+	"kule/internal/i18n"
 	"kule/internal/snapshot"
 )
 
@@ -46,7 +46,7 @@ func Run(assets fs.FS) error {
 	notify := &notifier{log: log}
 	service := &Service{}
 	eng, err := engine.New(engine.Options{
-		Paths: paths, Log: log, Notify: notify.enqueue, OpenFile: openFile,
+		Paths: paths, Log: log, Language: i18n.System(), Notify: notify.enqueue, OpenFile: openFile,
 		Surface: func(r engine.Request) { go service.surface(r) }, // the agent's request must not wait for the window
 	})
 	if err != nil {
@@ -91,7 +91,7 @@ func openFile(path string) error {
 		return nil
 	}
 	if out, err := exec.Command("/usr/bin/open", "-t", path).CombinedOutput(); err != nil {
-		return fmt.Errorf("dosya açılamadı: %s", strings.TrimSpace(string(out)))
+		return i18n.Err("the file could not be opened: %s", strings.TrimSpace(string(out)))
 	}
 	return nil
 }

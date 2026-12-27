@@ -1,3 +1,4 @@
+import type { Language } from './i18n';
 import type { ActionId, AgentName, ApprovalMode, HookChange, KulectlLink, PlanSnapshot, RunState, SessionDetail, TaskEvent } from './types/snapshot';
 
 // Backend is everything the UI may ask of the Go side. The live one talks to
@@ -6,6 +7,7 @@ export interface Backend {
   getSnapshot(): Promise<PlanSnapshot>;
   onSnapshot(fn: (snap: PlanSnapshot) => void): () => void;
   onSelect(fn: (taskKey: string, action?: ActionId, session?: number) => void): () => void;
+  setLanguage(language: Language): Promise<void>;
   showSession(id: number): Promise<void>; // in the main window
   // permission is the id of the request the user was looking at.
   act(taskKey: string, action: ActionId, permission?: number): Promise<void>;

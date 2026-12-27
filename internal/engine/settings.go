@@ -2,8 +2,9 @@ package engine
 
 import (
 	"errors"
-	"fmt"
 
+	"kule/internal/config"
+	"kule/internal/i18n"
 	"kule/internal/plan"
 	"kule/internal/snapshot"
 	"kule/internal/store"
@@ -11,7 +12,7 @@ import (
 
 func (e *Engine) SetMaxParallel(n int) error {
 	if n < 1 || n > plan.MaxParallelLimit {
-		return fmt.Errorf("aynı anda çalışan agent sayısı 1 ile %d arasında olmalı", plan.MaxParallelLimit)
+		return i18n.Err("the number of agents at once must be between 1 and %d", plan.MaxParallelLimit)
 	}
 	_, row, err := e.current()
 	if err != nil {
@@ -38,7 +39,7 @@ func (e *Engine) SetAutoAdvance(on bool) error {
 
 func (e *Engine) SetRunState(runState string) error {
 	if runState != store.Running && runState != store.Paused {
-		return fmt.Errorf("geçersiz plan durumu: %s", runState)
+		return i18n.Err("invalid plan state: %s", runState)
 	}
 	_, row, err := e.current()
 	if err != nil {
@@ -77,7 +78,28 @@ func (e *Engine) task(key string) (store.Task, error) {
 	}
 	t, err := e.store.TaskByKey(row.ID, key)
 	if errors.Is(err, store.ErrNotFound) {
-		return t, fmt.Errorf("planda %s görevi yok", key)
+		return t, i18n.Err("the plan has no task %s", key)
 	}
 	return t, err
+}
+
+// SetLanguage changes the language of the window and of everything else kule
+// says. Texts that are already on record stay as they were written.
+func (e *Engine) SetLanguage(language string) error {
+	if !i18n.Known(language) {
+		return i18n.Err("unknown language: %s", language)
+	}
+	if err := config.SetLanguage(e.paths, language); err != nil {
+		return err
+	}
+	i18n.Use(language)
+	e.mu.Lock()
+	e.cfg.Language = language
+	p := e.project
+	e.mu.Unlock()
+	if p.ID == 0 {
+		e.touch()
+		return nil
+	}
+	return e.load(p) // writes the errors of a broken plan again
 }

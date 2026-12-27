@@ -13,6 +13,7 @@ import (
 	"kule/internal/agents"
 	"kule/internal/config"
 	"kule/internal/hooks"
+	"kule/internal/i18n"
 	"kule/internal/plan"
 )
 
@@ -24,8 +25,8 @@ func installHooks(install bool, args []string, stdout, stderr io.Writer) int {
 	}
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	only := fs.String("agent", "", "yalnızca bu agent (claude, codex)")
-	scope := fs.String("scope", "", "project ya da user (varsayılan: claude için project, codex için user)")
+	only := fs.String("agent", "", i18n.T("only this agent (claude, codex)"))
+	scope := fs.String("scope", "", i18n.T("project or user (default: project for claude, user for codex)"))
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -33,11 +34,11 @@ func installHooks(install bool, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if *only != "" && agents.All[*only] == nil {
-		fmt.Fprintf(stderr, "bilinmeyen agent: %s (%s)\n", *only, strings.Join(agents.Names(), ", "))
+		fmt.Fprintf(stderr, i18n.T("unknown agent: %s (%s)\n"), *only, strings.Join(agents.Names(), ", "))
 		return 2
 	}
 	if *scope != "" && *scope != "project" && *scope != "user" {
-		fmt.Fprintf(stderr, "geçersiz kapsam: %s (project, user)\n", *scope)
+		fmt.Fprintf(stderr, i18n.T("invalid scope: %s (project, user)\n"), *scope)
 		return 2
 	}
 	if err := changeHooks(install, *only, *scope, stdout); err != nil {
@@ -102,19 +103,19 @@ func changeHooks(install bool, only, scope string, stdout io.Writer) error {
 func report(w io.Writer, agent string, install bool, res hooks.Result) {
 	switch {
 	case !res.Changed && install:
-		fmt.Fprintf(w, "%s: hook'lar zaten kurulu (%s)\n", agent, res.Path)
+		fmt.Fprintf(w, i18n.T("%s: hooks already installed (%s)\n"), agent, res.Path)
 	case !res.Changed:
-		fmt.Fprintf(w, "%s: kule hook'u yok (%s)\n", agent, res.Path)
+		fmt.Fprintf(w, i18n.T("%s: no kule hooks there (%s)\n"), agent, res.Path)
 	case install:
-		fmt.Fprintf(w, "%s: hook'lar kuruldu (%s)\n", agent, res.Path)
+		fmt.Fprintf(w, i18n.T("%s: hooks installed (%s)\n"), agent, res.Path)
 	default:
-		fmt.Fprintf(w, "%s: hook'lar kaldırıldı (%s)\n", agent, res.Path)
+		fmt.Fprintf(w, i18n.T("%s: hooks removed (%s)\n"), agent, res.Path)
 	}
 	if res.Backup != "" {
-		fmt.Fprintf(w, "  yedek: %s\n", res.Backup)
+		fmt.Fprintf(w, i18n.T("  backup: %s\n"), res.Backup)
 	}
 	if install && agent == "codex" && res.Changed {
-		fmt.Fprintln(w, "  şimdi codex'i aç, /hooks yaz ve kule hook'larına güven; yoksa çalışmazlar")
+		fmt.Fprintln(w, i18n.T("  now open codex, type /hooks and trust the hooks of kule; they do not run otherwise"))
 	}
 }
 

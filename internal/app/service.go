@@ -4,6 +4,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"kule/internal/engine"
+	"kule/internal/i18n"
 	"kule/internal/snapshot"
 	"kule/internal/state"
 )
@@ -38,7 +39,7 @@ func (s *Service) SetRunState(state string) error { return s.engine.SetRunState(
 func (s *Service) AddProject() error {
 	dir, err := application.Get().Dialog.OpenFile().
 		CanChooseFiles(false).CanChooseDirectories(true).CanCreateDirectories(false).
-		SetMessage("projenin git deposunu seç").SetButtonText("ekle").
+		SetMessage(i18n.T("pick the git repository of the project")).SetButtonText(i18n.T("add")).
 		PromptForSingleSelection()
 	if err != nil || dir == "" {
 		return err
@@ -67,6 +68,9 @@ func (s *Service) NoteSession(id int64, note string) error { return s.engine.Not
 func (s *Service) AnswerSession(permission int64, allow bool) error {
 	return s.engine.AnswerSession(permission, allow)
 }
+
+// SetLanguage changes the language: "en" or "tr".
+func (s *Service) SetLanguage(language string) error { return s.engine.SetLanguage(language) }
 
 // SetApproval changes what runs without asking: "ask", "safe" or "all".
 func (s *Service) SetApproval(mode string) error { return s.engine.SetApproval(mode) }

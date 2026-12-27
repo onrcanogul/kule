@@ -98,10 +98,11 @@ var leading = []string{"command", "file_path", "notebook_path", "path", "url", "
 
 const maxQuestion = 20_000 // characters
 
-const cutMark = "\n… (devamı terminalde)"
+// The two marks are read back by another process, so they are not translated.
+const cutMark = "\n… (more in the terminal)"
 
 // Dropped stands for a part of a payload that was too large to send.
-const Dropped = "(kule: çok büyük, atlandı)"
+const Dropped = "(kule: too large, left out)"
 
 // Question is all of a tool's input, line breaks included: what the user reads
 // before allowing it. Detail is its short form.

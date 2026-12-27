@@ -133,12 +133,12 @@ func TestApplyStoresEventAndState(t *testing.T) {
 	}
 	cancel()
 
-	msg := state.Event{Kind: state.DoneReported, Verify: true, Message: "bitti", Summary: "özet"}
+	msg := state.Event{Kind: state.DoneReported, Verify: true, Message: "done", Summary: "summary"}
 	if _, err := s.Apply(task.ID, msg, EventRow{ReceivedAt: t0.Add(time.Second), Agent: "claude", Raw: `{"a":1}`}); err != nil {
 		t.Fatal(err)
 	}
 	stored, _ := s.Task(task.ID)
-	if stored.State.Status != state.Verifying || stored.State.LastMessage != "bitti" || stored.State.StartedAt != t0 || changes != 2 {
+	if stored.State.Status != state.Verifying || stored.State.LastMessage != "done" || stored.State.StartedAt != t0 || changes != 2 {
 		t.Fatalf("stored %+v, %d changes", stored.State, changes)
 	}
 	history, err := s.EventHistory(task.ID)
@@ -228,8 +228,8 @@ func TestPermissionsAndVerifyRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.FinishVerify(run, 1, "2 test kırık", t0.Add(time.Second))
-	if v, err := s.LastVerify(task.ID); err != nil || v.ExitCode != 1 || v.Summary != "2 test kırık" {
+	s.FinishVerify(run, 1, "2 tests failed", t0.Add(time.Second))
+	if v, err := s.LastVerify(task.ID); err != nil || v.ExitCode != 1 || v.Summary != "2 tests failed" {
 		t.Fatalf("%+v, %v", v, err)
 	}
 }

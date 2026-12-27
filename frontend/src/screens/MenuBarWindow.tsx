@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { ActionButton } from '../components/ActionButton';
 import { Button, Dot, Marker, Pane } from '../components/primitives';
 import { Sentence } from '../components/Sentence';
-import { t } from '../i18n/tr';
+import { t } from '../i18n';
 import { planLook } from '../lib/plan';
 import { needsUser, sessionLook, sessionName } from '../lib/sessions';
 import { agentLabel, look, statusLabel } from '../lib/status';

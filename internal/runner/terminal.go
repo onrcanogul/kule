@@ -2,11 +2,12 @@ package runner
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"kule/internal/i18n"
 )
 
 // Terminals that open a script file on their own, without the Automation
@@ -49,7 +50,7 @@ func shellQuote(argv []string) string {
 	return strings.Join(quoted, " ")
 }
 
-var ErrNoSession = errors.New("görevin açık oturumu yok")
+var ErrNoSession = i18n.Err("the task has no open session")
 
 // OpenTerminal attaches the user's terminal to the job's session.
 func (l Launcher) OpenTerminal(ctx context.Context, j Job, terminal string) error {

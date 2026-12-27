@@ -35,7 +35,7 @@ func TestConnectAndDisconnect(t *testing.T) {
 	for agent, path := range files {
 		for name, before := range map[string]string{
 			"clean":    "",
-			"existing": `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"say bitti"}]}]}}`,
+			"existing": `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}`,
 		} {
 			t.Run(agent+" "+name, func(t *testing.T) {
 				if before != "" {
@@ -53,7 +53,7 @@ func TestConnectAndDisconnect(t *testing.T) {
 				}
 				f.hook(agent, snapshot.HookWaiting)
 				raw, _ := os.ReadFile(path)
-				if !strings.Contains(string(raw), f.opts.Paths.Kulectl()) || before != "" && !strings.Contains(string(raw), "say bitti") {
+				if !strings.Contains(string(raw), f.opts.Paths.Kulectl()) || before != "" && !strings.Contains(string(raw), "say done") {
 					t.Errorf("%s", raw)
 				}
 				if again, err := f.InstallHooks(agent); err != nil || again.Changed {

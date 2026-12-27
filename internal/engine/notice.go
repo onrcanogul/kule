@@ -1,11 +1,11 @@
 package engine
 
 import (
-	"fmt"
 	"path/filepath"
 	"time"
 
 	"kule/internal/config"
+	"kule/internal/i18n"
 	"kule/internal/state"
 	"kule/internal/store"
 )
@@ -28,27 +28,25 @@ type Notice struct {
 	Body    string
 }
 
-// Notification texts. They are sent by the system, not drawn by the frontend,
-// so they live here instead of frontend/src/i18n/tr.ts.
 var agentNames = map[string]string{"claude": "claude code", "codex": "codex"}
 
 // compose writes the notification for a task that waits for the user, as
-// listed in docs/06-arayuz.md. detail belongs to the event that caused it.
+// listed in docs/06-interface.md. detail belongs to the event that caused it.
 func compose(t store.Task, detail string) (title, body string) {
 	agent := agentNames[t.Agent]
 	switch {
 	case t.State.Status == state.Review:
-		return t.Key + " bitti, kontrol sende", t.Title
+		return i18n.T("%s is done, your review", t.Key), t.Title
 	case t.State.Status == state.Failed:
-		return t.Key + " kontrol kaldı", or(detail, t.Title)
+		return i18n.T("%s: check failed", t.Key), or(detail, t.Title)
 	case t.State.Reason == state.ReasonPermission || t.State.Reason == state.ReasonPermissionTerminal:
-		return t.Key + " izin bekliyor", or(detail, t.Title)
+		return i18n.T("%s needs permission", t.Key), or(detail, t.Title)
 	case t.State.Reason == state.ReasonSessionClosed:
-		return t.Key + " cevap bekliyor", agent + " oturumu kapandı"
+		return i18n.T("%s needs an answer", t.Key), i18n.T("the %s session closed", agent)
 	case t.State.Reason == state.ReasonNoSignal:
-		return t.Key + " cevap bekliyor", agent + " açıldı ama haber vermedi, terminaline bak"
+		return i18n.T("%s needs an answer", t.Key), i18n.T("%s opened but has not reported, look at its terminal", agent)
 	default:
-		return t.Key + " cevap bekliyor", or(t.State.LastMessage, agent+" durdu, cevabını bekliyor")
+		return i18n.T("%s needs an answer", t.Key), or(t.State.LastMessage, i18n.T("%s stopped and waits for your answer", agent))
 	}
 }
 
@@ -75,15 +73,15 @@ func (e *Engine) notifySession(x store.Session, o state.Outcome) error {
 	if name == "" {
 		name = agentNames[x.Agent] + " · " + filepath.Base(x.Cwd)
 	}
-	title, level := name+" bitti", config.NotifyAll
+	title, level := i18n.T("%s is done", name), config.NotifyAll
 	switch o.Kind {
 	case state.OutcomeAsks:
-		title, level = name+" cevabını bekliyor", config.NotifyAttention
+		title, level = i18n.T("%s waits for your answer", name), config.NotifyAttention
 	case state.OutcomeDone:
 	default:
 		return nil
 	}
-	project, _, err := e.asker(x, store.Task{})
+	project, err := e.asker(x, store.Task{})
 	if err != nil {
 		return err
 	}
@@ -197,7 +195,7 @@ func (e *Engine) checkSilence(announce bool) error {
 			changed = true
 			if announce {
 				minutes := int(now.Sub(last).Minutes())
-				e.send(t, fmt.Sprintf("%s %d dakikadır sessiz", t.Key, minutes), t.Title, config.NotifyAll)
+				e.send(t, i18n.T("%s has been silent for %d minutes", t.Key, minutes), t.Title, config.NotifyAll)
 			}
 		}
 	}

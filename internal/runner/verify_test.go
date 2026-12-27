@@ -25,11 +25,11 @@ func TestVerifierRun(t *testing.T) {
 		summary string
 		log     string
 	}{
-		"passes":        {"echo tamam; pwd >/dev/null", 0, "geçti", "tamam\n"},
-		"fails":         {"echo hata >&2; exit 3", 3, "çıkış kodu 3", "hata\n"},
-		"counts":        {"echo '--- FAIL: TestA (0.00s)'; echo '--- FAIL: TestB (0.00s)'; exit 1", 1, "2 test kırık", ""},
-		"unknown":       {"no-such-command-kule 2>/dev/null", 127, "çıkış kodu 127", ""},
-		"reads nothing": {"cat; echo bitti", 0, "geçti", "bitti\n"},
+		"passes":        {"echo ok; pwd >/dev/null", 0, "passed", "ok\n"},
+		"fails":         {"echo error >&2; exit 3", 3, "exit code 3", "error\n"},
+		"counts":        {"echo '--- FAIL: TestA (0.00s)'; echo '--- FAIL: TestB (0.00s)'; exit 1", 1, "2 tests failed", ""},
+		"unknown":       {"no-such-command-kule 2>/dev/null", 127, "exit code 127", ""},
+		"reads nothing": {"cat; echo done", 0, "passed", "done\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			v, k := Verifier{}, check(t, c.command)
@@ -49,7 +49,7 @@ func TestVerifierTimeoutKillsChildren(t *testing.T) {
 	k.Timeout = 300 * time.Millisecond
 	start := time.Now()
 	got, err := v.Run(t.Context(), k)
-	if err != nil || got.ExitCode == 0 || !strings.HasPrefix(got.Summary, "zaman aşımı") || time.Since(start) > 5*time.Second {
+	if err != nil || got.ExitCode == 0 || !strings.HasPrefix(got.Summary, "timed out") || time.Since(start) > 5*time.Second {
 		t.Fatalf("%+v %v", got, err)
 	}
 	gone(t, k.Dir)
@@ -111,7 +111,7 @@ func TestVerifierOnePerTask(t *testing.T) {
 func TestVerifierLargeOutput(t *testing.T) {
 	v, k := Verifier{}, check(t, "head -c 10485760 /dev/zero | tr '\\0' 'x'; echo; echo '--- FAIL: TestA'; exit 1")
 	got, err := v.Run(t.Context(), k)
-	if err != nil || got.Summary != "1 test kırık" {
+	if err != nil || got.Summary != "1 test failed" {
 		t.Fatalf("%+v %v", got, err)
 	}
 	if info, err := os.Stat(k.Log); err != nil || info.Size() < 10<<20 {
@@ -124,18 +124,18 @@ func TestVerifierLargeOutput(t *testing.T) {
 
 func TestSummary(t *testing.T) {
 	for name, c := range map[string]struct{ out, want string }{
-		"go":          {"=== RUN\n--- FAIL: TestA (0.0s)\n    --- FAIL: TestA/x (0.0s)\n    a_test.go:1: x\nFAIL\nFAIL\tx\t0.1s\nok  \ty\t0.1s\n", "1 test kırık"},
-		"go build":    {"# x\n./a.go:1:1: syntax error\nFAIL\tx [build failed]\nFAIL\n", "derlenmedi"},
-		"vitest":      {"\x1b[2m Test Files \x1b[22m 1 failed | 3 passed (4)\n\x1b[2m      Tests \x1b[22m \x1b[31m2 failed\x1b[39m | 10 passed (12)\n", "2 test kırık"},
-		"jest":        {"Test Suites: 1 failed, 1 total\nTests:       3 failed, 2 passed, 5 total\n", "3 test kırık"},
-		"node":        {"# tests 4\n# pass 3\n# fail 1\n", "1 test kırık"},
-		"mocha":       {"  5 passing (4ms)\n  2 failing\n", "2 test kırık"},
-		"pytest":      {"==== 4 failed, 3 passed in 0.12s ====\n", "4 test kırık"},
-		"cargo":       {"test result: FAILED. 1 passed; 2 failed; 0 ignored\n", "2 test kırık"},
-		"npm":         {"npm error Missing script: \"tset\"\n", "çıkış kodu 1"},
-		"unknown":     {"bir şeyler oldu\n", "çıkış kodu 1"},
-		"empty":       {"", "çıkış kodu 1"},
-		"binary junk": {"\x00\xff\xfe", "çıkış kodu 1"},
+		"go":          {"=== RUN\n--- FAIL: TestA (0.0s)\n    --- FAIL: TestA/x (0.0s)\n    a_test.go:1: x\nFAIL\nFAIL\tx\t0.1s\nok  \ty\t0.1s\n", "1 test failed"},
+		"go build":    {"# x\n./a.go:1:1: syntax error\nFAIL\tx [build failed]\nFAIL\n", "the build failed"},
+		"vitest":      {"\x1b[2m Test Files \x1b[22m 1 failed | 3 passed (4)\n\x1b[2m      Tests \x1b[22m \x1b[31m2 failed\x1b[39m | 10 passed (12)\n", "2 tests failed"},
+		"jest":        {"Test Suites: 1 failed, 1 total\nTests:       3 failed, 2 passed, 5 total\n", "3 tests failed"},
+		"node":        {"# tests 4\n# pass 3\n# fail 1\n", "1 test failed"},
+		"mocha":       {"  5 passing (4ms)\n  2 failing\n", "2 tests failed"},
+		"pytest":      {"==== 4 failed, 3 passed in 0.12s ====\n", "4 tests failed"},
+		"cargo":       {"test result: FAILED. 1 passed; 2 failed; 0 ignored\n", "2 tests failed"},
+		"npm":         {"npm error Missing script: \"tset\"\n", "exit code 1"},
+		"unknown":     {"something happened\n", "exit code 1"},
+		"empty":       {"", "exit code 1"},
+		"binary junk": {"\x00\xff\xfe", "exit code 1"},
 	} {
 		if got, err := Summary(strings.NewReader(c.out), 1); err != nil || got != c.want {
 			t.Errorf("%s: got %q, want %q (%v)", name, got, c.want, err)

@@ -1,0 +1,45 @@
+version: 1
+name: backend v1
+
+settings:
+  max_parallel: 3        # how many agents work at once
+  auto_advance: true     # start a task once the ones it needs are done
+  auto_verify: true      # run the check when the agent says it is done
+
+defaults:
+  agent: claude          # claude | codex
+  verify: go test ./...
+
+phases:
+  - id: 1
+    name: authentication
+    tasks:
+      - id: 1a
+        title: User schema and migration
+        prompt: |
+          Write the User model and its migration in internal/user.
+          Add tests.
+        verify: go test ./internal/user/...
+      - id: 1b
+        title: JWT login endpoint
+        prompt: |
+          ...
+        verify: go test ./internal/auth/...
+      - id: 1c
+        title: Refresh token flow
+        prompt: |
+          ...
+
+  - id: 2
+    name: orders
+    tasks:
+      - id: 2a
+        title: Order aggregate
+        agent: codex
+        prompt: |
+          ...
+      - id: 2b
+        title: Stock reservation
+        needs: [2a, 1a]    # replaces the default: may name a task in another phase
+        prompt: |
+          ...

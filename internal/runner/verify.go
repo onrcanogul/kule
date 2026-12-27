@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -15,6 +14,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"kule/internal/i18n"
 )
 
 // Verifier runs verify commands, at most one per task.
@@ -40,8 +41,8 @@ type CheckResult struct {
 }
 
 var (
-	ErrCheckRunning   = errors.New("bu görevin kontrolü zaten çalışıyor")
-	ErrCheckCancelled = errors.New("kontrol durduruldu")
+	ErrCheckRunning   = i18n.Err("the check of this task is already running")
+	ErrCheckCancelled = i18n.Err("the check was stopped")
 )
 
 // CheckLog is where the output of a verify run goes.
@@ -114,7 +115,7 @@ func (v *Verifier) run(ctx context.Context, c Check) (res CheckResult, err error
 	case ctx.Err() != nil:
 		return res, ErrCheckCancelled
 	case limited.Err() != nil:
-		return CheckResult{ExitCode: -1, Summary: "zaman aşımı (" + shortDuration(c.Timeout) + ")"}, nil
+		return CheckResult{ExitCode: -1, Summary: i18n.T("timed out (%s)", shortDuration(c.Timeout))}, nil
 	case errors.As(err, &exit):
 		res.ExitCode = exit.ExitCode()
 	case err != nil:
@@ -126,14 +127,14 @@ func (v *Verifier) run(ctx context.Context, c Check) (res CheckResult, err error
 
 func shortDuration(d time.Duration) string {
 	if d >= time.Minute && d%time.Minute == 0 {
-		return fmt.Sprintf("%d dk", d/time.Minute)
+		return i18n.T("%d min", d/time.Minute)
 	}
-	return fmt.Sprintf("%d sn", max(1, int(d.Round(time.Second).Seconds())))
+	return i18n.T("%d s", max(1, int(d.Round(time.Second).Seconds())))
 }
 
 func summarize(path string, exitCode int) (string, error) {
 	if exitCode == 0 {
-		return "geçti", nil
+		return i18n.T("passed"), nil
 	}
 	f, err := os.Open(path)
 	if err != nil {
@@ -182,12 +183,14 @@ func Summary(output io.Reader, exitCode int) (string, error) {
 		}
 	}
 	switch {
-	case goFailed+counted > 0:
-		return fmt.Sprintf("%d test kırık", goFailed+counted), nil
+	case goFailed+counted == 1:
+		return i18n.T("1 test failed"), nil
+	case goFailed+counted > 1:
+		return i18n.T("%d tests failed", goFailed+counted), nil
 	case build:
-		return "derlenmedi", nil
+		return i18n.T("the build failed"), nil
 	}
-	return fmt.Sprintf("çıkış kodu %d", exitCode), nil
+	return i18n.T("exit code %d", exitCode), nil
 }
 
 // Tail returns the last lines of a file, at most limit bytes, without terminal

@@ -16,13 +16,15 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite" // database driver
+
+	"kule/internal/i18n"
 )
 
 //go:embed migrations/*.sql
 var migrations embed.FS
 
 // ErrNotFound is returned when a looked up row does not exist.
-var ErrNotFound = errors.New("kayıt bulunamadı")
+var ErrNotFound = i18n.Err("record not found")
 
 // Store is the only writer of kule.db. Methods are safe for concurrent use.
 type Store struct {
@@ -58,7 +60,7 @@ func Open(path string) (*Store, error) {
 	s := &Store{db: db, subs: map[int]func(){}}
 	if err := s.migrate(); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("veritabanı açılamadı: %w", err)
+		return nil, i18n.Err("the database could not be opened: %w", err)
 	}
 	return s, nil
 }

@@ -3,7 +3,6 @@ package runner
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -11,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"kule/internal/i18n"
 )
 
 // Command is one external program call. Arguments are passed as a list, so
@@ -83,7 +84,7 @@ func (s System) Run(ctx context.Context, c Command) (string, error) {
 }
 
 // ErrNotInstalled means a program is on none of the user's paths.
-var ErrNotInstalled = errors.New("kurulu değil")
+var ErrNotInstalled = i18n.Err("is not installed")
 
 func (s System) LookPath(name string) (string, error) {
 	if strings.Contains(name, "/") {

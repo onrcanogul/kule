@@ -1,4 +1,4 @@
-import { t } from '../i18n/tr';
+import { t } from '../i18n';
 import { needsUser, sessionKey, sessionLook, sessionName } from '../lib/sessions';
 import { agentLabel } from '../lib/status';
 import { findTask } from '../lib/tasks';

@@ -1,4 +1,4 @@
-import { t } from '../i18n/tr';
+import { t } from '../i18n';
 import { visible } from '../lib/text';
 import type { Store } from '../store';
 import { Button, Pane } from './primitives';

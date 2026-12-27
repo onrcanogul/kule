@@ -102,7 +102,7 @@ func (r *fakeRunner) Verify(ctx context.Context, project string, c runner.Check)
 		return res, runner.ErrCheckCancelled
 	}
 	os.MkdirAll(strings.TrimSuffix(c.Log, c.Log[strings.LastIndex(c.Log, "/"):]), 0o755)
-	return res, os.WriteFile(c.Log, []byte("satır\nson satır\n"), 0o600)
+	return res, os.WriteFile(c.Log, []byte("line\nlast line\n"), 0o600)
 }
 
 func (r *fakeRunner) CancelVerify(int64) {}
@@ -138,7 +138,7 @@ func TestPlanRunsItself(t *testing.T) {
 	f.expect("1a", state.Ready, state.ReasonLaunching)
 	f.expect("2a", state.Queued, "")
 	eventually(t, "the workspace", func() bool { return mustTask(t, f, "1a").TmuxName != "" })
-	if v := f.view("1a"); v.Branch != "task/1a-birinci" {
+	if v := f.view("1a"); v.Branch != "task/1a-first" {
 		t.Errorf("%+v", v)
 	}
 	f.started("1a", "s1")
@@ -153,7 +153,7 @@ func TestPlanRunsItself(t *testing.T) {
 	}
 	// 1b continues phase a before 2a, from the branch of 1a.
 	eventually(t, "the next task", f.run.did("launch 1a", "verify true", "launch 1b"))
-	if j := f.run.jobs[2]; j.Base != "task/1a-birinci" || j.Prompt != "yap" || j.Project != f.repo {
+	if j := f.run.jobs[2]; j.Base != "task/1a-first" || j.Prompt != "do it" || j.Project != f.repo {
 		t.Errorf("%+v", j)
 	}
 	f.expect("2a", state.Queued, "")
@@ -188,7 +188,7 @@ func TestPauseAndAutoAdvance(t *testing.T) {
 
 func TestFailedCheckGoesBackToTheAgent(t *testing.T) {
 	f := online(t, testPlan)
-	f.run.result = runner.CheckResult{ExitCode: 1, Summary: "2 test kırık"}
+	f.run.result = runner.CheckResult{ExitCode: 1, Summary: "2 tests failed"}
 	if err := f.SetRunState(store.Running); err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +197,7 @@ func TestFailedCheckGoesBackToTheAgent(t *testing.T) {
 	f.fire("1a", state.Event{Kind: state.DoneReported, Verify: true})
 	f.expect("1a", state.Failed, state.ReasonVerifyFailed)
 	f.expect("1b", state.Blocked, "")
-	if v := f.view("1a"); v.LastVerify == nil || v.LastVerify.Summary != "2 test kırık" {
+	if v := f.view("1a"); v.LastVerify == nil || v.LastVerify.Summary != "2 tests failed" {
 		t.Errorf("%+v", v.LastVerify)
 	}
 	retry := state.Event{Kind: state.UserAction, Action: state.Retry}
@@ -206,7 +206,7 @@ func TestFailedCheckGoesBackToTheAgent(t *testing.T) {
 	eventually(t, "the message", func() bool {
 		f.run.mu.Lock()
 		defer f.run.mu.Unlock()
-		return slices.Contains(f.run.calls, "send 1a") && strings.Contains(f.run.texts[0], "son satır") && strings.Contains(f.run.texts[0], "Komut: true")
+		return slices.Contains(f.run.calls, "send 1a") && strings.Contains(f.run.texts[0], "last line") && strings.Contains(f.run.texts[0], "Command: true")
 	})
 
 	// The same with a closed terminal opens a new session.
@@ -219,13 +219,13 @@ func TestFailedCheckGoesBackToTheAgent(t *testing.T) {
 
 func TestLaunchFailure(t *testing.T) {
 	f := online(t, testPlan)
-	f.run.fail = errors.New("tmux kurulu değil")
+	f.run.fail = errors.New("tmux is not installed")
 	if err := f.SetRunState(store.Running); err != nil {
 		t.Fatal(err)
 	}
 	f.expect("1a", state.Ready, state.ReasonLaunchFailed)
 	f.expect("2a", state.Ready, state.ReasonLaunchFailed)
-	if e := f.view("1a").LastEvent; e == nil || e.Summary != "tmux kurulu değil" {
+	if e := f.view("1a").LastEvent; e == nil || e.Summary != "tmux is not installed" {
 		t.Errorf("%+v", e)
 	}
 	f.run.set(func() { f.run.fail = nil })
@@ -305,7 +305,7 @@ func TestEditedPlanKeepsRunning(t *testing.T) {
 	// The last good plan carries on while the file is broken.
 	f.fire("1a", state.Event{Kind: state.DoneReported, Verify: true})
 	f.expect("1b", state.Ready, state.ReasonLaunching)
-	write(t, opened, testPlan+"      - {id: 2b, title: Yeni, agent: codex, prompt: yap}\n")
+	write(t, opened, testPlan+"      - {id: 2b, title: New, agent: codex, prompt: do it}\n")
 	eventually(t, "the new task", func() bool { return f.snap().Problem == nil && f.snap().Plan.TotalCount == 4 })
 	f.expect("1a", state.Done, "")
 	f.expect("1b", state.Ready, state.ReasonLaunching)

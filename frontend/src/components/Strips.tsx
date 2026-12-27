@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { t } from '../i18n/tr';
+import { t } from '../i18n';
 import { agentLabel } from '../lib/status';
 import { viewOf, type Store, type UiState } from '../store';
 import type { AgentName, PlanSnapshot } from '../types/snapshot';

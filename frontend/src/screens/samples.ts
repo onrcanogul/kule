@@ -1,5 +1,5 @@
 import sample from '../../../testdata/snapshot.json';
-import type { PlanSnapshot, TaskView } from '../types/snapshot';
+import type { PlanSnapshot, TaskView, UnmatchedSession } from '../types/snapshot';
 
 // Sample situations for the gallery and tests, all derived from the design data.
 export const base = sample as PlanSnapshot;
@@ -15,9 +15,11 @@ const mapTasks = (snap: PlanSnapshot, fn: (task: TaskView, index: number) => Tas
 const reset = ({ key, title, agent, needs, verifyCmd }: TaskView): TaskView => ({ key, title, agent, needs, verifyCmd, status: 'blocked', stale: false });
 const noPlan: PlanSnapshot = { ...base, phases: [], attention: [], agents: [], plan: { ...base.plan, name: '', runState: 'idle', doneCount: 0, totalCount: 0, activeSessions: 0, startedAt: undefined } };
 const planErrors = [
-  { file: 'kule.yaml', line: 31, message: 'görev kimliği "2a" daha önce 24. satırda kullanılmış' },
-  { file: 'kule.yaml', line: 0, message: 'döngü: 2b → 1a → 2b' },
+  { file: 'kule.yaml', line: 31, message: 'task id "2a" is already used on line 24' },
+  { file: 'kule.yaml', line: 0, message: 'cycle: 2b → 1a → 2b' },
 ];
+
+const session: UnmatchedSession = { id: 0, agent: 'claude', cwd: '/Users/demo/shop-api', status: 'idle', stale: false, startedAt: '2026-12-27T09:00:00Z', lastEventAt: '2026-12-27T11:00:00Z', current: true, stepsDone: 0, stepsTotal: 0 };
 
 export const samples: Record<string, PlanSnapshot> = {
   main: base,
@@ -45,12 +47,27 @@ export const samples: Record<string, PlanSnapshot> = {
   },
   offline: {
     ...base,
-    collector: { online: false, port: 4317, error: '4317 portu kullanımda' },
+    collector: { online: false, port: 4317, error: 'port 4317 is in use' },
     environment: { ...base.environment, tmux: false, kulectlInPath: false, hooks: { claude: 'waiting', codex: 'missing' } },
     unmatchedSessions: [
-      { id: 7, agent: 'codex', cwd: '/Users/demo/notes', status: 'idle', stale: false, startedAt: '2026-12-27T10:00:00Z', lastEventAt: '2026-12-27T11:00:00Z', current: true, stepsDone: 1, stepsTotal: 3, step: 'testleri yaz', note: 'ödeme bitince başlayacak' },
-      { id: 8, agent: 'claude', title: 'ödeme akışını düzelt ve testlerini yaz', cwd: '/Users/demo/shop-api', status: 'running', stale: false, startedAt: '2026-12-27T10:00:00Z', lastEventAt: '2026-12-27T11:30:00Z', current: true, stepsDone: 1, stepsTotal: 3, step: 'testleri yaz', note: 'ödeme bitince başlayacak' },
-      { id: 9, agent: 'claude', title: 'günlük temizliği', cwd: '/Users/demo/shop-api', status: 'waiting', statusReason: 'permission_terminal', stale: false, startedAt: '2026-12-27T10:00:00Z', lastEventAt: '2026-12-27T11:30:00Z', current: true, stepsDone: 1, stepsTotal: 3, step: 'testleri yaz', note: 'ödeme bitince başlayacak' },
+      { id: 7, agent: 'codex', cwd: '/Users/demo/notes', status: 'idle', stale: false, startedAt: '2026-12-27T10:00:00Z', lastEventAt: '2026-12-27T11:00:00Z', current: true, stepsDone: 1, stepsTotal: 3, step: 'write the tests', note: 'starts after the payment work' },
+      { id: 8, agent: 'claude', title: 'fix the payment flow and write its tests', cwd: '/Users/demo/shop-api', status: 'running', stale: false, startedAt: '2026-12-27T10:00:00Z', lastEventAt: '2026-12-27T11:30:00Z', current: true, stepsDone: 1, stepsTotal: 3, step: 'write the tests', note: 'starts after the payment work' },
+      { id: 9, agent: 'claude', title: 'log cleanup', cwd: '/Users/demo/shop-api', status: 'waiting', statusReason: 'permission_terminal', stale: false, startedAt: '2026-12-27T10:00:00Z', lastEventAt: '2026-12-27T11:30:00Z', current: true, stepsDone: 1, stepsTotal: 3, step: 'write the tests', note: 'starts after the payment work' },
+    ],
+  },
+  sessions: {
+    ...noPlan,
+    problem: { kind: 'plan_missing', errors: [] },
+    approvals: { mode: 'safe', recent: [] },
+    unmatchedSessions: [
+      { ...session, id: 1, title: 'rate limiting for the login', status: 'waiting', statusReason: 'permission', lastEventAt: '2026-12-27T11:01:00Z',
+        request: { id: 1, detail: 'docker compose up -d postgres', tool: 'Bash', expiresAt: '2026-12-27T11:04:48Z' } },
+      { ...session, id: 2, title: 'invoice pdf layout', lastEventAt: '2026-12-27T10:46:00Z', outcome: { kind: 'asks', text: 'The totals can go below the table or next to it. Which one do you want?' } },
+      { ...session, id: 3, title: 'fix the payment flow and write its tests', status: 'running', lastEventAt: '2026-12-27T11:03:00Z', stepsDone: 2, stepsTotal: 5, step: 'write the webhook tests' },
+      { ...session, id: 4, title: 'stock report', agent: 'codex', status: 'running', lastEventAt: '2026-12-27T11:02:00Z', stepsDone: 1, stepsTotal: 3, step: 'add the monthly totals' },
+      { ...session, id: 5, title: 'load test of the order api', lastEventAt: '2026-12-27T10:31:00Z', outcome: { kind: 'waits', text: 'The run takes about an hour, i am waiting for it to end.' }, note: 'compare with last week' },
+      { ...session, id: 6, title: 'refresh token flow', lastEventAt: '2026-12-27T10:12:00Z', stepsDone: 4, stepsTotal: 4, outcome: { kind: 'done', text: 'The refresh endpoint is ready and all 48 tests pass.' } },
+      { ...session, id: 7, title: 'log cleanup', lastEventAt: '2026-12-26T15:00:00Z', current: false, outcome: { kind: 'done', text: 'Old logs are removed after 14 days.' } },
     ],
   },
 };

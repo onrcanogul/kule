@@ -1,24 +1,26 @@
 # design
 
-| Dosya | Ne |
+| File | What |
 |---|---|
-| `ana-pencere.png` | Ana pencere, 1360×1020, 1:1 piksel |
-| `menu-cubugu.png` | Menü çubuğu penceresi, 380×540, 1:1 piksel |
-| `kaynak/ana-pencere.dc.html` | Ana pencerenin tasarım kaynağı |
-| `kaynak/menu-cubugu.dc.html` | Menü çubuğu penceresinin tasarım kaynağı |
+| `main-window.png` | Main window, 1360×1020, 1:1 pixels |
+| `menu-bar.png` | Menu bar window, 380×540, 1:1 pixels |
+| `source/main-window.dc.html` | Design source of the main window |
+| `source/menu-bar.dc.html` | Design source of the menu bar window |
 
-## Kaynak dosyalar hakkında
+The pictures and sources show the first design, drawn with Turkish labels and a larger type size (see K-35 in `docs/07-decisions.md`).
 
-`.dc.html` dosyaları Claude'un tasarım tuvalinden alındı. Tarayıcıda tek başlarına açılmazlar (tuvalin çalışma zamanına bağlılar); **okunmak için** buradalar:
+## About the source files
 
-- Her ölçü, renk ve boşluk satır içi `style="..."` olarak yazılı. Bir değerden emin değilsen buraya bak.
-- Dosyanın sonundaki `<script type="text/x-dc">` bloğu örnek veriyi ve durum → renk/şekil eşlemesini içerir.
-- `{{ ... }}` ifadeleri veri bağlamadır; `<sc-for>` döngü, `<sc-if>` koşuldur. Bunları React'e çevir, sözdizimini taşıma.
+The `.dc.html` files were taken from Claude's design canvas. They do not open on their own in a browser (they depend on the canvas runtime); they are here **to be read**:
 
-Örnek veri (shop-api projesi, 4 faz, 9 görev) `testdata/snapshot.json` dosyasının da kaynağıdır; görev 0b bu veriyi `PlanSnapshot` tipine çevirir.
+- Every size, color and spacing value is written inline as `style="..."`. If you are not sure about a value, look here.
+- The `<script type="text/x-dc">` block at the end of the file holds the sample data and the mapping from status to color and shape.
+- `{{ ... }}` expressions are data bindings; `<sc-for>` is a loop and `<sc-if>` is a condition. Translate these to React, do not carry the syntax over.
 
-## Tasarımda olup henüz kararlaştırılmamış olanlar
+The sample data (the shop-api project, 4 phases, 9 tasks) is also the source of `testdata/snapshot.json`; task 0b converts it to the `PlanSnapshot` type.
 
-- Ekran görüntüsündeki plan çubuğu kontrolleri (sayaç, anahtar, duraklat) tasarımda çalışır halde ama gerçek davranışları `docs/04` içindeki zamanlayıcı kurallarına bağlı.
-- "planı düzenle" düğmesinin açacağı ekranın tasarımı yok.
-- İlk kurulum (hook bağlama) ekranının tasarımı yok; `docs/06` içindeki "kenar durumları" tablosu geçici çözümü tarif eder.
+## In the design but not decided yet
+
+- The plan bar controls in the screenshot (counter, switch, pause) work in the design, but their real behavior depends on the scheduler rules in `docs/04`.
+- There is no design for the screen that the "edit plan" button opens.
+- There is no design for the first-time setup screen (connecting the hooks); the "Edge cases" table in `docs/06` describes the interim solution.

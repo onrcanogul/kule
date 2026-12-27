@@ -2,13 +2,13 @@ package engine
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"kule/internal/i18n"
 	"kule/internal/plan"
 	"kule/internal/snapshot"
 	"kule/internal/state"
@@ -135,7 +135,7 @@ func (e *Engine) reloadIfChanged() error {
 func (e *Engine) AddProject(dir string) error {
 	out, err := exec.Command("git", "-C", dir, "rev-parse", "--show-toplevel").Output()
 	if err != nil {
-		return fmt.Errorf("%s bir git deposu değil. kule her görevi ayrı dalda yürüttüğü için git gerekiyor", filepath.Base(dir))
+		return i18n.Err("%s is not a git repository. kule needs git because every task runs on a branch of its own", filepath.Base(dir))
 	}
 	root := strings.TrimSpace(string(out))
 	if real, err := filepath.EvalSymlinks(root); err == nil {
@@ -154,18 +154,18 @@ func (e *Engine) CreatePlan() error {
 	p := e.project
 	e.mu.Unlock()
 	if p.ID == 0 {
-		return errors.New("açık proje yok")
+		return i18n.Err("no project is open")
 	}
 	f, err := os.OpenFile(filepath.Join(p.Path, planName), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if errors.Is(err, os.ErrExist) {
 		return e.load(p) // someone was faster; show theirs
 	}
 	if err != nil {
-		return fmt.Errorf("örnek plan yazılamadı: %w", err)
+		return i18n.Err("the example plan could not be written: %w", err)
 	}
-	_, err = f.Write(plan.Example)
+	_, err = f.Write(plan.Example(i18n.Current()))
 	if err := errors.Join(err, f.Close()); err != nil {
-		return fmt.Errorf("örnek plan yazılamadı: %w", err)
+		return i18n.Err("the example plan could not be written: %w", err)
 	}
 	return e.load(p)
 }
@@ -176,11 +176,11 @@ func (e *Engine) EditPlan() error {
 	p := e.project
 	e.mu.Unlock()
 	if p.ID == 0 {
-		return errors.New("açık proje yok")
+		return i18n.Err("no project is open")
 	}
 	path := filepath.Join(p.Path, planName)
 	if _, err := os.Stat(path); err != nil {
-		return fmt.Errorf("%s bulunamadı", path)
+		return i18n.Err("%s not found", path)
 	}
 	return e.opts.OpenFile(path)
 }
@@ -232,7 +232,7 @@ func (e *Engine) mustBeIdle(p store.Project) error {
 		}
 	}
 	if len(open) > 0 && isDir(p.Path) {
-		return fmt.Errorf("önce açık görevleri durdur: %s", strings.Join(open, ", "))
+		return i18n.Err("stop the open tasks first: %s", strings.Join(open, ", "))
 	}
 	return nil
 }
@@ -247,7 +247,7 @@ func (e *Engine) projectAt(path string) (store.Project, error) {
 			return p, nil
 		}
 	}
-	return store.Project{}, errors.New("proje listede yok")
+	return store.Project{}, i18n.Err("the project is not in the list")
 }
 
 // current returns the open project and its plan.
@@ -256,7 +256,7 @@ func (e *Engine) current() (store.Project, store.Plan, error) {
 	project, planID := e.project, e.planID
 	e.mu.Unlock()
 	if planID == 0 {
-		return project, store.Plan{}, errors.New("yüklü plan yok")
+		return project, store.Plan{}, i18n.Err("no plan is loaded")
 	}
 	row, err := e.store.Plan(planID)
 	return project, row, err

@@ -12,15 +12,16 @@ import (
 
 	"kule/internal/agents"
 	"kule/internal/config"
+	"kule/internal/i18n"
 	"kule/internal/plan"
 	"kule/internal/runner"
 	"kule/internal/store"
 )
 
-const runUsage = `kullanım: kulectl run <görev> [-- komut...]
+const runUsage = `usage: kulectl run <task> [-- command...]
 
-Görevin agent'ını bulunduğun dizinde, görevin prompt'uyla açar. "--" sonrasında
-bir komut verirsen onu olduğu gibi çalıştırır.
+Opens the agent of the task in the current folder with the prompt of the task.
+A command after "--" is run as it is instead.
 `
 
 // launchSpec is the process that `kulectl run` turns into.
@@ -31,7 +32,7 @@ type launchSpec struct {
 
 func runTask(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprint(stdout, runUsage)
+		fmt.Fprint(stdout, i18n.T(runUsage))
 		return 0
 	}
 	spec, err := prepare(args)
@@ -50,7 +51,7 @@ func prepare(args []string) (launchSpec, error) {
 	key, rest := args[0], args[1:]
 	if len(rest) > 0 {
 		if rest[0] != "--" || len(rest) == 1 {
-			return spec, errors.New(`komut "--" ile ayrılmalı: kulectl run ` + key + ` -- codex`)
+			return spec, i18n.Err(`put "--" before the command: kulectl run %s -- codex`, key)
 		}
 		spec.argv = rest[1:]
 	}
@@ -70,7 +71,7 @@ func prepare(args []string) (launchSpec, error) {
 		}
 	}
 	if task == nil {
-		return spec, fmt.Errorf("planda %s görevi yok (%s)", key, file)
+		return spec, i18n.Err("the plan has no task %s (%s)", key, file)
 	}
 	paths, err := config.Locate()
 	if err != nil {

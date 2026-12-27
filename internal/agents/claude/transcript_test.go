@@ -32,7 +32,7 @@ func TestDetail(t *testing.T) {
 		}
 	}
 	prompt := `{"type":"user","timestamp":"2026-12-27T13:00:00.5Z","gitBranch":"main","origin":{"kind":"human"},"message":{"content":"Lobiyi ekle"}}`
-	plan := `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__ccd_turn__update_plan","input":{"items":[{"content":"Bak","status":"in_progress"},{"content":"Yaz","status":"pending"},{"content":"Dene","status":"pending"}]}}]}}`
+	plan := `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__ccd_turn__update_plan","input":{"items":[{"content":"Look","status":"in_progress"},{"content":"Write","status":"pending"},{"content":"Dene","status":"pending"}]}}]}}`
 	put(prompt, plan,
 		`{"type":"user","origin":{"kind":"task-notification"},"message":{"content":"<task-notification>"}}`,
 		`{"type":"user","message":{"content":"<system-reminder>x"}}`,
@@ -44,12 +44,12 @@ func TestDetail(t *testing.T) {
 	)
 	want := state.SessionDetail{
 		Branch: "main", Prompt: "Lobiyi ekle", PromptAt: "2026-12-27T13:00:00Z", Reply: "Bitiyor.", ReplyAt: "2026-12-27T13:05:00Z", Activity: "Bash: Build it",
-		Steps: []state.Step{{Text: "Bak", Status: state.StepDone}, {Text: "Yaz", Status: state.StepActive}, {Text: "Dene", Status: state.StepPending}},
+		Steps: []state.Step{{Text: "Look", Status: state.StepDone}, {Text: "Write", Status: state.StepActive}, {Text: "Dene", Status: state.StepPending}},
 	}
 	check(want)
 
 	put(plan, `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__ccd_turn__update_plan","input":{"done":[1,9],"start":3}},{"type":"tool_use","name":"mcp__UnityMCP__run_tests","input":{}}]}}`)
-	check(state.SessionDetail{Activity: "run_tests", Steps: []state.Step{{Text: "Bak", Status: state.StepDone}, {Text: "Yaz", Status: state.StepPending}, {Text: "Dene", Status: state.StepActive}}})
+	check(state.SessionDetail{Activity: "run_tests", Steps: []state.Step{{Text: "Look", Status: state.StepDone}, {Text: "Write", Status: state.StepPending}, {Text: "Dene", Status: state.StepActive}}})
 
 	put(prompt, `{"type":"user","message":{"content":"`+strings.Repeat("x", tailBytes)+`"}}`, `{"type":"last-prompt","lastPrompt":"Sonra"}`)
 	check(state.SessionDetail{Prompt: "Sonra", Steps: []state.Step{}})

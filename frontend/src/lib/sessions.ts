@@ -1,4 +1,4 @@
-import { t, type TextKey } from '../i18n/tr';
+import { searchable, t, type TextKey } from '../i18n';
 import type { PlanSnapshot, UnmatchedSession } from '../types/snapshot';
 import { agentLabel, type StatusLike } from './status';
 
@@ -34,8 +34,8 @@ export function sessionTally(current: UnmatchedSession[]): string {
 }
 
 export function sessionMatches(x: UnmatchedSession, query: string): boolean {
-  const q = query.trim().toLocaleLowerCase('tr');
-  return !q || [sessionName(x), agentLabel(x.agent)].some((field) => field.toLocaleLowerCase('tr').includes(q));
+  const q = searchable(query.trim());
+  return !q || [sessionName(x), agentLabel(x.agent)].some((field) => searchable(field).includes(q));
 }
 
 export const sessionKey = (id: number) => `session-${id}`;

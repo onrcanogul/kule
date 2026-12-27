@@ -78,7 +78,7 @@ func TestNames(t *testing.T) {
 func TestTmuxCheck(t *testing.T) {
 	for out, want := range map[string]string{
 		"tmux 3.8a\n": "", "tmux 3.2": "", "tmux 4.0": "", "tmux master": "",
-		"tmux 3.1c": "çok eski", "tmux 2.9": "çok eski",
+		"tmux 3.1c": "too old", "tmux 2.9": "too old",
 	} {
 		err := Tmux{Exec: &script{answers: map[string]any{"tmux -V": out}}}.Check(t.Context())
 		if (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {
@@ -115,7 +115,7 @@ func TestTmuxCommands(t *testing.T) {
 	if !slices.Equal(s.calls, want) || !slices.Equal(s.stdin, []string{"bir\niki"}) {
 		t.Errorf("got\n%s", strings.Join(s.calls, "\n"))
 	}
-	if err := tm.Start(t.Context(), "n", "/w", nil, []string{"claude", strings.Repeat("x", 20_000)}); err == nil || !strings.Contains(err.Error(), "çok uzun") {
+	if err := tm.Start(t.Context(), "n", "/w", nil, []string{"claude", strings.Repeat("x", 20_000)}); err == nil || !strings.Contains(err.Error(), "too long") {
 		t.Error(err)
 	}
 	gone := Tmux{Exec: &script{answers: map[string]any{"tmux": errors.New("exit status 1")}}}

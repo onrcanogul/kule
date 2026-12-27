@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Backend } from './backend';
-import { t } from './i18n/tr';
+import { setLanguage, t } from './i18n';
 import { findSession, needsUser, sessionKey } from './lib/sessions';
 import { agentLabel } from './lib/status';
 import { actionsFor, allTasks, findTask } from './lib/tasks';
@@ -57,6 +57,7 @@ export function createStore(backend: Backend) {
   };
 
   const receive = (snapshot: PlanSnapshot) => {
+    setLanguage(snapshot.language);
     for (const { key, attention } of allTasks(snapshot)) {
       const before = state.snapshot && findTask(state.snapshot, key)?.attention?.permissionId;
       if (state.snapshot && attention?.permissionId && before !== attention.permissionId) replacedAt[key] = Date.now();

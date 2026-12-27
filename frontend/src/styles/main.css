@@ -109,6 +109,9 @@
 /* status bar */
 .bar { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 18px; padding: 5px 12px; background: var(--surface); border-radius: var(--r-ctl); color: var(--dim); font-size: var(--fs-small); }
 .bar-keys { display: inline-flex; flex-wrap: wrap; gap: 6px 16px; }
+.bar-languages { display: inline-flex; gap: 2px; }
+.bar-languages button { padding: 0 6px; background: none; border: 0; border-radius: var(--r-kbd); color: var(--dim); }
+.bar-languages button[aria-pressed='true'] { background: var(--border); color: var(--text); }
 .bar-message { color: var(--text); overflow-wrap: anywhere; }
 .bar-message[data-error='true'] { color: var(--fail); }
 

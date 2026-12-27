@@ -2,13 +2,13 @@ package engine
 
 import (
 	"errors"
-	"fmt"
 
+	"kule/internal/i18n"
 	"kule/internal/state"
 	"kule/internal/store"
 )
 
-var errPlanChanged = errors.New("plan değişti. önce biten görevlerin ne olacağını seç")
+var errPlanChanged = i18n.Err("the plan has changed. choose what happens to the finished tasks first")
 
 // mustBeSettled refuses new work while it is open whether the finished tasks
 // belong to the plan as it reads now.
@@ -39,7 +39,7 @@ func (e *Engine) Progress(choice string) error {
 	case "reset":
 		return e.reset(row)
 	}
-	return fmt.Errorf("geçersiz seçim: %s", choice)
+	return i18n.Err("invalid choice: %s", choice)
 }
 
 // reset closes the plan's sessions, moves its worktrees out of the way and
@@ -90,7 +90,7 @@ func (e *Engine) putAside(taskID int64) error {
 		return err
 	}
 	if err := errors.Join(e.store.EndTaskSessions(t.ID, e.now()), r.Kill(e.ctx, j), r.SetAside(e.ctx, j, t.Worktree)); err != nil {
-		return fmt.Errorf("%s sıfırlanamadı: %w", t.Key, err)
+		return i18n.Err("%s could not be reset: %w", t.Key, err)
 	}
 	return nil
 }

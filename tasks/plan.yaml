@@ -1,6 +1,6 @@
-# kule'nin kendi geliştirme planı, kule formatında (bkz. docs/03-veri-modeli.md).
-# Kule çalışır hale geldiğinde bu dosyayı proje köküne kule.yaml olarak kopyalayıp
-# kalan görevleri kule ile yürütebilirsin. Görevlerin ayrıntısı tasks/faz-*.md içinde.
+# kule's own development plan, in kule's format (see docs/03-data-model.md).
+# Once kule is up and running you can copy this file to the project root as kule.yaml
+# and run the remaining tasks with kule. The details of the tasks are in tasks/phase-*.md.
 
 version: 1
 name: kule v1 + v2
@@ -16,191 +16,191 @@ defaults:
 
 phases:
   - id: 0
-    name: iskelet
+    name: skeleton
     tasks:
       - id: 0a
-        title: Depo ve Wails iskeleti
+        title: Repository and Wails skeleton
         needs: []
-        prompt: tasks/faz-0-iskelet.md içindeki 0a görevini yap.
+        prompt: Do task 0a in tasks/phase-0-skeleton.md.
         verify: go build ./... && go vet ./... && go test ./... && (cd frontend && npm run build)
       - id: 0b
-        title: Ortak sözleşme ve örnek veri
+        title: Shared contract and sample data
         needs: [0a]
-        prompt: tasks/faz-0-iskelet.md içindeki 0b görevini yap.
+        prompt: Do task 0b in tasks/phase-0-skeleton.md.
         verify: go test ./internal/snapshot/... && (cd frontend && npm test -- --run snapshot)
 
   - id: 1
-    name: çekirdek
+    name: core
     tasks:
       - id: 1a
-        title: Plan okuyucu ve doğrulayıcı
+        title: Plan parser and validator
         needs: [0b]
-        prompt: tasks/faz-1-cekirdek.md içindeki 1a görevini yap.
+        prompt: Do task 1a in tasks/phase-1-core.md.
         verify: go test ./internal/plan/...
       - id: 1b
-        title: Veritabanı katmanı
+        title: Database layer
         needs: [0b]
-        prompt: tasks/faz-1-cekirdek.md içindeki 1b görevini yap.
+        prompt: Do task 1b in tasks/phase-1-core.md.
         verify: go test -race ./internal/store/...
       - id: 1c
-        title: Durum makinesi
+        title: State machine
         needs: [0b]
-        prompt: tasks/faz-1-cekirdek.md içindeki 1c görevini yap.
+        prompt: Do task 1c in tasks/phase-1-core.md.
         verify: go test ./internal/state/...
       - id: 1d
-        title: Plan yükleme ve snapshot üretici
+        title: Plan loading and snapshot builder
         needs: [1a, 1b, 1c]
-        prompt: tasks/faz-1-cekirdek.md içindeki 1d görevini yap.
+        prompt: Do task 1d in tasks/phase-1-core.md.
         verify: go test ./internal/snapshot/... ./internal/store/...
 
   - id: 2
-    name: arayüz
+    name: interface
     tasks:
       - id: 2a
-        title: Token'lar ve temel bileşenler
+        title: Tokens and basic components
         needs: [0b]
-        prompt: tasks/faz-2-arayuz.md içindeki 2a görevini yap.
+        prompt: Do task 2a in tasks/phase-2-interface.md.
         verify: cd frontend && npm test -- --run && npm run build
       - id: 2b
-        title: Ana pencere, örnek veriyle
+        title: Main window with sample data
         needs: [2a]
-        prompt: tasks/faz-2-arayuz.md içindeki 2b görevini yap.
+        prompt: Do task 2b in tasks/phase-2-interface.md.
         verify: cd frontend && npm test -- --run && npm run build
       - id: 2c
-        title: Etkileşim ve klavye
+        title: Interaction and keyboard
         needs: [2b]
-        prompt: tasks/faz-2-arayuz.md içindeki 2c görevini yap.
+        prompt: Do task 2c in tasks/phase-2-interface.md.
         verify: cd frontend && npm test -- --run && npm run build
       - id: 2d
-        title: Canlı veri
+        title: Live data
         needs: [2c, 1d]
-        prompt: tasks/faz-2-arayuz.md içindeki 2d görevini yap.
+        prompt: Do task 2d in tasks/phase-2-interface.md.
         verify: go test ./internal/app/... && (cd frontend && npm test -- --run && npm run build) && task build
 
   - id: 3
-    name: toplayıcı ve hook'lar
+    name: collector and hooks
     tasks:
       - id: 3a
         title: Collector
         needs: [1b]
-        prompt: tasks/faz-3-toplayici.md içindeki 3a görevini yap.
+        prompt: Do task 3a in tasks/phase-3-collector.md.
         verify: go test -race ./internal/collector/...
       - id: 3b
-        title: Claude Code adaptörü
+        title: Claude Code adapter
         needs: [1c]
-        prompt: tasks/faz-3-toplayici.md içindeki 3b görevini yap.
+        prompt: Do task 3b in tasks/phase-3-collector.md.
         verify: go test ./internal/agents/claude/...
       - id: 3c
-        title: Codex adaptörü
+        title: Codex adapter
         agent: codex
         needs: [1c]
-        prompt: tasks/faz-3-toplayici.md içindeki 3c görevini yap.
+        prompt: Do task 3c in tasks/phase-3-collector.md.
         verify: go test ./internal/agents/codex/...
       - id: 3d
         title: kulectl hook, run, install-hooks
         needs: [3a]
-        prompt: tasks/faz-3-toplayici.md içindeki 3d görevini yap.
+        prompt: Do task 3d in tasks/phase-3-collector.md.
         verify: go test ./cmd/kulectl/...
       - id: 3e
-        title: Olay hattı
+        title: Event pipeline
         needs: [3a, 3b, 3c, 1d]
-        prompt: tasks/faz-3-toplayici.md içindeki 3e görevini yap.
+        prompt: Do task 3e in tasks/phase-3-collector.md.
         verify: go test -race ./internal/...
       - id: 3f
-        title: Uçtan uca deneme
+        title: End-to-end trial
         needs: [3d, 3e, 2d]
-        prompt: tasks/faz-3-toplayici.md içindeki 3f görevini yap.
+        prompt: Do task 3f in tasks/phase-3-collector.md.
         verify: go test ./... && (cd frontend && npm test -- --run) && task build
 
   - id: 4
-    name: menü çubuğu ve bildirim
+    name: menu bar and notifications
     tasks:
       - id: 4a
-        title: Menü çubuğu ikonu ve penceresi
+        title: Menu bar icon and window
         needs: [2d]
-        prompt: tasks/faz-4-menu-cubugu.md içindeki 4a görevini yap.
+        prompt: Do task 4a in tasks/phase-4-menu-bar.md.
         verify: (cd frontend && npm test -- --run && npm run build) && task build
       - id: 4b
-        title: Bildirimler
+        title: Notifications
         needs: [3e]
-        prompt: tasks/faz-4-menu-cubugu.md içindeki 4b görevini yap.
+        prompt: Do task 4b in tasks/phase-4-menu-bar.md.
         verify: go test ./internal/...
       - id: 4c
-        title: Sessizlik tespiti
+        title: Silence detection
         needs: [3e, 4a]
-        prompt: tasks/faz-4-menu-cubugu.md içindeki 4c görevini yap.
+        prompt: Do task 4c in tasks/phase-4-menu-bar.md.
         verify: go test ./internal/... && (cd frontend && npm test -- --run)
 
   - id: 5
-    name: çalıştırıcı
+    name: runner
     tasks:
       - id: 5a
-        title: Worktree ve oturum yöneticisi
+        title: Worktree and session manager
         needs: [1b]
-        prompt: tasks/faz-5-calistirici.md içindeki 5a görevini yap.
+        prompt: Do task 5a in tasks/phase-5-runner.md.
         verify: go test ./internal/runner/...
       - id: 5b
-        title: Agent başlatıcılar ve bitti bildirimi
+        title: Agent launchers and the done report
         needs: [5a, 3b, 3c]
-        prompt: tasks/faz-5-calistirici.md içindeki 5b görevini yap.
+        prompt: Do task 5b in tasks/phase-5-runner.md.
         verify: go test ./internal/runner/... ./internal/agents/... ./cmd/kulectl/...
       - id: 5c
-        title: Kontrol koşucusu
+        title: Check runner
         needs: [1d]
-        prompt: tasks/faz-5-calistirici.md içindeki 5c görevini yap.
+        prompt: Do task 5c in tasks/phase-5-runner.md.
         verify: go test -race ./internal/runner/...
       - id: 5d
-        title: Zamanlayıcı
+        title: Scheduler
         needs: [5b, 5c, 3e]
-        prompt: tasks/faz-5-calistirici.md içindeki 5d görevini yap.
+        prompt: Do task 5d in tasks/phase-5-runner.md.
         verify: go test -race ./internal/...
       - id: 5e
-        title: Plan kontrollerini bağla
+        title: Connect the plan controls
         needs: [5d, 2d]
-        prompt: tasks/faz-5-calistirici.md içindeki 5e görevini yap.
+        prompt: Do task 5e in tasks/phase-5-runner.md.
         verify: go test ./internal/... && (cd frontend && npm test -- --run && npm run build)
 
   - id: 6
-    name: izinler ve eylemler
+    name: permissions and actions
     tasks:
       - id: 6a
-        title: İzin köprüsü (Claude Code)
+        title: Permission bridge (Claude Code)
         needs: [3e, 3d]
-        prompt: tasks/faz-6-izinler.md içindeki 6a görevini yap.
+        prompt: Do task 6a in tasks/phase-6-permissions.md.
         verify: go test -race ./internal/collector/... ./cmd/kulectl/... ./internal/agents/claude/...
       - id: 6b
-        title: İzin köprüsü (Codex)
+        title: Permission bridge (Codex)
         agent: codex
         needs: [6a]
-        prompt: tasks/faz-6-izinler.md içindeki 6b görevini yap.
+        prompt: Do task 6b in tasks/phase-6-permissions.md.
         verify: go test ./internal/agents/codex/... ./internal/collector/...
       - id: 6c
-        title: Görev eylemleri
+        title: Task actions
         needs: [5d]
-        prompt: tasks/faz-6-izinler.md içindeki 6c görevini yap.
+        prompt: Do task 6c in tasks/phase-6-permissions.md.
         verify: go test -race ./internal/...
       - id: 6d
-        title: Eylemleri arayüze bağla
+        title: Connect the actions to the interface
         needs: [6a, 6c]
-        prompt: tasks/faz-6-izinler.md içindeki 6d görevini yap.
+        prompt: Do task 6d in tasks/phase-6-permissions.md.
         verify: go test ./... && (cd frontend && npm test -- --run && npm run build) && task build
 
   - id: 7
-    name: ürünleştirme
+    name: release
     tasks:
       - id: 7a
-        title: Proje ekleme
+        title: Adding projects
         needs: [2d, 1a]
-        prompt: tasks/faz-7-urunlestirme.md içindeki 7a görevini yap.
+        prompt: Do task 7a in tasks/phase-7-release.md.
         verify: go test ./internal/... && (cd frontend && npm test -- --run && npm run build)
       - id: 7b
-        title: İlk kurulum
+        title: First-time setup
         needs: [3d, 7a]
-        prompt: tasks/faz-7-urunlestirme.md içindeki 7b görevini yap.
+        prompt: Do task 7b in tasks/phase-7-release.md.
         verify: go test ./... && (cd frontend && npm test -- --run && npm run build)
       - id: 7c
-        title: Paketleme
+        title: Packaging
         needs: [4a]
-        prompt: tasks/faz-7-urunlestirme.md içindeki 7c görevini yap.
+        prompt: Do task 7c in tasks/phase-7-release.md.
         verify: task build && task dist
-      # 7d (plan düzenleme ekranı) tasarım hazır olduğunda eklenecek.
+      # 7d (plan editing screen) will be added once the design is ready.

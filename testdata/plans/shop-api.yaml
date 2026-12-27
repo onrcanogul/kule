@@ -5,23 +5,23 @@ defaults:
   verify: go test ./...
 phases:
   - id: 1
-    name: kimlik doğrulama
+    name: authentication
     tasks:
-      - {id: 1a, title: User şeması ve migration, prompt: x, verify: go test ./internal/user/...}
+      - {id: 1a, title: User schema and migration, prompt: x, verify: go test ./internal/user/...}
       - {id: 1b, title: JWT login endpoint, prompt: x, verify: go test ./internal/auth/...}
-      - {id: 1c, title: Refresh token akışı, prompt: x}
+      - {id: 1c, title: Refresh token flow, prompt: x}
   - id: 2
-    name: sipariş
+    name: orders
     tasks:
       - {id: 2a, title: Order aggregate, agent: codex, prompt: x, verify: go test ./internal/order/...}
-      - {id: 2b, title: Stok rezervasyonu, prompt: x, verify: go test ./internal/stock/...}
-      - {id: 2c, title: Ödeme webhook, prompt: x}
+      - {id: 2b, title: Stock reservation, prompt: x, verify: go test ./internal/stock/...}
+      - {id: 2c, title: Payment webhook, prompt: x}
   - id: 3
-    name: bildirim
+    name: notifications
     tasks:
-      - {id: 3a, title: E-posta şablonları, agent: codex, prompt: x, verify: go test ./internal/notify/...}
-      - {id: 3b, title: Gönderim kuyruğu, agent: codex, prompt: x}
+      - {id: 3a, title: E-mail templates, agent: codex, prompt: x, verify: go test ./internal/notify/...}
+      - {id: 3b, title: Send queue, agent: codex, prompt: x}
   - id: 4
-    name: raporlama
+    name: reports
     tasks:
-      - {id: 4a, title: Günlük satış özeti, agent: codex, prompt: x, verify: go test ./internal/report/...}
+      - {id: 4a, title: Daily sales summary, agent: codex, prompt: x, verify: go test ./internal/report/...}

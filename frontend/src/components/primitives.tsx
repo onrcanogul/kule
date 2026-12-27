@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from 'react';
-import { t } from '../i18n/tr';
+import { t } from '../i18n';
 import { look, statusLabel, type StatusLike } from '../lib/status';
 
 export function Pane({ title, side, level = 2, className = '', children, ...rest }: {

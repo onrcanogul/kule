@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { t } from '../i18n/tr';
+import { t } from '../i18n';
 import { allTasks } from '../lib/tasks';
 import type { Store } from '../store';
 import type { PlanSnapshot } from '../types/snapshot';

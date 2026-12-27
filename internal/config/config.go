@@ -5,13 +5,15 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"kule/internal/i18n"
 )
 
 // Notification levels.
@@ -23,6 +25,7 @@ const (
 
 type Config struct {
 	Port             int
+	Language         string // empty means the language of the system
 	Notifications    string
 	StaleAfter       time.Duration
 	PermissionBridge bool
@@ -52,6 +55,7 @@ func Default() Config {
 }
 
 type file struct {
+	Language         string           `yaml:"language"`
 	Port             int              `yaml:"port"`
 	Notifications    string           `yaml:"notifications"`
 	StaleAfter       string           `yaml:"stale_after"`
@@ -105,14 +109,18 @@ func Load(p Paths) (Config, error) {
 	}
 	var f file
 	if err := yaml.Unmarshal(raw, &f); err != nil {
-		return cfg, fmt.Errorf("config.yaml okunamadı: %w", err)
+		return cfg, i18n.Err("config.yaml could not be read: %w", err)
 	}
 	if f.Port != 0 {
 		if f.Port < 1024 || f.Port > 65535 {
-			return cfg, fmt.Errorf("config.yaml: port 1024 ile 65535 arasında olmalı: %d", f.Port)
+			return cfg, i18n.Err("config.yaml: port must be between 1024 and 65535: %d", f.Port)
 		}
 		cfg.Port = f.Port
 	}
+	if f.Language != "" && !i18n.Known(f.Language) {
+		return cfg, i18n.Err("config.yaml: unknown language %q (%s)", f.Language, strings.Join(i18n.Languages, ", "))
+	}
+	cfg.Language = f.Language
 	switch f.Notifications {
 	case "":
 	case NotifyAll, NotifyAttention, NotifyOff:
@@ -120,14 +128,14 @@ func Load(p Paths) (Config, error) {
 	case "false": // yaml reads a bare off as a boolean in some parsers
 		cfg.Notifications = NotifyOff
 	default:
-		return cfg, fmt.Errorf("config.yaml: notifications %q tanınmıyor (all, attention_only, off)", f.Notifications)
+		return cfg, i18n.Err("config.yaml: unknown notifications %q (all, attention_only, off)", f.Notifications)
 	}
 	switch f.PermissionBridge {
 	case "", "on", "true":
 	case "off", "false":
 		cfg.PermissionBridge = false
 	default:
-		return cfg, fmt.Errorf("config.yaml: permission_bridge on ya da off olmalı: %q", f.PermissionBridge)
+		return cfg, i18n.Err("config.yaml: permission_bridge must be on or off: %q", f.PermissionBridge)
 	}
 	for _, d := range []struct {
 		name, text string
@@ -142,7 +150,7 @@ func Load(p Paths) (Config, error) {
 		}
 		v, err := time.ParseDuration(d.text)
 		if err != nil || v <= 0 {
-			return cfg, fmt.Errorf("config.yaml: %s süre olmalı (ör. 10m): %q", d.name, d.text)
+			return cfg, i18n.Err("config.yaml: %s must be a duration (such as 10m): %q", d.name, d.text)
 		}
 		*d.dst = v
 	}
@@ -156,16 +164,21 @@ func Load(p Paths) (Config, error) {
 }
 
 // SetPort rewrites only the port in config.yaml, keeping comments.
-func SetPort(p Paths, port int) error {
+func SetPort(p Paths, port int) error { return set(p, "port", strconv.Itoa(port)) }
+
+// SetLanguage does the same for the language.
+func SetLanguage(p Paths, language string) error { return set(p, "language", language) }
+
+func set(p Paths, key, value string) error {
 	raw, err := os.ReadFile(p.Config())
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	line := fmt.Sprintf("port: %d", port)
+	line := key + ": " + value
 	lines := strings.Split(strings.TrimRight(string(raw), "\n"), "\n")
 	found := false
 	for i, l := range lines {
-		if strings.HasPrefix(l, "port:") {
+		if strings.HasPrefix(l, key+":") {
 			lines[i], found = line, true
 		}
 	}

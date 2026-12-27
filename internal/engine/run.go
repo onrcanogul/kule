@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"kule/internal/config"
+	"kule/internal/i18n"
 	"kule/internal/runner"
 	"kule/internal/snapshot"
 	"kule/internal/state"
@@ -122,11 +123,11 @@ func (e *Engine) launch(t store.Task) {
 
 // sendFailure hands the output of the last check to the agent.
 func (e *Engine) sendFailure(t store.Task) {
-	text := "Kontrol komutu geçmedi. Sorunu bul, düzelt ve işin bitince yeniden bildir: kulectl task done"
+	text := i18n.T("The check command failed. Find the problem, fix it and report again when you are done: kulectl task done")
 	run, err := e.store.LastVerify(t.ID)
 	if err == nil {
 		if tail, err := runner.Tail(run.LogPath, failureLines, failureBytes); err == nil {
-			text += "\n\nKomut: " + run.Command + "\nÇıktının sonu:\n" + tail
+			text += "\n\n" + i18n.T("Command: %s\nEnd of the output:\n%s", run.Command, tail)
 		}
 	} else if !errors.Is(err, store.ErrNotFound) {
 		e.log.Error("last check", "task", t.Key, "error", err)
@@ -215,7 +216,7 @@ func (e *Engine) open(t store.Task, step func(context.Context, Runner, runner.Jo
 		return
 	}
 	if applied.Task.State.Reason == state.ReasonLaunchFailed && applied.Before.Reason != state.ReasonLaunchFailed {
-		e.send(applied.Task, t.Key+" başlatılamadı", or(err.Error(), t.Title), config.NotifyAttention)
+		e.send(applied.Task, i18n.T("%s could not start", t.Key), or(err.Error(), t.Title), config.NotifyAttention)
 	}
 }
 
@@ -255,7 +256,7 @@ func (e *Engine) verify(t store.Task) {
 
 func (e *Engine) check(t store.Task) (runner.CheckResult, error) {
 	failed := func(err error) (runner.CheckResult, error) {
-		return runner.CheckResult{ExitCode: -1, Summary: state.OneLine("çalıştırılamadı: "+err.Error(), 200)}, err
+		return runner.CheckResult{ExitCode: -1, Summary: state.OneLine(i18n.T("could not run: %s", err), 200)}, err
 	}
 	if err := e.mustBeTrusted(t.PlanID); err != nil {
 		return failed(err)
@@ -384,9 +385,9 @@ func (e *Engine) findDead() error {
 		if alive[t.TmuxName] {
 			continue
 		}
-		ev := state.Event{Kind: state.SessionEnded, Summary: "oturum kapanmış"}
+		ev := state.Event{Kind: state.SessionEnded, Summary: i18n.T("the session was closed")}
 		if t.State.Status == state.Ready {
-			ev = state.Event{Kind: state.LaunchFailed, Summary: "oturum açılırken kapandı"}
+			ev = state.Event{Kind: state.LaunchFailed, Summary: i18n.T("the session closed while opening")}
 		}
 		if err := e.store.EndTaskSessions(t.ID, e.now()); err != nil {
 			return err

@@ -17,6 +17,7 @@ import (
 	"kule/internal/agents/hookjson"
 	"kule/internal/collector"
 	"kule/internal/config"
+	"kule/internal/i18n"
 	"kule/internal/spool"
 )
 
@@ -47,10 +48,10 @@ func forward(paths config.Paths, args []string, stdin io.Reader, stdout io.Write
 		return err
 	}
 	if len(args) == 0 {
-		return fmt.Errorf("agent adı yok")
+		return i18n.Err("agent name missing")
 	}
 	if !json.Valid(body) {
-		return fmt.Errorf("%s: geçersiz JSON (%d bayt)", args[0], len(body))
+		return i18n.Err("%s: invalid JSON (%d bytes)", args[0], len(body))
 	}
 	e := spool.Entry{
 		UID: rand.Text(), At: time.Now(), Agent: args[0],
@@ -62,7 +63,7 @@ func forward(paths config.Paths, args []string, stdin io.Reader, stdout io.Write
 	}
 	if err := deliver(); err != nil {
 		if err := spool.Append(paths.Spool(), e); err != nil {
-			return fmt.Errorf("olay kayboldu: %w", err)
+			return i18n.Err("event lost: %w", err)
 		}
 	}
 	return nil
@@ -94,7 +95,7 @@ func post(paths config.Paths, e spool.Entry) error {
 func decide(paths config.Paths, e spool.Entry, stdout io.Writer) error {
 	adapter, ok := agents.All[e.Agent]
 	if !ok {
-		return fmt.Errorf("tanınmayan agent: %s", e.Agent)
+		return i18n.Err("unknown agent: %s", e.Agent)
 	}
 	cfg, _ := config.Load(paths)
 	ctx, cancel := context.WithTimeout(context.Background(), cfg.PermissionWait+10*time.Second)
@@ -113,7 +114,7 @@ func decide(paths config.Paths, e spool.Entry, stdout io.Writer) error {
 	}
 	switch answer.Decision {
 	case collector.Allow, collector.Deny:
-		_, err = stdout.Write(adapter.PermissionResponse(answer.Decision == collector.Allow, "kule üzerinden reddedildi"))
+		_, err = stdout.Write(adapter.PermissionResponse(answer.Decision == collector.Allow, i18n.T("denied in kule")))
 		return err
 	}
 	return nil

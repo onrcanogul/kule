@@ -3,12 +3,12 @@ package engine
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"kule/internal/agents"
 	"kule/internal/approval"
 	"kule/internal/collector"
+	"kule/internal/i18n"
 	"kule/internal/state"
 	"kule/internal/store"
 )
@@ -41,7 +41,7 @@ func (e *Engine) HandlePermission(ctx context.Context, in collector.Incoming) co
 		e.log.Error("permission request", "raw", in.RawID, "agent", in.Agent, "error", err)
 		return collector.Ask
 	}
-	project, planned, err := e.asker(session, task)
+	project, err := e.asker(session, task)
 	if err != nil || project.ID == 0 {
 		if err != nil {
 			e.log.Error("permission request", "agent", in.Agent, "error", err)
@@ -71,7 +71,7 @@ func (e *Engine) HandlePermission(ctx context.Context, in collector.Incoming) co
 		e.touch()
 		return collector.Allow
 	}
-	if ev.Kind != state.PermissionRequested || task.ID != 0 && task.State.Status != state.Waiting || !planned {
+	if ev.Kind != state.PermissionRequested || task.ID != 0 && task.State.Status != state.Waiting {
 		return collector.Ask
 	}
 	surface := func(held bool) {
@@ -125,16 +125,15 @@ func (e *Engine) HandlePermission(ctx context.Context, in collector.Incoming) co
 	return collector.Ask
 }
 
-// asker finds the project a request comes from, zero when kule does not know
-// it. planned tells whether the window can show the request.
-func (e *Engine) asker(x store.Session, t store.Task) (project store.Project, planned bool, err error) {
+// asker finds the project a request comes from, zero when kule does not know it.
+func (e *Engine) asker(x store.Session, t store.Task) (project store.Project, err error) {
 	projects, err := e.store.Projects()
 	if err != nil {
-		return project, false, err
+		return project, err
 	}
 	plans, err := e.store.Plans()
 	if err != nil {
-		return project, false, err
+		return project, err
 	}
 	owner := map[int64]int64{}
 	for _, p := range plans {
@@ -145,15 +144,12 @@ func (e *Engine) asker(x store.Session, t store.Task) (project store.Project, pl
 			project = p
 		}
 	}
-	for _, id := range owner {
-		planned = planned || id == project.ID
-	}
-	return project, planned, nil
+	return project, nil
 }
 
 // allowedByRule reports whether the user lets this request pass unasked.
 func (e *Engine) allowedByRule(agent string, ev state.Event, x store.Session, t store.Task) (bool, error) {
-	project, _, err := e.asker(x, t)
+	project, err := e.asker(x, t)
 	if err != nil || project.ID == 0 {
 		return false, err
 	}
@@ -168,7 +164,7 @@ func (e *Engine) allowedByRule(agent string, ev state.Event, x store.Session, t 
 // everything includes the requests that are open right now.
 func (e *Engine) SetApproval(mode string) error {
 	if !approval.Mode(mode).Valid() {
-		return fmt.Errorf("bilinmeyen onay seçeneği: %s", mode)
+		return i18n.Err("unknown approval mode: %s", mode)
 	}
 	project, _, err := e.current()
 	if err != nil {
@@ -201,7 +197,7 @@ func (e *Engine) allowOpen(project store.Project) error {
 		if err != nil {
 			return err
 		}
-		from, _, err := e.asker(x, t)
+		from, err := e.asker(x, t)
 		if err != nil {
 			return err
 		}
@@ -311,4 +307,4 @@ func (e *Engine) answer(taskID int64, d collector.Decision, id int64) error {
 	return errSettled
 }
 
-var errSettled = errors.New("bu istek artık beklemiyor, agent'ın kendi penceresinden cevapla")
+var errSettled = i18n.Err("this request is no longer open here, answer it in the window of the agent")

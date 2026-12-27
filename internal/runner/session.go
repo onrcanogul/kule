@@ -3,11 +3,12 @@ package runner
 import (
 	"context"
 	"errors"
-	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"kule/internal/i18n"
 )
 
 // Tmux keeps agent terminals alive independently of the app.
@@ -41,7 +42,7 @@ var versionPattern = regexp.MustCompile(`(\d+)\.(\d+)`)
 func (t Tmux) Check(ctx context.Context) error {
 	out, err := t.run(ctx, "-V")
 	if errors.Is(err, ErrNotInstalled) {
-		return errors.New("tmux kurulu değil. kurmak için: brew install tmux")
+		return i18n.Err("tmux is not installed. to install it: brew install tmux")
 	}
 	if err != nil {
 		return err
@@ -53,7 +54,7 @@ func (t Tmux) Check(ctx context.Context) error {
 	major, _ := strconv.Atoi(m[1])
 	minor, _ := strconv.Atoi(m[2])
 	if major < tmuxMajor || major == tmuxMajor && minor < tmuxMinor {
-		return fmt.Errorf("tmux %s çok eski, en az %d.%d gerekiyor. yükseltmek için: brew upgrade tmux", m[0], tmuxMajor, tmuxMinor)
+		return i18n.Err("tmux %s is too old, %d.%d or newer is needed. to upgrade it: brew upgrade tmux", m[0], tmuxMajor, tmuxMinor)
 	}
 	return nil
 }
@@ -81,7 +82,7 @@ func (t Tmux) Start(ctx context.Context, name, dir string, env, argv []string) e
 		size += len(a) + 1
 	}
 	if size > maxCommand {
-		return fmt.Errorf("prompt çok uzun (%d bayt). ayrıntıyı depodaki bir dosyaya taşıyıp prompt'ta o dosyayı göster", size)
+		return i18n.Err("the prompt is too long (%d bytes). move the details to a file in the repository and point the prompt to it", size)
 	}
 	_, err := t.run(ctx, args...)
 	return err

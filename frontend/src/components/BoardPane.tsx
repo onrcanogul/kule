@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { t } from '../i18n/tr';
+import { t } from '../i18n';
 import { cardMeta, matches } from '../lib/tasks';
 import type { Store, UiState } from '../store';
 import type { PhaseView, PlanSnapshot, TaskView } from '../types/snapshot';

@@ -22,12 +22,12 @@
   "phases": [
     {
       "key": "1",
-      "name": "kimlik doğrulama",
+      "name": "authentication",
       "doneCount": 1,
       "tasks": [
         {
           "key": "1a",
-          "title": "User şeması ve migration",
+          "title": "User schema and migration",
           "status": "done",
           "since": "2026-12-27T10:20:00Z",
           "agent": "claude",
@@ -36,7 +36,7 @@
           "verifyCmd": "go test ./internal/user/...",
           "lastVerify": {
             "passed": true,
-            "summary": "geçti",
+            "summary": "passed",
             "at": "2026-12-27T10:20:00Z"
           },
           "lastEvent": {
@@ -44,7 +44,7 @@
             "kind": "verify_passed",
             "summary": ""
           },
-          "lastMessage": "Migration ve User modeli hazır, testleri ekledim.",
+          "lastMessage": "The migration and the User model are ready, tests included.",
           "stale": false
         },
         {
@@ -63,7 +63,7 @@
             "kind": "turn_completed",
             "summary": ""
           },
-          "lastMessage": "Login endpoint ve token üretimi tamam. Rate limit eklemedim, ister misin?",
+          "lastMessage": "The login endpoint and token creation are done. I left out rate limiting, do you want it?",
           "attention": {
             "kind": "review",
             "primary": "runVerify",
@@ -74,7 +74,7 @@
         },
         {
           "key": "1c",
-          "title": "Refresh token akışı",
+          "title": "Refresh token flow",
           "status": "blocked",
           "agent": "claude",
           "needs": [
@@ -88,7 +88,7 @@
     },
     {
       "key": "2",
-      "name": "sipariş",
+      "name": "orders",
       "doneCount": 1,
       "tasks": [
         {
@@ -102,7 +102,7 @@
           "verifyCmd": "go test ./internal/order/...",
           "lastVerify": {
             "passed": true,
-            "summary": "geçti",
+            "summary": "passed",
             "at": "2026-12-27T09:57:00Z"
           },
           "lastEvent": {
@@ -114,7 +114,7 @@
         },
         {
           "key": "2b",
-          "title": "Stok rezervasyonu",
+          "title": "Stock reservation",
           "status": "waiting",
           "statusReason": "permission",
           "since": "2026-12-27T11:01:00Z",
@@ -129,7 +129,7 @@
             "kind": "permission_requested",
             "summary": "docker compose up -d postgres"
           },
-          "lastMessage": "Entegrasyon testi için Postgres konteynerini başlatmam gerekiyor.",
+          "lastMessage": "I need to start the Postgres container for the integration test.",
           "attention": {
             "kind": "permission",
             "detail": "docker compose up -d postgres",
@@ -143,7 +143,7 @@
         },
         {
           "key": "2c",
-          "title": "Ödeme webhook",
+          "title": "Payment webhook",
           "status": "blocked",
           "agent": "claude",
           "needs": [
@@ -157,12 +157,12 @@
     },
     {
       "key": "3",
-      "name": "bildirim",
+      "name": "notifications",
       "doneCount": 0,
       "tasks": [
         {
           "key": "3a",
-          "title": "E-posta şablonları",
+          "title": "E-mail templates",
           "status": "running",
           "since": "2026-12-27T10:52:00Z",
           "agent": "codex",
@@ -178,7 +178,7 @@
         },
         {
           "key": "3b",
-          "title": "Gönderim kuyruğu",
+          "title": "Send queue",
           "status": "blocked",
           "agent": "codex",
           "needs": [
@@ -192,12 +192,12 @@
     },
     {
       "key": "4",
-      "name": "raporlama",
+      "name": "reports",
       "doneCount": 0,
       "tasks": [
         {
           "key": "4a",
-          "title": "Günlük satış özeti",
+          "title": "Daily sales summary",
           "status": "failed",
           "statusReason": "verify_failed",
           "since": "2026-12-27T10:46:00Z",
@@ -207,18 +207,18 @@
           "verifyCmd": "go test ./internal/report/...",
           "lastVerify": {
             "passed": false,
-            "summary": "2 test kırık",
+            "summary": "2 tests failed",
             "at": "2026-12-27T10:46:00Z"
           },
           "lastEvent": {
             "at": "2026-12-27T10:46:00Z",
             "kind": "verify_failed",
-            "summary": "2 test kırık"
+            "summary": "2 tests failed"
           },
-          "lastMessage": "Özet sorgusu ve endpoint hazır.",
+          "lastMessage": "The summary query and the endpoint are ready.",
           "attention": {
             "kind": "failed",
-            "detail": "2 test kırık",
+            "detail": "2 tests failed",
             "primary": "retry",
             "secondary": "openLog",
             "since": "2026-12-27T10:46:00Z"
@@ -256,6 +256,7 @@
     "mode": "ask",
     "recent": []
   },
+  "language": "en",
   "collector": {
     "online": true,
     "port": 4317

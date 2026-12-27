@@ -36,6 +36,7 @@ type PlanSnapshot struct {
 	Agents      []AgentView        `json:"agents"`
 	Unmatched   []UnmatchedSession `json:"unmatchedSessions"`
 	Approvals   Approvals          `json:"approvals"`
+	Language    string             `json:"language"` // en or tr
 	Collector   Collector          `json:"collector"`
 	Environment Environment        `json:"environment"`
 	GeneratedAt string             `json:"generatedAt"`

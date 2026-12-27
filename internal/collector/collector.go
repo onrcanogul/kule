@@ -7,7 +7,6 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -18,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"kule/internal/i18n"
 	"kule/internal/spool"
 	"kule/internal/store"
 )
@@ -44,7 +44,7 @@ const Self = "kule"
 var ErrNoTask = errors.New("event matches no task")
 
 // ErrPortBusy means another process listens on the configured port.
-var ErrPortBusy = errors.New("kullanımda")
+var ErrPortBusy = i18n.Err("is in use")
 
 // Incoming is one stored raw event.
 type Incoming struct {
@@ -97,7 +97,7 @@ type Server struct {
 func Listen(port int, opts Options) (*Server, error) {
 	ln, err := net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 	if errors.Is(err, syscall.EADDRINUSE) {
-		return nil, fmt.Errorf("%d portu %w", port, ErrPortBusy)
+		return nil, i18n.Err("port %d %w", port, ErrPortBusy)
 	}
 	if err != nil {
 		return nil, err

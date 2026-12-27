@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createFakeBackend } from '../backend.fake';
 import { Button, Dot, Kbd, Marker, Pane, ProgressBar, Segments, StatusText, Stepper, Switch } from '../components/primitives';
-import { t } from '../i18n/tr';
+import { t } from '../i18n';
 import type { StatusLike } from '../lib/status';
 import { createStore } from '../store';
 import { MainWindow } from './MainWindow';

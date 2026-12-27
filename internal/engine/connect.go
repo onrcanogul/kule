@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"time"
@@ -9,6 +8,7 @@ import (
 	"kule/internal/agents"
 	"kule/internal/config"
 	"kule/internal/hooks"
+	"kule/internal/i18n"
 	"kule/internal/snapshot"
 )
 
@@ -72,7 +72,7 @@ func (e *Engine) InstallHooks(agent string) (snapshot.HookChange, error) {
 		return snapshot.HookChange{}, err
 	}
 	if !a.UserHooks() && project == "" {
-		return snapshot.HookChange{}, errors.New("önce bir proje ekle: hook projenin kendi ayar dosyasına yazılır")
+		return snapshot.HookChange{}, i18n.Err("add a project first: the hook goes into the settings file of the project")
 	}
 	e.mu.Lock()
 	wait := e.cfg.PermissionWait
@@ -110,7 +110,7 @@ func (e *Engine) UninstallHooks(agent string) (snapshot.HookChange, error) {
 func (e *Engine) connectable(agent string) (agents.Adapter, string, error) {
 	a := agents.All[agent]
 	if a == nil {
-		return nil, "", fmt.Errorf("tanınmayan agent: %s", agent)
+		return nil, "", i18n.Err("unknown agent: %s", agent)
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()

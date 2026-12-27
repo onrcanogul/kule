@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from 'react';
-import { t } from '../i18n/tr';
+import { t } from '../i18n';
 import { planLook } from '../lib/plan';
 import type { View } from '../store';
 import type { PlanSnapshot } from '../types/snapshot';

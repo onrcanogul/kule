@@ -2,12 +2,12 @@ package engine
 
 import (
 	"errors"
-	"fmt"
 	"time"
 
 	"kule/internal/agents"
 	"kule/internal/collector"
 	"kule/internal/config"
+	"kule/internal/i18n"
 )
 
 // spoolStep is how often events that missed the collector are picked up.
@@ -56,7 +56,7 @@ func (e *Engine) TryNextPort() error {
 	port, running := e.cfg.Port, e.server != nil
 	e.mu.Unlock()
 	if running {
-		return errors.New("bağlantı zaten açık")
+		return i18n.Err("already listening")
 	}
 	opts, err := e.collectorOptions()
 	if err != nil {
@@ -78,7 +78,7 @@ func (e *Engine) TryNextPort() error {
 		e.touch()
 		return nil
 	}
-	return fmt.Errorf("%d ile %d arasında boş port yok", port+1, port+20)
+	return i18n.Err("no free port between %d and %d", port+1, port+20)
 }
 
 func (e *Engine) watchSpool() {

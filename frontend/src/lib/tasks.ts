@@ -1,4 +1,4 @@
-import { t, tr, type TextKey } from '../i18n/tr';
+import { hasText, searchable, t } from '../i18n';
 import type { ActionId, PhaseView, PlanSnapshot, TaskEvent, TaskView } from '../types/snapshot';
 import { agentLabel } from './status';
 import { visible } from './text';
@@ -22,7 +22,7 @@ export interface TaskActions {
   extra: ActionId[];
 }
 
-// actionsFor is the button table in docs/06-arayuz.md. Attention rows get their
+// actionsFor is the button table in docs/06-interface.md. Attention rows get their
 // pair from the backend; the rest follows from the status.
 export function actionsFor(task: TaskView): TaskActions {
   const a = task.attention;
@@ -87,18 +87,17 @@ export function eventText(ev: TaskEvent): string {
     if (EDIT_TOOLS.includes(ev.summary)) return t('event.toolEdit');
     if (SHELL_TOOLS.includes(ev.summary)) return t('event.toolShell');
   }
-  if (ev.kind === 'user_action' && `action.${ev.summary}` in tr) {
-    return t('event.user_action', { summary: t(`action.${ev.summary}` as TextKey) });
-  }
+  const action = `action.${ev.summary}`;
+  if (ev.kind === 'user_action' && hasText(action)) return t('event.user_action', { summary: t(action) });
   const key = `event.${ev.kind}`;
-  return key in tr ? t(key as TextKey, { summary: ev.summary }) : ev.kind;
+  return hasText(key) ? t(key, { summary: ev.summary }) : ev.kind;
 }
 
 export function matches(task: TaskView, query: string): boolean {
-  const q = query.trim().toLocaleLowerCase('tr');
+  const q = searchable(query.trim());
   if (!q) return true;
   return [task.key, task.title, agentLabel(task.agent), task.branch ?? '']
-    .some((field) => field.toLocaleLowerCase('tr').includes(q));
+    .some((field) => searchable(field).includes(q));
 }
 
 // isRunning covers everything that is moving without the user.

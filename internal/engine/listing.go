@@ -2,12 +2,12 @@ package engine
 
 import (
 	"context"
-	"errors"
 	"path/filepath"
 	"slices"
 	"time"
 
 	"kule/internal/agents"
+	"kule/internal/i18n"
 	"kule/internal/snapshot"
 	"kule/internal/state"
 	"kule/internal/store"
@@ -165,7 +165,7 @@ func (e *Engine) NoteSession(id int64, note string) error {
 	return e.store.NoteSession(id, state.OneLine(note, 200))
 }
 
-var errNoLink = errors.New("bu oturum claude uygulamasında yok")
+var errNoLink = i18n.Err("this session is not in the claude app")
 
 // SessionDetail returns what the agent recorded about a session.
 func (e *Engine) SessionDetail(id int64) (state.SessionDetail, error) {

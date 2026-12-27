@@ -9,6 +9,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
+	"kule/internal/i18n"
 	"kule/internal/snapshot"
 )
 
@@ -40,13 +41,14 @@ func init() {
 
 // windows holds the two windows and the menu bar item.
 type windows struct {
-	app    *application.App
-	main   *application.WebviewWindow
-	menu   *application.WebviewWindow
-	tray   *application.SystemTray
-	labels chan string
-	raised atomic.Bool // the main window stays above the others
-	asking atomic.Bool // the last snapshot had an open request
+	app      *application.App
+	main     *application.WebviewWindow
+	menu     *application.WebviewWindow
+	tray     *application.SystemTray
+	labels   chan string
+	raised   atomic.Bool // the main window stays above the others
+	language string      // of the menu bar menu; only update changes it
+	asking   atomic.Bool // the last snapshot had an open request
 }
 
 func newWindows(app *application.App) *windows {
@@ -98,18 +100,23 @@ func newWindows(app *application.App) *windows {
 		w.showMain()
 	})
 
-	menu := app.NewMenu()
-	menu.Add("pencereyi aç").OnClick(func(*application.Context) { w.showMain() })
-	menu.AddSeparator()
-	menu.Add("kule'den çık").OnClick(func(*application.Context) { app.Quit() })
 	w.tray = app.SystemTray.New()
-	w.tray.SetTemplateIcon(trayIcon).SetMenu(menu).AttachWindow(w.menu).WindowOffset(menuGap)
+	w.language = i18n.Current()
+	w.tray.SetTemplateIcon(trayIcon).SetMenu(w.trayMenu()).AttachWindow(w.menu).WindowOffset(menuGap)
 	go func() { // SetLabel waits for the main thread, which must not hold up the engine
 		for label := range w.labels {
 			w.tray.SetLabel(label)
 		}
 	}()
 	return w
+}
+
+func (w *windows) trayMenu() *application.Menu {
+	menu := w.app.NewMenu()
+	menu.Add(i18n.T("open window")).OnClick(func(*application.Context) { w.showMain() })
+	menu.AddSeparator()
+	menu.Add(i18n.T("quit kule")).OnClick(func(*application.Context) { w.app.Quit() })
+	return menu
 }
 
 // update shows how much waits for the user next to the icon, and lets go of
@@ -134,6 +141,10 @@ func (w *windows) update(s snapshot.PlanSnapshot) {
 	}
 	if n > 0 {
 		label = fmt.Sprintf(" %d", n)
+	}
+	if w.language != s.Language {
+		w.language = s.Language
+		go w.tray.SetMenu(w.trayMenu()) // waits for the main thread
 	}
 	select {
 	case <-w.labels: // replace a label that was never shown

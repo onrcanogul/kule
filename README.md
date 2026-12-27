@@ -1,65 +1,87 @@
 # kule
 
-Birden fazla kodlama agent'ını (Claude Code, Codex) bir plana göre paralel yöneten masaüstü uygulaması.
+A macOS desktop app for running several coding agents (Claude Code, Codex) side by side without losing track of them.
 
-`1a → 1b → 1c` gibi sıralı görevleri fazlara bölersin; kule sırası gelen görevi uygun agent'ta başlatır, hangi agent'ın ne durumda olduğunu gösterir ve senden bir şey beklendiğinde haber verir.
+kule shows which agent is working, which one is done and which one needs something from you, and lets you answer permission requests from one window. If you write a plan, it also runs it: tasks are split into phases such as `1a → 1b → 1c`, and each one starts in its own git worktree when the one before it is done and its check has passed.
 
-> "kule" çalışma adıdır. Yalnızca macOS.
+> *kule* is Turkish for *tower*. The app speaks English and Turkish.
 
-## Nasıl kullanılır
+![The sessions screen: what waits for you, what is in progress](docs/images/sessions.png)
 
-1. **Derle ve aç** (gerekenler `CLAUDE.md` içinde). Görevleri kule'nin açabilmesi için `tmux` da gerekir: `brew install tmux`.
+## What it does
 
-   ```sh
-   task build && open bin/kule.app
-   ```
+- **Follows your sessions.** Every Claude Code session of the project is listed, including the ones you opened yourself, with its current step, its last message and whether it is working, done, on hold or asking you something.
+- **Tells you when it is your turn.** The menu bar icon shows the count, and a notification arrives when an agent finishes or has a question.
+- **Answers permission requests.** Allow or deny in the window, or choose per project what runs without asking: nothing, everything that does not look risky, or everything.
+- **Runs a plan.** Tasks start on their own, up to a limit you set. A task is done when its check command passes, not when the agent says so.
 
-2. **Projeyi ekle.** Bir git deposunun klasörünü seç. `kule.yaml` yoksa kule açıklamalı bir örnek oluşturmayı önerir; biçimi `docs/03-veri-modeli.md` içinde.
+How a session ended is read from its last message by rules, without calling a model. A rule can be wrong, so the sentence it was read from is always shown. "Risky" is judged by the text of a command and can miss some; it is a convenience, not a safety boundary.
 
-3. **Agent'ları bağla.** Sağ üstteki `bağlantı açık` düğmesi neyin eksik olduğunu gösterir. `bağla`, agent'ın ayar dosyasına kule'nin hook'larını ekler ve önceki hali yedekler; `bağlantıyı kaldır` geri alır. Codex ayrıca güven ister: codex'i aç, `/hooks` yaz, kule hook'larına güven.
+Everything stays on your computer: kule listens on the loopback address only, keeps its data in `~/.kule`, and sends nothing anywhere.
 
-4. **Komutları onayla ve planı başlat.** Plandaki kontrol komutları sen onaylamadan çalışmaz. Başlayınca kule her görevi kendi git worktree'sinde ve tmux oturumunda açar, biten görevin ardındakini kendiliğinden başlatır.
+![The task plan: phases as rows, steps as columns](docs/images/task-plan.png)
 
-5. **"sıra sende" listesine bak.** İzin isteğini pencereden cevapla, kontrolü geçmeyen görevi hatasıyla birlikte agent'a geri gönder, farkı ve logu oku. `terminale git` o görevin oturumunu Terminal'de açar.
+## Getting started
 
-Her görev kendi dalında (`task/<kimlik>-<ad>`) biter; dalları birleştirmek sana kalır.
+You need macOS 13 or later, Go 1.26+, Node 20.19+ and [Task](https://taskfile.dev) (`brew install go-task`). Starting tasks from kule also needs tmux (`brew install tmux`). There is no signed download yet, so build it yourself:
 
-Kule kapalıyken agent'lar etkilenmez; olaylar `~/.kule/spool` içinde birikir ve açılışta okunur. Görevi kendi terminalinde açmak istersen `kulectl run 1a`, durum için `kulectl status`.
+```sh
+task build && open bin/kule.app
+```
 
-### Ayarlar
+1. **Add your project.** Pick the folder of a git repository.
+2. **Connect the agents.** The `connected` button at the top right shows what is missing. `connect` adds the hooks of kule to the settings file of the agent and backs up the file first; `disconnect` takes them out again. Codex also has to trust them: open codex, type `/hooks` and trust the hooks of kule.
+3. **Watch the `your turn` list.** That is all you need to follow your own sessions.
 
-İsteğe bağlı `~/.kule/config.yaml`; değişiklik uygulama yeniden açılınca geçerli olur. Yazılmayan ayar varsayılanında kalır:
+To run a plan as well:
+
+4. **Write `kule.yaml`.** kule can create a commented example; the format is in [docs/03-data-model.md](docs/03-data-model.md). There is a small one to try in [testdata/demo](testdata/demo).
+5. **Approve the commands and start.** The check commands of a plan do not run until you approve them. From then on kule opens each task in its own worktree and tmux session and starts the next one when it is done. A failed check can be sent back to the agent together with its output, and `go to terminal` opens the session of a task.
+
+Every task ends on its own branch (`task/<id>-<name>`); merging is up to you.
+
+Agents are not affected while kule is closed: events collect in `~/.kule/spool` and are read at the next start. `kulectl run 1a` opens a task in your own terminal, `kulectl status` prints the state of the plan.
+
+## Settings
+
+The language is switched at the bottom of the window. Everything else is in the optional file `~/.kule/config.yaml`, read when the app starts. What you leave out keeps its default:
 
 ```yaml
+language: en              # en | tr; the language of the system if left out
 port: 4317
 notifications: all        # all | attention_only | off
-stale_after: 10m          # bu kadar sessiz kalan görev işaretlenir
-permission_bridge: on     # off: izinler yalnızca terminalde sorulur
-permission_wait: 60s      # pencerede cevap için beklenen süre, sonra terminale düşer
+stale_after: 10m          # a task that is silent for this long is marked
+permission_bridge: on     # off: permissions are only asked in the terminal
+permission_wait: 60s      # how long a request waits in the window before it moves to the terminal
 verify_timeout: 10m
-terminal: Terminal        # iTerm, Ghostty, Alacritty, kitty, WezTerm ya da "{command}" içeren bir komut
+terminal: Terminal        # iTerm, Ghostty, Alacritty, kitty, WezTerm or a command containing "{command}"
 agents:
   claude:
     command: ["claude", "--model", "opus", "{prompt}"]
 ```
 
-## Klasörde ne var
+## Documents
 
-| Yol | İçerik |
+| Path | Contents |
 |---|---|
-| `CLAUDE.md` | Claude Code'un her oturumda okuduğu proje kuralları |
-| `docs/01-urun.md` | Ürün: problem, kavramlar, kapsam |
-| `docs/02-mimari.md` | Bileşenler, teknoloji seçimi, dizin yapısı |
-| `docs/03-veri-modeli.md` | `kule.yaml` plan formatı, SQLite şeması, arayüz sözleşmesi |
-| `docs/04-durum-makinesi.md` | Görev durumları, geçişler, zamanlayıcı kuralları |
-| `docs/05-agent-entegrasyonu.md` | Claude Code ve Codex hook'ları, oturum başlatma, izin köprüsü |
-| `docs/06-arayuz.md` | Ekranlar, bileşenler, renk ve yazı token'ları, klavye |
-| `docs/07-kararlar.md` | Verilen kararlar ve açık sorular |
-| `design/` | Ekran görüntüleri ve tasarımın kaynak dosyaları |
-| `tasks/PLAN.md` | Fazlar, bağımlılık haritası, paralel çalışma düzeni |
-| `tasks/faz-*.md` | Her görev: amaç, kabul kriterleri, doğrulama komutu |
-| `tasks/plan.yaml` | Aynı planın kule formatındaki hali |
+| [docs/01-product.md](docs/01-product.md) | The problem, the concepts, the scope |
+| [docs/02-architecture.md](docs/02-architecture.md) | Components, technology, directory layout |
+| [docs/03-data-model.md](docs/03-data-model.md) | The `kule.yaml` format, the database, the contract with the interface |
+| [docs/04-state-machine.md](docs/04-state-machine.md) | Task statuses, transitions, scheduler rules |
+| [docs/05-agent-integration.md](docs/05-agent-integration.md) | Hooks of Claude Code and Codex, starting sessions, the permission bridge |
+| [docs/06-interface.md](docs/06-interface.md) | Screens, components, color and type tokens, keyboard, texts |
+| [docs/07-decisions.md](docs/07-decisions.md) | Decisions and open questions |
+| [design/](design) | The first design and its source files |
+| [tasks/PLAN.md](tasks/PLAN.md) | How kule itself was built, phase by phase |
 
-## Geliştirme
+## Development
 
-Komutlar ve kurallar `CLAUDE.md` içinde. Görevlerin durumu: `sh tasks/durum.sh`. Verilen kararlar ve açık sorular: `docs/07-kararlar.md`.
+```sh
+task dev     # development mode, needs wails3
+task test    # all tests
+task lint
+```
+
+The rules of the code base and the full list of commands are in [CLAUDE.md](CLAUDE.md). To add a language, see the end of [docs/06-interface.md](docs/06-interface.md).
+
+The typeface is [JetBrains Mono](https://www.jetbrains.com/lp/mono/), under the [SIL Open Font License](frontend/public/fonts/OFL.txt).

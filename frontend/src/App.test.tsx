@@ -10,7 +10,7 @@ test('shows the first snapshot and every later one', async () => {
   let push: (s: PlanSnapshot) => void = () => {};
   const backend: Backend = { ...createFakeBackend(base, () => {}), onSnapshot: (fn) => { push = fn; return () => {}; } };
   render(<App backend={backend} />);
-  expect(await screen.findByText('2/9 görev bitti')).toBeTruthy();
+  expect(await screen.findByText('2/9 tasks done')).toBeTruthy();
   act(() => push({ ...base, plan: { ...base.plan, doneCount: 3 } }));
-  expect(screen.getByText('3/9 görev bitti')).toBeTruthy();
+  expect(screen.getByText('3/9 tasks done')).toBeTruthy();
 });

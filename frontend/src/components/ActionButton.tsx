@@ -1,4 +1,4 @@
-import { t } from '../i18n/tr';
+import { t } from '../i18n';
 import type { Store, UiState } from '../store';
 import type { ActionId, TaskView } from '../types/snapshot';
 import { Button, type ButtonVariant } from './primitives';

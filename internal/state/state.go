@@ -110,7 +110,7 @@ const (
 	EffectKillSession       Effect = "KillSession"
 )
 
-// Transition is one row of the table in docs/04-durum-makinesi.md.
+// Transition is one row of the table in docs/04-state-machine.md.
 type Transition struct {
 	From    []Status
 	On      Kind

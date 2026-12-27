@@ -8,7 +8,7 @@ import (
 
 var t0 = time.Date(2026, 12, 27, 11, 0, 0, 0, time.UTC)
 
-// TestTransitionTable restates docs/04-durum-makinesi.md independently of the
+// TestTransitionTable restates docs/04-state-machine.md independently of the
 // Transitions variable.
 func TestTransitionTable(t *testing.T) {
 	act := func(a Action) Event { return Event{Kind: UserAction, Action: a} }

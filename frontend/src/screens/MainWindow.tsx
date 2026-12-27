@@ -17,7 +17,7 @@ import { TaskDetailPane } from '../components/TaskDetailPane';
 import { TopBar } from '../components/TopBar';
 import { TrustPane } from '../components/TrustPane';
 import { ViewerPane } from '../components/ViewerPane';
-import { t } from '../i18n/tr';
+import { t } from '../i18n';
 import { useKeyboard } from '../keyboard';
 import { findSession, sessionKey } from '../lib/sessions';
 import { openRequests } from '../lib/tasks';
@@ -107,7 +107,7 @@ export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date 
           </div>
         </div>
       )}
-      <StatusBar snapshot={snapshot} ui={ui} />
+      <StatusBar snapshot={snapshot} store={store} ui={ui} />
       {ui.setup && <SetupPane snapshot={snapshot} store={store} ui={ui} />}
       {ui.help && <HelpPane notifications={snapshot.environment.notifications} onClose={() => store.toggleHelp(false)} />}
     </div>

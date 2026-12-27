@@ -1,4 +1,4 @@
-import { t } from '../i18n/tr';
+import { t } from '../i18n';
 import { agentLabel, look, statusLabel } from '../lib/status';
 import { actionsFor, eventText, phaseOf } from '../lib/tasks';
 import { visible } from '../lib/text';

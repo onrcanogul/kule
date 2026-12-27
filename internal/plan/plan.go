@@ -14,6 +14,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"kule/internal/i18n"
 )
 
 // FileName is the plan file expected at a project root.
@@ -25,10 +27,19 @@ const MaxParallelLimit = 8
 // KnownAgents lists the agents a task may name.
 var KnownAgents = []string{"claude", "codex"}
 
-// Example is the commented plan offered to a project that has none.
-//
 //go:embed example.yaml
-var Example []byte
+var example []byte
+
+//go:embed example.tr.yaml
+var exampleTurkish []byte
+
+// Example is the commented plan offered to a project that has none.
+func Example(language string) []byte {
+	if language == i18n.Turkish {
+		return exampleTurkish
+	}
+	return example
+}
 
 type Plan struct {
 	Name        string
@@ -88,7 +99,7 @@ var keyPattern = regexp.MustCompile(`^[\pL\pN][\pL\pN._-]*$`)
 func Load(path string) (*Plan, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("plan okunamadı: %w", err)
+		return nil, i18n.Err("the plan could not be read: %w", err)
 	}
 	return Parse(filepath.Base(path), raw)
 }
@@ -102,7 +113,7 @@ func Parse(file string, raw []byte) (*Plan, error) {
 		return nil, p.errs
 	}
 	if len(doc.Content) == 0 {
-		p.fail(1, "dosya boş")
+		p.fail(1, "the file is empty")
 		return nil, p.errs
 	}
 	out := p.plan(doc.Content[0])
@@ -121,7 +132,7 @@ type parser struct {
 }
 
 func (p *parser) fail(line int, format string, args ...any) {
-	p.errs = append(p.errs, Error{File: p.file, Line: line, Message: fmt.Sprintf(format, args...)})
+	p.errs = append(p.errs, Error{File: p.file, Line: line, Message: i18n.T(format, args...)})
 }
 
 var yamlLine = regexp.MustCompile(`line (\d+): (.*)`)
@@ -132,7 +143,7 @@ func (p *parser) syntax(err error) {
 		line, _ = strconv.Atoi(m[1])
 		msg = m[2]
 	}
-	p.fail(line, "yaml okunamadı: %s", msg)
+	p.fail(line, "yaml could not be read: %s", msg)
 }
 
 // deref follows YAML aliases to the node they point at.
@@ -163,7 +174,7 @@ func (p *parser) text(parent *yaml.Node, key string) string {
 		return ""
 	}
 	if n.Kind != yaml.ScalarNode {
-		p.fail(n.Line, "%q metin olmalı", key)
+		p.fail(n.Line, "%q must be text", key)
 		return ""
 	}
 	return strings.TrimSpace(n.Value)
@@ -176,7 +187,7 @@ func (p *parser) boolean(parent *yaml.Node, key string, def bool) bool {
 	}
 	var v bool
 	if err := n.Decode(&v); err != nil {
-		p.fail(n.Line, "%q true ya da false olmalı", key)
+		p.fail(n.Line, "%q must be true or false", key)
 		return def
 	}
 	return v
@@ -188,7 +199,7 @@ func (p *parser) list(parent *yaml.Node, key string) []*yaml.Node {
 		return nil
 	}
 	if n.Kind != yaml.SequenceNode {
-		p.fail(n.Line, "%q liste olmalı", key)
+		p.fail(n.Line, "%q must be a list", key)
 		return nil
 	}
 	return n.Content
@@ -200,7 +211,7 @@ func (p *parser) agent(parent *yaml.Node, def string) string {
 		return def
 	}
 	if !slices.Contains(KnownAgents, name) {
-		p.fail(child(parent, "agent").Line, "agent %q tanınmıyor (%s)", name, strings.Join(KnownAgents, ", "))
+		p.fail(child(parent, "agent").Line, "unknown agent %q (%s)", name, strings.Join(KnownAgents, ", "))
 	}
 	return name
 }
@@ -212,11 +223,11 @@ type needRef struct {
 
 func (p *parser) plan(root *yaml.Node) *Plan {
 	if deref(root).Kind != yaml.MappingNode {
-		p.fail(root.Line, "plan bir eşleme olmalı (version, name, phases)")
+		p.fail(root.Line, "the plan must be a mapping (version, name, phases)")
 		return nil
 	}
 	if v := child(root, "version"); v != nil && v.Value != "1" {
-		p.fail(v.Line, "plan sürümü %q desteklenmiyor (1)", v.Value)
+		p.fail(v.Line, "plan version %q is not supported (1)", v.Value)
 	}
 	settings, defaults := child(root, "settings"), child(root, "defaults")
 	out := &Plan{
@@ -227,12 +238,12 @@ func (p *parser) plan(root *yaml.Node) *Plan {
 		AutoVerify:  p.boolean(settings, "auto_verify", true),
 	}
 	if out.Name == "" {
-		p.fail(root.Line, `planda "name" yok`)
+		p.fail(root.Line, `the plan has no "name"`)
 	}
 	if n := child(settings, "max_parallel"); n != nil {
 		v, err := strconv.Atoi(n.Value)
 		if err != nil || v < 1 || v > MaxParallelLimit {
-			p.fail(n.Line, `"max_parallel" 1 ile %d arasında olmalı`, MaxParallelLimit)
+			p.fail(n.Line, `"max_parallel" must be between 1 and %d`, MaxParallelLimit)
 		}
 		out.MaxParallel = v
 	}
@@ -243,7 +254,7 @@ func (p *parser) plan(root *yaml.Node) *Plan {
 	refs := map[string][]needRef{}
 	for _, pn := range p.list(root, "phases") {
 		pn = deref(pn)
-		phase := Phase{Key: p.key(pn, "faz", phaseLines), Name: p.text(pn, "name")}
+		phase := Phase{Key: p.key(pn, "phase", phaseLines), Name: p.text(pn, "name")}
 		if phase.Name == "" {
 			phase.Name = "faz " + phase.Key
 		}
@@ -251,7 +262,7 @@ func (p *parser) plan(root *yaml.Node) *Plan {
 		for _, tn := range p.list(pn, "tasks") {
 			tn = deref(tn)
 			task := Task{
-				Key:    p.key(tn, "görev", taskLines),
+				Key:    p.key(tn, "task", taskLines),
 				Title:  p.text(tn, "title"),
 				Prompt: p.text(tn, "prompt"),
 				Agent:  p.agent(tn, defAgent),
@@ -263,10 +274,10 @@ func (p *parser) plan(root *yaml.Node) *Plan {
 				task.Verify = p.text(tn, "verify")
 			}
 			if task.Prompt == "" {
-				p.fail(tn.Line, `görevde "prompt" yok`)
+				p.fail(tn.Line, `the task has no "prompt"`)
 			}
 			if task.Title == "" {
-				p.fail(tn.Line, `görevde "title" yok`)
+				p.fail(tn.Line, `the task has no "title"`)
 			}
 			if child(tn, "needs") != nil {
 				for _, item := range p.list(tn, "needs") {
@@ -286,18 +297,18 @@ func (p *parser) plan(root *yaml.Node) *Plan {
 		out.Phases = append(out.Phases, phase)
 	}
 	if len(taskLines) == 0 && len(p.errs) == 0 {
-		p.fail(root.Line, "planda görev yok")
+		p.fail(root.Line, "the plan has no tasks")
 	}
 	for _, task := range out.Tasks() {
 		for _, ref := range refs[task.Key] {
 			if _, ok := taskLines[ref.target]; !ok {
-				p.fail(ref.line, `"needs" içinde tanımsız görev: %q`, ref.target)
+				p.fail(ref.line, `unknown task in "needs": %q`, ref.target)
 			}
 		}
 	}
 	if len(p.errs) == 0 {
 		if cycle := out.cycle(); cycle != nil {
-			p.fail(0, "döngü: %s", strings.Join(cycle, " → "))
+			p.fail(0, "cycle: %s", strings.Join(cycle, " → "))
 		}
 	}
 	return out
@@ -306,16 +317,16 @@ func (p *parser) plan(root *yaml.Node) *Plan {
 func (p *parser) key(n *yaml.Node, what string, seen map[string]int) string {
 	key := p.text(n, "id")
 	if key == "" {
-		p.fail(n.Line, `%s için "id" yok`, what)
+		p.fail(n.Line, `%s without an "id"`, i18n.T(what))
 		return ""
 	}
 	line := child(n, "id").Line
 	if !keyPattern.MatchString(key) {
-		p.fail(line, "%s kimliği %q yalnızca harf, rakam, nokta, tire ve alt çizgi içerebilir", what, key)
+		p.fail(line, "%s id %q may only have letters, digits, dots, dashes and underscores", i18n.T(what), key)
 	}
 	same := strings.ToLower(key) // the disk does not tell 1A from 1a either
 	if first, dup := seen[same]; dup {
-		p.fail(line, "%s kimliği %q daha önce %d. satırda kullanılmış", what, key, first)
+		p.fail(line, "%s id %q is already used on line %d", i18n.T(what), key, first)
 	} else {
 		seen[same] = line
 	}
@@ -436,7 +447,7 @@ func Find(dir string) (string, error) {
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return "", fmt.Errorf("%s bulunamadı", FileName)
+			return "", i18n.Err("%s not found", FileName)
 		}
 		dir = parent
 	}

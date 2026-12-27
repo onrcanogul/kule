@@ -21,7 +21,7 @@ func TestPrintStatus(t *testing.T) {
 	}
 	var out bytes.Buffer
 	printStatus(&out, snap)
-	for _, want := range []string{"backend v1: 2/9 görev bitti, 2/3 agent", "izin bekliyor", "docker compose up -d postgres", "1b bitince başlar", "2 test kırık"} {
+	for _, want := range []string{"backend v1: 2/9 tasks done, 2/3 agents", "needs permission", "docker compose up -d postgres", "starts after 1b", "2 tests failed"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("missing %q in\n%s", want, out.String())
 		}
@@ -31,7 +31,7 @@ func TestPrintStatus(t *testing.T) {
 func TestStatusWithoutDatabase(t *testing.T) {
 	t.Setenv("KULE_HOME", t.TempDir())
 	var out, errOut bytes.Buffer
-	if code := status(nil, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "veritabanı yok") {
+	if code := status(nil, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "there is no database") {
 		t.Fatalf("code %d, stderr %q", code, errOut.String())
 	}
 }

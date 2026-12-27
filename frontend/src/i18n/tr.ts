@@ -1,6 +1,7 @@
-// Every UI string lives here, grouped by section. {name} marks a parameter.
-// A second language only needs another file with the same keys.
-export const tr = {
+import type { en } from './en';
+
+// The Turkish strings. The type makes a missing or unknown key a compile error.
+export const tr: Record<keyof typeof en, string> = {
   'app.name': 'kule',
 
   // status
@@ -108,7 +109,7 @@ export const tr = {
   'session.progress': '{done}/{n}',
   'session.noteLine': 'not: {note}',
   'session.note': 'notun',
-  'session.notePlaceholder': 'örneğin: 7G bitince başlayacak',
+  'session.notePlaceholder': 'örneğin: giriş sayfası bitince başlayacak',
   'session.shelve': 'eskilere kaldır',
   'session.unshelve': 'süren işlere al',
   'session.choose': 'ayrıntısını görmek için bir oturum seç.',
@@ -227,6 +228,7 @@ export const tr = {
   'bar.open': 'aç',
   'bar.pause': 'duraklat',
   'bar.help': 'yardım',
+  'bar.language': 'dil',
 
   // menu bar window
   'menu.plan': 'plan {status}',
@@ -259,7 +261,7 @@ export const tr = {
 
   // problems and strips
   'problem.no_project.title': 'proje yok',
-  'problem.no_project.text': 'kule bir git deposundaki kule.yaml planını yürütür. başlamak için projenin klasörünü seç.',
+  'problem.no_project.text': 'kule bir git deposundaki agent oturumlarını izler, istersen orada bir plan yürütür. başlamak için projenin klasörünü seç.',
   'problem.project_missing.title': 'proje bulunamadı',
   'problem.project_missing.text': '{path} artık yerinde değil. klasörü geri taşı ya da projeyi listeden kaldır.',
   'problem.plan_missing.title': 'plan yok',
@@ -327,12 +329,4 @@ export const tr = {
   'gallery.markers': 'işaretler',
   'gallery.controls': 'kontroller',
   'gallery.screens': 'ekranlar',
-} as const;
-
-export type TextKey = keyof typeof tr;
-export type Params = Record<string, string | number>;
-
-export function t(key: TextKey, params?: Params): string {
-  const text: string = tr[key];
-  return params ? text.replace(/\{(\w+)\}/g, (all, name: string) => String(params[name] ?? all)) : text;
-}
+};

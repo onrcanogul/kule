@@ -2,7 +2,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Backend } from '../backend';
-import { t } from '../i18n/tr';
+import { t } from '../i18n';
 import { createFakeBackend } from '../backend.fake';
 import { createStore, viewOf } from '../store';
 import type { ActionId, PlanSnapshot, TaskStatus, TaskView, UnmatchedSession } from '../types/snapshot';
@@ -25,7 +25,7 @@ async function open(snapshot: PlanSnapshot = base, patch: Partial<Backend> = {})
   return { store, backend, user: userEvent.setup(), push: (s: PlanSnapshot) => act(() => push(s)) };
 }
 
-const detail = () => within(screen.getByLabelText('seçili görev'));
+const detail = () => within(screen.getByLabelText('selected task'));
 const withTask = (key: string, patch: Partial<TaskView>): PlanSnapshot => ({
   ...base,
   phases: base.phases.map((p) => ({ ...p, tasks: p.tasks.map((x) => (x.key === key ? { ...x, ...patch } : x)) })),
@@ -41,11 +41,11 @@ test('shows every text of the design', async () => {
   act(() => store.select('2b'));
   const text = document.body.textContent!;
   for (const want of [
-    'shop-api', 'bağlantı açık', 'backend v1', '2/9 görev bitti', 'aynı anda', 'sıradakini otomatik başlat', 'planı düzenle',
-    'claude code işi bitirdi, kontrol etmeni bekliyor', 'claude code izin istiyor: docker compose up -d postgres', 'codex bitirdi ama 2 test kırık',
-    'şu an 2/3 agent çalışıyor', '3. adım', 'claude code · 13:20', 'codex · 12:57', 'claude code · 6 dk', 'codex · 18 dk', '1b bitince başlar',
-    '2 açık oturum', 'faz 2 · sipariş', 'task/2b-stock', '14:01izin istendi', '$ go test ./internal/stock/...', 'henüz çalıştırılmadı',
-    'Entegrasyon testi için Postgres konteynerini başlatmam gerekiyor.', '9 görev · 2 bitti · 3 sıra sende · 1 çalışıyor · 3 sırada',
+    'shop-api', 'connected', 'backend v1', '2/9 tasks done', 'up to', 'auto-start next task', 'edit plan',
+    'claude code finished and waits for your review', 'claude code asks for permission: docker compose up -d postgres', 'codex finished, but 2 tests failed',
+    '2/3 agents working now', 'step 3', 'claude code · 13:20', 'codex · 12:57', 'claude code · 6 min', 'codex · 18 min', 'starts after 1b',
+    '2 open sessions', 'phase 2 · orders', 'task/2b-stock', '14:01permission requested', '$ go test ./internal/stock/...', 'has not run yet',
+    'I need to start the Postgres container for the integration test.', '9 tasks · 2 done · 3 your turn · 1 working · 3 up next',
   ]) expect(text).toContain(want);
   expect(document.querySelectorAll('.stub[data-kind="solid"]')).toHaveLength(2);
   expect(document.querySelectorAll('.stub[data-kind="dashed"]')).toHaveLength(3);
@@ -63,17 +63,17 @@ test('card, attention row and agent row select the same task', async () => {
 });
 
 const table: [TaskStatus, string | undefined, TaskView['attention'] | undefined, string, string][] = [
-  ['waiting', 'permission', { kind: 'permission', primary: 'allow', secondary: 'deny', since: '' }, 'izin ver', 'reddet'],
-  ['waiting', 'turn_ended', { kind: 'turn_ended', primary: 'openTerminal', secondary: 'markDone', since: '' }, 'terminale git', 'bitti say'],
-  ['waiting', 'session_closed', { kind: 'session_closed', primary: 'restart', secondary: 'markDone', since: '' }, 'yeniden başlat', 'bitti say'],
-  ['running', undefined, undefined, 'terminale git', 'durdur'],
-  ['verifying', undefined, undefined, 'terminale git', 'durdur'],
-  ['review', undefined, { kind: 'review', primary: 'runVerify', secondary: 'openDiff', since: '' }, 'kontrolü çalıştır', "diff'i aç"],
-  ['failed', 'verify_failed', { kind: 'failed', primary: 'retry', secondary: 'openLog', since: '' }, 'tekrar dene', 'logu aç'],
-  ['done', undefined, undefined, "diff'i aç", 'yeniden çalıştır'],
-  ['blocked', undefined, undefined, 'şimdi başlat', 'agent değiştir'],
-  ['ready', undefined, undefined, 'şimdi başlat', 'agent değiştir'],
-  ['queued', undefined, undefined, 'şimdi başlat', 'agent değiştir'],
+  ['waiting', 'permission', { kind: 'permission', primary: 'allow', secondary: 'deny', since: '' }, 'allow', 'deny'],
+  ['waiting', 'turn_ended', { kind: 'turn_ended', primary: 'openTerminal', secondary: 'markDone', since: '' }, 'go to terminal', 'mark as done'],
+  ['waiting', 'session_closed', { kind: 'session_closed', primary: 'restart', secondary: 'markDone', since: '' }, 'restart', 'mark as done'],
+  ['running', undefined, undefined, 'go to terminal', 'stop'],
+  ['verifying', undefined, undefined, 'go to terminal', 'stop'],
+  ['review', undefined, { kind: 'review', primary: 'runVerify', secondary: 'openDiff', since: '' }, 'run the check', "open diff"],
+  ['failed', 'verify_failed', { kind: 'failed', primary: 'retry', secondary: 'openLog', since: '' }, 'try again', 'open log'],
+  ['done', undefined, undefined, "open diff", 'run again'],
+  ['blocked', undefined, undefined, 'start now', 'change agent'],
+  ['ready', undefined, undefined, 'start now', 'change agent'],
+  ['queued', undefined, undefined, 'start now', 'change agent'],
 ];
 test.each(table)('%s/%s offers its two actions', async (status, statusReason, attention, primary, secondary) => {
   const { store } = await open(withTask('1c', { status, statusReason, attention }));
@@ -107,7 +107,7 @@ test('every task can be reached and acted on without a mouse', async () => {
   expect(store.getState().selected).toBe('4a');
   await user.keyboard(' ');
   expect(store.getState().snapshot!.plan.runState).toBe('paused');
-  expect(screen.getByText(/yeni görev başlamaz/)).toBeTruthy();
+  expect(screen.getByText(/no new task starts/)).toBeTruthy();
 });
 
 test('enter on a selected card runs its action, on another card selects it', async () => {
@@ -127,8 +127,8 @@ test('search fades other cards and swallows shortcuts', async () => {
   await user.keyboard('/');
   await user.keyboard('jk codex');
   expect(store.getState().selected).toBe(before);
-  await user.clear(screen.getByLabelText('ara'));
-  await user.keyboard('ödeme');
+  await user.clear(screen.getByLabelText('search'));
+  await user.keyboard('payment');
   const clear = [...document.querySelectorAll<HTMLElement>('.card[data-faded="false"]')].map((c) => c.dataset.card);
   expect(clear).toEqual(['2c']);
   await user.keyboard('{Escape}');
@@ -140,7 +140,7 @@ test('starting a blocked task asks first', async () => {
   const { user, store, backend } = await open();
   act(() => store.select('1c'));
   await user.keyboard('{Enter}');
-  expect(screen.getByRole('alert').textContent).toBe('1b henüz bitmedi. yine de başlatılsın mı?');
+  expect(screen.getByRole('alert').textContent).toBe('1b is not done yet. start anyway?');
   await user.keyboard('{Escape}');
   expect(screen.queryByRole('alert')).toBeNull();
   await user.keyboard('{Enter}{Enter}');
@@ -151,21 +151,21 @@ test('a double click sends one action and shows progress', async () => {
   let release = () => {};
   const send = vi.fn((_key: string, _action: ActionId) => new Promise<void>((r) => { release = r; }));
   const { user } = await open(base, { act: send });
-  const button = within(document.querySelector<HTMLElement>('.attention-row:nth-of-type(4)')!).getByText('izin ver');
+  const button = within(document.querySelector<HTMLElement>('.attention-row:nth-of-type(4)')!).getByText('allow');
   await user.dblClick(button);
   expect(send).toHaveBeenCalledOnce();
-  expect(button.textContent).toBe('izin veriliyor…');
+  expect(button.textContent).toBe('allowing…');
   expect(button).toHaveProperty('disabled', true);
   await act(async () => release());
-  expect(button.textContent).toBe('izin ver');
+  expect(button.textContent).toBe('allow');
 });
 
 test('a failed action is shown for six seconds', async () => {
   vi.useFakeTimers();
   try {
-    const { store } = await open(base, { act: async () => { throw new Error('henüz yok'); } });
+    const { store } = await open(base, { act: async () => { throw new Error('not there yet'); } });
     await act(() => store.act('1b', 'runVerify'));
-    expect(screen.getByRole('alert').textContent).toBe('henüz yok');
+    expect(screen.getByRole('alert').textContent).toBe('not there yet');
     act(() => vi.advanceTimersByTime(6000));
     expect(screen.queryByRole('alert')).toBeNull();
   } finally {
@@ -199,12 +199,12 @@ test('edge states', async () => {
     act(() => store.setView('plan'));
     return document.body.textContent!;
   };
-  expect(await text('no-project')).toContain('bir proje ekle');
-  expect(await text('plan-invalid')).toContain('kule.yaml:31 görev kimliği "2a"');
+  expect(await text('no-project')).toContain('add a project');
+  expect(await text('plan-invalid')).toContain('kule.yaml:31 task id "2a"');
   const idle = await text('idle');
-  expect(idle).toContain('planı başlat');
+  expect(idle).toContain('start plan');
   expect(document.querySelectorAll('.card[data-pending="false"]')).toHaveLength(0);
-  expect(await text('finished')).toContain('plan tamamlandı. 9 görev, 2 sa 12 dk.');
+  expect(await text('finished')).toContain('plan finished. 9 tasks, 2 h 12 min.');
   await text('long');
   expect(document.querySelector<HTMLElement>('.board')!.dataset.wide).toBe('true');
 });
@@ -245,7 +245,7 @@ test.each(scenarios)('%s works by mouse and by keyboard', async (action, key, pr
 test('a permission can be handed back to the terminal', async () => {
   const { user, store, backend } = await open();
   act(() => store.select('2b'));
-  await user.click(detail().getByText('terminalde sor'));
+  await user.click(detail().getByText('ask in the terminal'));
   expect(backend.act).toHaveBeenCalledExactlyOnceWith('2b', 'askInTerminal', 1);
 });
 
@@ -273,7 +273,7 @@ test('changing the agent says that the plan file stays as it is', async () => {
   const { user, store } = await open();
   act(() => store.select('1c'));
   await user.keyboard('t');
-  expect(await screen.findByText(/1c artık codex ile başlayacak/)).toBeTruthy();
+  expect(await screen.findByText(/1c will now start with codex/)).toBeTruthy();
 });
 
 const twoProjects: PlanSnapshot = { ...base, projects: [{ name: 'blog', path: '/w/blog' }, base.project] };
@@ -281,16 +281,16 @@ const twoProjects: PlanSnapshot = { ...base, projects: [{ name: 'blog', path: '/
 test('the project menu switches, adds and removes', async () => {
   const calls = { openProject: vi.fn(async () => {}), addProject: vi.fn(async () => {}), removeProject: vi.fn(async () => {}) };
   const { user, store } = await open(twoProjects, calls);
-  const trigger = screen.getByRole('button', { name: /proje değiştir/ });
+  const trigger = screen.getByRole('button', { name: /switch project/ });
   await user.click(trigger);
   await user.click(screen.getByText('blog'));
   expect(calls.openProject).toHaveBeenCalledExactlyOnceWith('/w/blog');
-  expect(screen.queryByText('proje ekle')).toBeNull();
+  expect(screen.queryByText('add a project')).toBeNull();
   await user.click(trigger);
-  await user.click(screen.getByText('proje ekle'));
+  await user.click(screen.getByText('add a project'));
   expect(calls.addProject).toHaveBeenCalledOnce();
   await user.click(trigger);
-  await user.click(screen.getByText('shop-api projesini kaldır'));
+  await user.click(screen.getByText('remove shop-api'));
   expect(calls.removeProject).toHaveBeenCalledExactlyOnceWith(base.project.path);
   // Keys inside the menu never reach the window's shortcuts.
   const before = store.getState().selected;
@@ -302,32 +302,32 @@ test('the project menu switches, adds and removes', async () => {
   expect(document.activeElement).toBe(trigger);
   await user.click(trigger);
   await user.click(document.body);
-  expect(screen.queryByText('proje ekle')).toBeNull();
+  expect(screen.queryByText('add a project')).toBeNull();
 });
 
 test('check commands are shown and approved as shown', async () => {
   const trustCommands = vi.fn(async () => {});
   const { user } = await open(samples.untrusted, { trustCommands });
-  await user.click(screen.getByText('okudum, onayla'));
+  await user.click(screen.getByText('i have read them, approve'));
   expect(trustCommands).toHaveBeenCalledExactlyOnceWith(samples.untrusted.plan.pendingCommands);
 });
 
 test('a missing agent is connected from the strip and the changed file is shown', async () => {
-  const installHooks = vi.fn(async () => ({ path: '/h/.codex/hooks.json', backup: '/h/yedek', changed: true }));
+  const installHooks = vi.fn(async () => ({ path: '/h/.codex/hooks.json', backup: '/h/backup', changed: true }));
   const uninstallHooks = vi.fn(async () => ({ path: '/w/.claude/settings.local.json', changed: true }));
   const tryNextPort = vi.fn(async () => {});
   const { user, push, store } = await open(samples.offline, { installHooks, uninstallHooks, tryNextPort });
   act(() => store.setView('plan'));
-  expect(screen.getByText('4317 portu kullanımda')).toBeTruthy();
-  await user.click(screen.getByText('başka port dene'));
+  expect(screen.getByText('port 4317 is in use')).toBeTruthy();
+  await user.click(screen.getByText('try another port'));
   expect(tryNextPort).toHaveBeenCalledOnce();
-  await user.click(within(screen.getByText('codex bağlı değil').closest<HTMLElement>('.strip')!).getByText('bağla'));
+  await user.click(within(screen.getByText('codex is not connected').closest<HTMLElement>('.strip')!).getByText('connect'));
   expect(installHooks).toHaveBeenCalledExactlyOnceWith('codex');
   const dialog = within(screen.getByRole('dialog'));
-  expect(dialog.getByText(/değişen dosya: \/h\/.codex\/hooks.json/).textContent).toContain('yedek: /h/yedek');
+  expect(dialog.getByText(/changed file: \/h\/.codex\/hooks.json/).textContent).toContain('backup: /h/backup');
   push({ ...samples.offline, environment: { ...samples.offline.environment, hooks: { claude: 'waiting', codex: 'waiting' } } });
-  expect(dialog.getByText(/\/hooks yaz ve kule hook'larına güven/)).toBeTruthy();
-  await user.click(dialog.getAllByText('bağlantıyı kaldır')[0]);
+  expect(dialog.getByText(/type \/hooks and trust the hooks of kule/)).toBeTruthy();
+  await user.click(dialog.getAllByText('disconnect')[0]);
   expect(uninstallHooks).toHaveBeenCalledExactlyOnceWith('claude');
   expect(dialog.getByText('brew install tmux', { exact: false })).toBeTruthy();
   const before = store.getState().selected;
@@ -340,15 +340,15 @@ test('a missing agent is connected from the strip and the changed file is shown'
 test('nothing is reported when everything is connected', async () => {
   const { user } = await open();
   expect(document.querySelector('.strip')).toBeNull();
-  await user.click(screen.getByText('bağlantı açık'));
-  expect(within(screen.getByRole('dialog')).getAllByText('bağlı')).toHaveLength(2);
+  await user.click(screen.getByText('connected'));
+  expect(within(screen.getByRole('dialog')).getAllByText('connected')).toHaveLength(2);
 });
 
 test('kulectl is offered to a new user and says what is left to do', async () => {
   const { user } = await open({ ...samples['no-project'], environment: { ...base.environment, kulectlInPath: false } });
-  await user.click(screen.getByText('bağlantıları kur'));
-  await user.click(screen.getByText('kulectl bağlantısı oluştur'));
-  expect(await screen.findByText(/~\/.local\/bin\/kulectl. bu klasör PATH'inde değil/)).toBeTruthy();
+  await user.click(screen.getByText('set up connections'));
+  await user.click(screen.getByText('create a kulectl link'));
+  expect(await screen.findByText(/~\/.local\/bin\/kulectl. this folder is not on your PATH/)).toBeTruthy();
 });
 
 const asks = (permissionId: number, detail: string, tool = 'Bash') =>
@@ -385,11 +385,11 @@ test('starting over is asked first and names the finished tasks', async () => {
   const progress = vi.fn(async () => {});
   const { user, push } = await open(base, { progress });
   await user.click(screen.getByLabelText(t('top.projects', { name: 'shop-api' })));
-  await user.click(screen.getByText('planı baştan başlat'));
+  await user.click(screen.getByText('start the plan over'));
   expect(progress).toHaveBeenLastCalledWith('ask');
   push({ ...base, plan: { ...base.plan, changed: true } });
-  expect(document.querySelector('.trust')!.textContent).toContain('bitmiş görünen görevler var: 1a, 2a.');
-  await user.click(screen.getByText('baştan başlat'));
+  expect(document.querySelector('.trust')!.textContent).toContain('look finished: 1a, 2a.');
+  await user.click(screen.getByText('start over'));
   expect(progress).toHaveBeenLastCalledWith('reset');
 });
 
@@ -418,7 +418,7 @@ test('connecting claude code without a project asks for the project first', asyn
 });
 
 const session = (id: number, patch: Partial<UnmatchedSession> = {}): UnmatchedSession => ({
-  id, agent: 'claude', title: `oturum ${id}`, cwd: '/x/shop-api', status: 'idle', stale: false, startedAt: base.generatedAt, lastEventAt: base.generatedAt,
+  id, agent: 'claude', title: `session ${id}`, cwd: '/x/shop-api', status: 'idle', stale: false, startedAt: base.generatedAt, lastEventAt: base.generatedAt,
   current: true, stepsDone: 0, stepsTotal: 0, ...patch,
 });
 const rows = () => [...document.querySelectorAll<HTMLElement>('.session')];
@@ -427,19 +427,19 @@ test('current sessions stand apart from the plan and open their details', async 
   const openSession = vi.fn(async () => {});
   const act = vi.fn(async () => {});
   const { user } = await open({ ...base, unmatchedSessions: [
-    session(1, { title: '7K entegrasyonu', status: 'running', stepsDone: 1, stepsTotal: 3, step: 'lobiyi bağla', lastMessage: 'eski söz', note: '7G bekliyor' }),
-    session(2, { title: undefined, lastMessage: 'bitti' }),
+    session(1, { title: '7K integration', status: 'running', stepsDone: 1, stepsTotal: 3, step: 'connect the lobby', lastMessage: 'older words', note: 'waits for 7G' }),
+    session(2, { title: undefined, lastMessage: 'done' }),
   ] }, { openSession, act });
   const [first, second] = rows();
-  for (const text of ['7K entegrasyonu', t('status.running'), '1/3', 'lobiyi bağla', 'not: 7G bekliyor']) expect(within(first).getByText(text)).toBeTruthy();
-  expect(within(first).queryByText('eski söz')).toBeNull();
-  for (const text of ['claude code · shop-api', t('status.idle'), 'bitti']) expect(within(second).getByText(text)).toBeTruthy();
+  for (const text of ['7K integration', t('status.running'), '1/3', 'connect the lobby', 'note: waits for 7G']) expect(within(first).getByText(text)).toBeTruthy();
+  expect(within(first).queryByText('older words')).toBeNull();
+  for (const text of ['claude code · shop-api', t('status.idle'), 'done']) expect(within(second).getByText(text)).toBeTruthy();
   expect(document.querySelector('.board')).toBeNull();
 
   await user.click(first);
   const pane = screen.getByRole('region', { name: t('session.label') });
-  expect(await within(pane).findByText('testleri yaz')).toBeTruthy();
-  expect(within(pane).getByText('testleri de ekle')).toBeTruthy();
+  expect(await within(pane).findByText('write the tests')).toBeTruthy();
+  expect(within(pane).getByText('add the tests too')).toBeTruthy();
   expect(screen.queryByRole('region', { name: t('detail.label') })).toBeNull();
   await user.keyboard('t{Enter}'); // must not reach the task behind the session
   expect(act).not.toHaveBeenCalled();
@@ -474,8 +474,8 @@ test('old sessions stay closed until asked for or searched', async () => {
   const shelveSession = vi.fn(async () => {});
   const { user } = await open({ ...base, unmatchedSessions: [session(0), ...Array.from({ length: 5 }, (_, i) => session(i + 1, { current: false }))] }, { shelveSession });
   expect(rows().length).toBe(1);
-  await user.type(screen.getByRole('textbox'), 'oturum 4');
-  expect(rows().map((r) => r.querySelector('.session-name')!.textContent)).toEqual(['oturum 0', 'oturum 4']);
+  await user.type(screen.getByRole('textbox'), 'session 4');
+  expect(rows().map((r) => r.querySelector('.session-name')!.textContent)).toEqual(['session 0', 'session 4']);
   await user.clear(screen.getByRole('textbox'));
   await user.click(screen.getByRole('button', { name: t('session.showOld') }));
   expect(rows().length).toBe(6);
@@ -538,16 +538,16 @@ test('a session at rest says whether it is done or waits, and for whom', async (
   const openSession = vi.fn(async () => {});
   const shelveSession = vi.fn(async () => {});
   const { user } = await open({ ...base, attention: [], unmatchedSessions: [
-    session(1, { title: '7G', outcome: { kind: 'asks', text: 'Arayüzü onaylıyor musun?' } }),
+    session(1, { title: '7G', outcome: { kind: 'asks', text: 'Do you approve the interface?' } }),
     session(2, { status: 'running' }),
     session(3, { outcome: { kind: 'waits', text: "7K build'i bekleniyor." } }),
     session(4, { outcome: { kind: 'done', text: 'Commit edildi.' } }),
-    session(5, { current: false, outcome: { kind: 'asks', text: 'eski soru?' } }), // put aside by the user
+    session(5, { current: false, outcome: { kind: 'asks', text: 'an old question?' } }), // put aside by the user
   ] }, { openSession, shelveSession });
-  expect(screen.getByText('1 çalışıyor · 1 beklemede · 1 bitti')).toBeTruthy();
+  expect(screen.getByText('1 working · 1 on hold · 1 done')).toBeTruthy();
   const row = document.querySelector<HTMLElement>('.attention-row')!;
   expect(document.querySelectorAll('.attention-row')).toHaveLength(1);
-  expect(row.textContent).toContain('Arayüzü onaylıyor musun?');
+  expect(row.textContent).toContain('Do you approve the interface?');
   expect(rows()[1]!.textContent).toContain(t('status.waits'));
   expect(rows()[2]!.textContent).toContain('Commit edildi.');
   await user.click(within(row).getByRole('button', { name: t('session.open') }));
@@ -558,7 +558,7 @@ test('a session at rest says whether it is done or waits, and for whom', async (
 
 test('sessions come first until a plan is under way, and need no plan', async () => {
   const setRunState = vi.fn(async () => {});
-  const idle = { ...samples.idle, unmatchedSessions: [session(1), session(2, { outcome: { kind: 'asks', text: 'Onaylıyor musun?' } })] };
+  const idle = { ...samples.idle, unmatchedSessions: [session(1), session(2, { outcome: { kind: 'asks', text: 'Do you approve?' } })] };
   const { user, store } = await open({ ...idle, problem: { kind: 'plan_missing', errors: [] } }, { setRunState });
   expect(viewOf({ ...store.getState(), view: undefined })).toBe('sessions');
   expect(viewOf({ ...store.getState(), snapshot: base, view: undefined })).toBe('plan');
@@ -571,4 +571,16 @@ test('sessions come first until a plan is under way, and need no plan', async ()
   expect(store.getState().session).toBe(1);
   await user.click(screen.getByRole('button', { name: t('view.plan') }));
   expect(screen.getByRole('button', { name: t('problem.createPlan') })).toBeTruthy();
+});
+
+test('the language is switched in the status bar', async () => {
+  const user = userEvent.setup();
+  await open(base);
+  const group = within(screen.getByRole('group', { name: 'language' }));
+  expect(group.getByRole('button', { name: 'en' }).getAttribute('aria-pressed')).toBe('true');
+  await user.click(group.getByRole('button', { name: 'tr' }));
+  expect(screen.getByRole('button', { name: 'planı düzenle' })).toBeTruthy();
+  expect(document.documentElement.lang).toBe('tr');
+  await user.click(screen.getByRole('button', { name: 'en' }));
+  expect(screen.getByRole('button', { name: 'edit plan' })).toBeTruthy();
 });

@@ -213,7 +213,7 @@ func TestSetAside(t *testing.T) {
 		}
 	}
 	for _, n := range []string{"1", "2"} {
-		if _, err := os.Stat(WorktreePath(dir, "1a") + "-onceki-" + n + "/x.txt"); err != nil {
+		if _, err := os.Stat(WorktreePath(dir, "1a") + "-previous-" + n + "/x.txt"); err != nil {
 			t.Error("uncommitted work is lost:", err)
 		}
 	}

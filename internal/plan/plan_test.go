@@ -7,10 +7,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"kule/internal/i18n"
 )
 
 func TestLoadDocumentedExample(t *testing.T) {
-	p, err := Load("../../testdata/plans/ornek.yaml")
+	p, err := Load("../../testdata/plans/example.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,25 +63,25 @@ func TestValidationErrors(t *testing.T) {
 		want      []string
 	}{
 		{"duplicate", head + "      - {id: 2a, title: x, prompt: y}\n      - {id: 2a, title: x, prompt: y}\n",
-			[]string{`kule.yaml:8: görev kimliği "2a" daha önce 7. satırda kullanılmış`}},
+			[]string{`kule.yaml:8: task id "2a" is already used on line 7`}},
 		{"unknown reference", head + "      - id: 1a\n        title: x\n        prompt: y\n        needs: [9z]\n",
-			[]string{`kule.yaml:10: "needs" içinde tanımsız görev: "9z"`}},
+			[]string{`kule.yaml:10: unknown task in "needs": "9z"`}},
 		{"cycle", head + "      - {id: 2b, title: x, prompt: y, needs: [1a]}\n      - {id: 1a, title: x, prompt: y, needs: [2b]}\n",
-			[]string{"döngü: 2b → 1a → 2b"}},
+			[]string{"cycle: 2b → 1a → 2b"}},
 		{"self reference", head + "      - {id: 1a, title: x, prompt: y, needs: [1a]}\n",
-			[]string{"döngü: 1a → 1a"}},
+			[]string{"cycle: 1a → 1a"}},
 		{"unknown agent", head + "      - id: 1a\n        title: x\n        agent: gemini\n        prompt: y\n",
-			[]string{`kule.yaml:9: agent "gemini" tanınmıyor (claude, codex)`}},
+			[]string{`kule.yaml:9: unknown agent "gemini" (claude, codex)`}},
 		{"missing prompt", head + "      - id: 1a\n        title: x\n",
-			[]string{`kule.yaml:7: görevde "prompt" yok`}},
+			[]string{`kule.yaml:7: the task has no "prompt"`}},
 		{"path characters", head + "      - {id: ../x, title: x, prompt: y}\n",
-			[]string{`kule.yaml:7: görev kimliği "../x" yalnızca harf, rakam, nokta, tire ve alt çizgi içerebilir`}},
+			[]string{`kule.yaml:7: task id "../x" may only have letters, digits, dots, dashes and underscores`}},
 		{"several at once", head + "      - {id: 1a, title: x}\n      - {id: 1b, title: x, agent: z, prompt: y}\n",
-			[]string{`kule.yaml:7: görevde "prompt" yok`, `kule.yaml:8: agent "z" tanınmıyor (claude, codex)`}},
+			[]string{`kule.yaml:7: the task has no "prompt"`, `kule.yaml:8: unknown agent "z" (claude, codex)`}},
 		{"parallel range", "version: 1\nname: p\nsettings: {max_parallel: 0}\nphases:\n - id: 1\n   tasks: [{id: 1a, title: x, prompt: y}]\n",
-			[]string{`kule.yaml:3: "max_parallel" 1 ile 8 arasında olmalı`}},
-		{"no tasks", "version: 1\nname: p\n", []string{"kule.yaml:1: planda görev yok"}},
-		{"empty", "", []string{"kule.yaml:1: dosya boş"}},
+			[]string{`kule.yaml:3: "max_parallel" must be between 1 and 8`}},
+		{"no tasks", "version: 1\nname: p\n", []string{"kule.yaml:1: the plan has no tasks"}},
+		{"empty", "", []string{"kule.yaml:1: the file is empty"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -151,17 +153,19 @@ func TestFindWalksUp(t *testing.T) {
 }
 
 func TestExampleIsValid(t *testing.T) {
-	p, err := Parse("kule.yaml", Example)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(p.Phases) != 2 || len(p.Tasks()) != 3 {
-		t.Errorf("%d phases, %d tasks", len(p.Phases), len(p.Tasks()))
+	for _, language := range i18n.Languages {
+		p, err := Parse("kule.yaml", Example(language))
+		if err != nil {
+			t.Fatal(language, err)
+		}
+		if len(p.Phases) != 2 || len(p.Tasks()) != 3 {
+			t.Errorf("%s: %d phases, %d tasks", language, len(p.Phases), len(p.Tasks()))
+		}
 	}
 }
 
 func TestBaseBranch(t *testing.T) {
-	for settings, want := range map[string]string{"{}": "", "{base: develop}": "develop", "{base: chore/checkpoint-7j}": "chore/checkpoint-7j"} {
+	for settings, want := range map[string]string{"{}": "", "{base: develop}": "develop", "{base: feature/base}": "feature/base"} {
 		p, err := Parse("kule.yaml", []byte("version: 1\nname: p\nsettings: "+settings+"\nphases:\n - id: 1\n   tasks: [{id: 1a, title: x, prompt: y}]\n"))
 		if err != nil || p.Base != want {
 			t.Errorf("%s: %+v %v", settings, p, err)

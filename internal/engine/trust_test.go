@@ -91,7 +91,7 @@ func TestCreatePlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := f.snap()
-	if s.Problem != nil || s.Plan.TotalCount != 3 || !slices.Equal(s.Plan.PendingCommands, []string{"test -s NOTLAR.md"}) {
+	if s.Problem != nil || s.Plan.TotalCount != 3 || !slices.Equal(s.Plan.PendingCommands, []string{"test -s NOTES.md"}) {
 		t.Errorf("%+v %+v", s.Problem, s.Plan)
 	}
 	if err := os.WriteFile(path, []byte("benim"), 0o644); err != nil {

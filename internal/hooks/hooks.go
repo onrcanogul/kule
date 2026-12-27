@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -15,9 +14,10 @@ import (
 	"time"
 
 	"kule/internal/agents"
+	"kule/internal/i18n"
 )
 
-const backupMark = ".kule-yedek-"
+const backupMark = ".kule-backup-"
 
 // Result tells the user what happened to the settings file.
 type Result struct {
@@ -74,7 +74,7 @@ func Uninstall(a agents.Adapter, path string, now time.Time) (Result, error) {
 	if same(before, after) {
 		return Result{Path: path}, nil
 	}
-	backups, err := filepath.Glob(path + backupMark + "*")
+	backups, err := filepath.Glob(path + ".kule-*") // earlier versions used another mark
 	if err != nil {
 		return Result{}, err
 	}
@@ -100,7 +100,7 @@ func Installed(a agents.Adapter, path string) bool {
 }
 
 func badFile(path string, err error) error {
-	return fmt.Errorf("%s okunamadı, dosyaya dokunulmadı: %w", path, err)
+	return i18n.Err("%s could not be read and was left alone: %w", path, err)
 }
 
 // remove deletes every handler that runs "kulectl hook <agent>".
@@ -275,7 +275,7 @@ func members(raw []byte) (object, error) {
 	if t, err := dec.Token(); err != nil {
 		return nil, err
 	} else if t != json.Delim('{') {
-		return nil, errors.New("JSON nesnesi bekleniyordu")
+		return nil, i18n.Err("a JSON object was expected")
 	}
 	var out object
 	for dec.More() {
@@ -294,7 +294,7 @@ func members(raw []byte) (object, error) {
 		return nil, err
 	}
 	if dec.More() {
-		return nil, errors.New("dosyada fazladan içerik var")
+		return nil, i18n.Err("the file has extra content at the end")
 	}
 	return out, nil
 }

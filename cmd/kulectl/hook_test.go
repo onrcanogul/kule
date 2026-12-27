@@ -194,7 +194,7 @@ phases:
   - id: 1
     name: ilk
     tasks:
-      - {id: 1a, title: Birinci, agent: codex, prompt: "yap \"$HOME\"", verify: "true"}
+      - {id: 1a, title: First, agent: codex, prompt: "do it \"$HOME\"", verify: "true"}
 `
 
 func chdir(t *testing.T, files map[string]string) string {
@@ -219,7 +219,7 @@ func TestPrepareRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(spec.argv) != 3 || spec.argv[0] != "codex" || !strings.HasPrefix(spec.argv[2], `yap "$HOME"`) || !strings.Contains(spec.argv[2], "kulectl task done") {
+	if len(spec.argv) != 3 || spec.argv[0] != "codex" || !strings.HasPrefix(spec.argv[2], `do it "$HOME"`) || !strings.Contains(spec.argv[2], "kulectl task done") {
 		t.Errorf("%q", spec.argv)
 	}
 	if !slices.Contains(spec.env, "KULE_TASK_ID=1a") || !slices.Contains(spec.env, "KULE_PLAN_ID=") {
@@ -269,7 +269,7 @@ func TestInstallHooksCommand(t *testing.T) {
 	claude, codex := filepath.Join(dir, ".claude/settings.local.json"), filepath.Join(dir, "home/.codex/hooks.json")
 
 	code, out, errOut := call(t, "", "install-hooks")
-	if code != 0 || errOut != "" || !strings.Contains(out, "/hooks yaz") {
+	if code != 0 || errOut != "" || !strings.Contains(out, "type /hooks") {
 		t.Fatalf("%d %q %q", code, out, errOut)
 	}
 	for _, path := range []string{claude, codex} {
@@ -281,7 +281,7 @@ func TestInstallHooksCommand(t *testing.T) {
 	if info, err := os.Lstat(p.Kulectl()); err != nil || !info.Mode().IsRegular() {
 		t.Errorf("%v %v", info, err)
 	}
-	if code, out, _ = call(t, "", "install-hooks", "--agent", "claude"); code != 0 || !strings.Contains(out, "zaten kurulu") || strings.Contains(out, "codex") {
+	if code, out, _ = call(t, "", "install-hooks", "--agent", "claude"); code != 0 || !strings.Contains(out, "already installed") || strings.Contains(out, "codex") {
 		t.Errorf("%d %q", code, out)
 	}
 	if code, _, _ = call(t, "", "uninstall-hooks"); code != 0 {
@@ -303,7 +303,7 @@ func TestTaskDone(t *testing.T) {
 	p := home(t)
 	dir := chdir(t, nil)
 	t.Setenv("KULE_TASK_ID", "2b")
-	if code, out, errOut := call(t, "", "task", "done"); code != 0 || !strings.Contains(out, "sonra işlenecek") || errOut != "" {
+	if code, out, errOut := call(t, "", "task", "done"); code != 0 || !strings.Contains(out, "will be read later") || errOut != "" {
 		t.Fatalf("closed app: %d %q %q", code, out, errOut)
 	}
 	if got := spooled(t, p); len(got) != 1 || got[0].Agent != "kule" || got[0].Task != "2b" || !strings.Contains(string(got[0].Payload), filepath.Base(dir)) {
@@ -313,7 +313,7 @@ func TestTaskDone(t *testing.T) {
 		t.Error("usage expected")
 	}
 	a := serve(t, p)
-	if code, out, errOut := call(t, "", "task", "done"); code != 0 || out != "bildirildi\n" || errOut != "" {
+	if code, out, errOut := call(t, "", "task", "done"); code != 0 || out != "reported\n" || errOut != "" {
 		t.Fatalf("%d %q %q", code, out, errOut)
 	}
 	if in := <-a.got; in.Task != "2b" || in.Agent != "kule" {
@@ -327,7 +327,7 @@ func TestTaskDoneWithoutTask(t *testing.T) {
 	t.Setenv("KULE_TASK_ID", "")
 	a := serve(t, p)
 	*a.err = collector.ErrNoTask
-	if code, out, errOut := call(t, "", "task", "done"); code != 1 || out != "" || !strings.Contains(errOut, "hiçbir göreve ait değil") {
+	if code, out, errOut := call(t, "", "task", "done"); code != 1 || out != "" || !strings.Contains(errOut, "belongs to no task") {
 		t.Fatalf("%d %q %q", code, out, errOut)
 	}
 }
@@ -339,7 +339,7 @@ func TestHookDecide(t *testing.T) {
 	for _, agent := range []string{"claude", "codex"} {
 		for decision, want := range map[collector.Decision]string{
 			collector.Allow: `{"hookSpecificOutput":{"decision":{"behavior":"allow"},"hookEventName":"PermissionRequest"}}`,
-			collector.Deny:  `{"hookSpecificOutput":{"decision":{"behavior":"deny","message":"kule üzerinden reddedildi"},"hookEventName":"PermissionRequest"}}`,
+			collector.Deny:  `{"hookSpecificOutput":{"decision":{"behavior":"deny","message":"denied in kule"},"hookEventName":"PermissionRequest"}}`,
 			collector.Ask:   "",
 			"nonsense":      "",
 		} {

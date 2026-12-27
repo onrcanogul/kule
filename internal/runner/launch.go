@@ -3,7 +3,6 @@ package runner
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -13,6 +12,7 @@ import (
 	"kule/internal/agents"
 	"kule/internal/config"
 	"kule/internal/hooks"
+	"kule/internal/i18n"
 )
 
 // Launcher opens agent sessions, each in its own worktree.
@@ -96,7 +96,7 @@ func (l Launcher) Launch(ctx context.Context, j Job) (Workspace, error) { return
 func (l Launcher) launch(ctx context.Context, j Job, note string) (w Workspace, err error) {
 	adapter, ok := agents.All[j.Agent]
 	if !ok {
-		return w, fmt.Errorf("tanınmayan agent: %s", j.Agent)
+		return w, i18n.Err("unknown agent: %s", j.Agent)
 	}
 	if err := l.Tmux.Check(ctx); err != nil {
 		return w, err
@@ -107,7 +107,7 @@ func (l Launcher) launch(ctx context.Context, j Job, note string) (w Workspace, 
 		return w, err
 	}
 	if adapter.UserHooks() && !hooks.Installed(adapter, adapter.SettingsPath(l.Home, j.Project, true)) {
-		return w, fmt.Errorf("%s kule'ye bağlı değil. bağlantılar penceresinden bağla (sağ üst) ya da: kulectl install-hooks --agent %s", j.Agent, j.Agent)
+		return w, i18n.Err("%s is not connected to kule. connect it under connections (top right) or run: kulectl install-hooks --agent %s", j.Agent, j.Agent)
 	}
 
 	w.Tmux = j.Session()
@@ -119,7 +119,7 @@ func (l Launcher) launch(ctx context.Context, j Job, note string) (w Workspace, 
 	}
 	if j.Base == "" && j.PlanBase != "" {
 		if !l.Git.BranchExists(ctx, j.Project, j.PlanBase) {
-			return w, fmt.Errorf("kule.yaml içindeki başlangıç dalı bulunamadı: %s", j.PlanBase)
+			return w, i18n.Err("the base branch in kule.yaml was not found: %s", j.PlanBase)
 		}
 		j.Base = j.PlanBase
 	}
@@ -141,7 +141,7 @@ func (l Launcher) launch(ctx context.Context, j Job, note string) (w Workspace, 
 		}
 	}
 	if !w.Created && note == "" {
-		note = resumeNote
+		note = i18n.T(resumeNote)
 	}
 	argv = agents.Command(adapter, j.Command, Prompt(j.Key, joinNote(j.Prompt, note), j.Verify, w.Branch))
 	argv[0] = program
@@ -158,12 +158,12 @@ func (l Launcher) launch(ctx context.Context, j Job, note string) (w Workspace, 
 	case <-time.After(l.Settle):
 	}
 	if !l.Tmux.IsAlive(ctx, w.Tmux) {
-		return w, fmt.Errorf("%s açılır açılmaz kapandı. nedenini görmek için terminalde çalıştır: %s", j.Agent, filepath.Base(program))
+		return w, i18n.Err("%s closed as soon as it opened. to see why, run this in a terminal: %s", j.Agent, filepath.Base(program))
 	}
 	return w, nil
 }
 
-const resumeNote = "Bu görev daha önce başlatıldı. Önce bu dizindeki değişikliklere ve git geçmişine bak, kaldığı yerden devam et."
+const resumeNote = "This task was started before. Look at the changes in this folder and at the git history first, then carry on from there."
 
 func joinNote(prompt, note string) string {
 	if note == "" {
@@ -193,7 +193,7 @@ func (l Launcher) installHooks(ctx context.Context, a agents.Adapter, j Job, wor
 	if err != nil {
 		return err
 	}
-	for _, pattern := range []string{"/" + rel, "/" + rel + ".kule-yedek-*"} {
+	for _, pattern := range []string{"/" + rel, "/" + rel + ".kule-*"} {
 		if err := l.Git.Exclude(ctx, worktree, pattern); err != nil {
 			return err
 		}

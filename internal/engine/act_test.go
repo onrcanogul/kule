@@ -12,7 +12,7 @@ import (
 )
 
 // TestPossible is the "which action when" table; it covers every button in
-// docs/06-arayuz.md.
+// docs/06-interface.md.
 func TestPossible(t *testing.T) {
 	all := []snapshot.ActionID{
 		snapshot.ActionAllow, snapshot.ActionDeny, snapshot.ActionAskInTerminal, snapshot.ActionRunVerify,
@@ -53,7 +53,7 @@ func TestPossible(t *testing.T) {
 	}
 	outside := store.Task{State: state.TaskState{Status: state.Failed}}
 	for _, a := range []snapshot.ActionID{snapshot.ActionRetry, snapshot.ActionOpenTerminal} {
-		if err := possible(outside, a); err == nil || !strings.Contains(err.Error(), "kule dışında") {
+		if err := possible(outside, a); err == nil || !strings.Contains(err.Error(), "outside kule") {
 			t.Errorf("%s: %v", a, err)
 		}
 	}
@@ -83,7 +83,7 @@ func TestActionsReachTheRunner(t *testing.T) {
 	f.started("1a", "s1")
 	eventually(t, "the workspace", func() bool { return mustTask(t, f, "1a").TmuxName != "" })
 	f.act("1a", snapshot.ActionOpenTerminal)
-	if text, err := f.TaskText("1a", "diff"); err != nil || text != "diff main task/1a-birinci" {
+	if text, err := f.TaskText("1a", "diff"); err != nil || text != "diff main task/1a-first" {
 		t.Errorf("%q %v", text, err)
 	}
 	if _, err := f.TaskText("1a", "log"); err == nil {
@@ -101,7 +101,7 @@ func TestActionsReachTheRunner(t *testing.T) {
 	f.fire("1a", state.Event{Kind: state.TurnCompleted})
 	f.act("1a", snapshot.ActionRunVerify)
 	f.expect("1a", state.Done, "")
-	if text, err := f.TaskText("1a", "log"); err != nil || text != "satır\nson satır" {
+	if text, err := f.TaskText("1a", "log"); err != nil || text != "line\nlast line" {
 		t.Errorf("%q %v", text, err)
 	}
 	f.act("1a", snapshot.ActionRerun)

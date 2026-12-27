@@ -13,6 +13,7 @@ import (
 
 	"kule/internal/collector"
 	"kule/internal/config"
+	"kule/internal/i18n"
 	"kule/internal/runner"
 	"kule/internal/snapshot"
 	"kule/internal/state"
@@ -24,9 +25,11 @@ const changeDelay = 30 * time.Millisecond
 
 // Options configure an engine. Zero values mean the real thing.
 type Options struct {
-	Paths config.Paths
-	Log   *slog.Logger
-	Now   func() time.Time
+	// Language is used when config.yaml names none.
+	Language string
+	Paths    config.Paths
+	Log      *slog.Logger
+	Now      func() time.Time
 	// OpenFile shows a file in the user's editor.
 	OpenFile func(path string) error
 	// Notify shows a system notification.
@@ -104,6 +107,10 @@ func New(opts Options) (*Engine, error) {
 		// A typo in config.yaml must not keep the app from opening.
 		opts.Log.Error("config", "error", err)
 	}
+	if cfg.Language == "" {
+		cfg.Language = opts.Language
+	}
+	i18n.Use(cfg.Language)
 	st, err := store.Open(opts.Paths.DB())
 	if err != nil {
 		return nil, err

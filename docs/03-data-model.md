@@ -1,20 +1,20 @@
-# 03 · Veri modeli
+# 03 · Data model
 
-Üç şekil var: kullanıcının yazdığı plan dosyası, uygulamanın tuttuğu veritabanı ve arayüze giden anlık görüntü.
+There are three shapes: the plan file the user writes, the database the app keeps, and the snapshot that goes to the interface.
 
-## 1. Plan dosyası: `kule.yaml`
+## 1. Plan file: `kule.yaml`
 
-Proje kökünde durur ve depoya commit edilir.
+It sits in the project root and is committed to the repository.
 
 ```yaml
 version: 1
 name: backend v1
 
 settings:
-  max_parallel: 3        # aynı anda çalışan agent sayısı
-  base: develop          # görevlerin açılacağı dal; yazılmazsa ana dal (K-28)
-  auto_advance: true     # bağımlılığı biten görevi kendiliğinden başlat
-  auto_verify: true      # agent "bitirdim" deyince kontrolü kendiliğinden çalıştır
+  max_parallel: 3        # how many agents run at the same time
+  base: develop          # branch the tasks start from; the main branch if omitted (K-28)
+  auto_advance: true     # start a task by itself once its dependencies are done
+  auto_verify: true      # run the check by itself when the agent says "I'm done"
 
 defaults:
   agent: claude          # claude | codex
@@ -22,13 +22,13 @@ defaults:
 
 phases:
   - id: 1
-    name: kimlik doğrulama
+    name: authentication
     tasks:
       - id: 1a
-        title: User şeması ve migration
+        title: User schema and migration
         prompt: |
-          internal/user altında User modelini ve migration'ı yaz.
-          Testleri ekle.
+          Write the User model and its migration under internal/user.
+          Add the tests.
         verify: go test ./internal/user/...
       - id: 1b
         title: JWT login endpoint
@@ -36,12 +36,12 @@ phases:
           ...
         verify: go test ./internal/auth/...
       - id: 1c
-        title: Refresh token akışı
+        title: Refresh token flow
         prompt: |
           ...
 
   - id: 2
-    name: sipariş
+    name: orders
     tasks:
       - id: 2a
         title: Order aggregate
@@ -49,38 +49,38 @@ phases:
         prompt: |
           ...
       - id: 2b
-        title: Stok rezervasyonu
-        needs: [2a, 1a]    # varsayılanı ezer: başka fazdaki göreve de bağlanabilir
+        title: Stock reservation
+        needs: [2a, 1a]    # overrides the default: can also depend on a task in another phase
         prompt: |
           ...
 ```
 
-### Kurallar
+### Rules
 
-- `id` plan içinde tekildir. Biçim serbest ama önerilen `<faz><harf>`: `1a`, `2b`.
-- Kimlikler her zaman metin olarak okunur: `id: 1` ile `id: "1"` aynıdır. YAML'ın sayı sandığı değerler (`1`, `0b`, `1e3`) için okuyucu ham değeri kullanır.
-- **Varsayılan bağımlılık:** bir faz içindeki her görev kendinden önceki göreve bağlıdır. Fazın ilk görevinin bağımlılığı yoktur.
-- `base` yalnızca başka göreve bağlı olmayan görevler içindir; bağlı görev, bağlandığı görevin dalından açılır. Dal yoksa görev açılmaz, sessizce ana dala düşmez.
-- `needs` yazılırsa varsayılanın yerine geçer. Boş liste (`needs: []`) "hiçbir şeye bağlı değil" demektir.
-- Fazlar birbirine bağlı değildir; paralel ilerler. Fazlar arası sıra gerekiyorsa görev düzeyinde `needs` ile kurulur.
-- `agent`, `verify` verilmezse `defaults` kullanılır. `verify` hiç yoksa görev kontrolsüz biter ve her zaman inceleme ister.
-- `prompt` zorunludur.
+- An `id` is unique within the plan. The format is free, but `<phase><letter>` is recommended: `1a`, `2b`.
+- Ids are always read as text: `id: 1` and `id: "1"` are the same. For values that YAML takes for numbers (`1`, `0b`, `1e3`), the reader uses the raw value.
+- **Default dependency:** every task in a phase depends on the task before it. The first task of a phase has no dependency.
+- `base` is only for tasks that do not depend on another task; a dependent task is branched off the branch of the task it depends on. If the branch does not exist, the task is not opened; it does not silently fall back to the main branch.
+- If `needs` is given, it replaces the default. An empty list (`needs: []`) means "depends on nothing".
+- Phases do not depend on each other; they move forward in parallel. If an order between phases is needed, it is set up at task level with `needs`.
+- If `agent` or `verify` is not given, `defaults` is used. If there is no `verify` at all, the task finishes without a check and always asks for a review.
+- `prompt` is required.
 
-### Doğrulama hataları
+### Validation errors
 
-`kulectl plan validate` şu hataları dosya ve satır numarasıyla verir:
+`kulectl plan validate` reports these errors with file and line number:
 
-| Hata | Örnek mesaj |
+| Error | Example message |
 |---|---|
-| yinelenen kimlik | `kule.yaml:31: görev kimliği "2a" daha önce 24. satırda kullanılmış` |
-| bilinmeyen referans | `kule.yaml:35: "needs" içinde tanımsız görev: "9z"` |
-| döngü | `döngü: 2b → 1a → 2b` |
-| bilinmeyen agent | `kule.yaml:28: agent "gemini" tanınmıyor (claude, codex)` |
-| eksik alan | `kule.yaml:40: görevde "prompt" yok` |
+| duplicate id | `kule.yaml:31: task id "2a" is already used on line 24` |
+| unknown reference | `kule.yaml:35: unknown task in "needs": "9z"` |
+| cycle | `cycle: 2b → 1a → 2b` |
+| unknown agent | `kule.yaml:28: unknown agent "gemini" (claude, codex)` |
+| missing field | `kule.yaml:40: the task has no "prompt"` |
 
-## 2. Veritabanı: SQLite
+## 2. Database: SQLite
 
-Kaynak: `internal/store/migrations/001_init.sql` (aşağısı birebir kopyası).
+Source: `internal/store/migrations/`. Below is the schema after all migrations; the comments are only here.
 
 ```sql
 CREATE TABLE projects (
@@ -90,7 +90,7 @@ CREATE TABLE projects (
   removed     INTEGER NOT NULL DEFAULT 0,
   opened_at   TEXT,
   created_at  TEXT NOT NULL,
-  approval    TEXT NOT NULL DEFAULT 'ask'          -- sorulmadan çalışan: ask, safe, all
+  approval    TEXT NOT NULL DEFAULT 'ask'          -- what runs without asking: ask, safe, all
 );
 
 CREATE TABLE plans (
@@ -102,9 +102,9 @@ CREATE TABLE plans (
   max_parallel   INTEGER NOT NULL DEFAULT 3,
   auto_advance   INTEGER NOT NULL DEFAULT 1,
   auto_verify    INTEGER NOT NULL DEFAULT 1,
-  base           TEXT NOT NULL DEFAULT '', -- görevlerin açılacağı dal; boşsa ana dal (K-28)
+  base           TEXT NOT NULL DEFAULT '', -- branch the tasks start from; the main branch if empty (K-28)
   run_state      TEXT NOT NULL DEFAULT 'idle',
-  changed        INTEGER NOT NULL DEFAULT 0, -- biten görevler bu plana mı ait? (K-22)
+  changed        INTEGER NOT NULL DEFAULT 0, -- do the finished tasks belong to this plan? (K-22)
   trusted_hash   TEXT NOT NULL DEFAULT '',
   started_at     TEXT,
   created_at     TEXT NOT NULL
@@ -155,15 +155,15 @@ CREATE TABLE sessions (
   tmux_name     TEXT NOT NULL DEFAULT '',
   started_at    TEXT NOT NULL,
   ended_at      TEXT,
-  title         TEXT NOT NULL DEFAULT '',          -- görevsiz oturumlar için (K-29)
+  title         TEXT NOT NULL DEFAULT '',          -- for sessions without a task (K-29)
   status        TEXT NOT NULL DEFAULT 'waiting', -- running, waiting, idle
   reason        TEXT NOT NULL DEFAULT 'turn_ended',
   seen_at       TEXT,
-  listed        INTEGER NOT NULL DEFAULT 0,        -- agent'ın kendi listesinde: 1 var, 0 bilinmiyor, -1 arşivli
-  shelf         INTEGER NOT NULL DEFAULT 0,        -- 1 süren, -1 eski, 0 kendiliğinden
-  note          TEXT NOT NULL DEFAULT '',          -- kullanıcının notu
-  outcome       TEXT NOT NULL DEFAULT '',          -- son tur nasıl bitti: asks, waits, done; çalışırken boş
-  outcome_text  TEXT NOT NULL DEFAULT '',          -- bunun okunduğu cümle
+  listed        INTEGER NOT NULL DEFAULT 0,        -- in the agent's own list: 1 present, 0 unknown, -1 archived
+  shelf         INTEGER NOT NULL DEFAULT 0,        -- 1 in progress, -1 old, 0 automatic
+  note          TEXT NOT NULL DEFAULT '',          -- the user's note
+  outcome       TEXT NOT NULL DEFAULT '',          -- how the last turn ended: asks, waits, done; empty while working
+  outcome_text  TEXT NOT NULL DEFAULT '',          -- the sentence it was read from
   UNIQUE (agent, agent_session)
 );
 CREATE INDEX sessions_task ON sessions(task_id, id);
@@ -215,19 +215,19 @@ CREATE TABLE verify_runs (
 CREATE INDEX verify_task ON verify_runs(task_id, id);
 ```
 
-Notlar:
+Notes:
 
-- Olay iki satırdır: önce `kind = 'raw'` ham satır, sonra ondan türeyen normalize satır (`uid = 'raw:<id>'`). Tablo güncellenmediği için yorum ayrı satıra yazılır; `uid` tekilliği aynı olayın iki kez işlenmesini engeller.
-- `file_settings`: dosyadaki son `settings` değerleri. Arayüzden değiştirilen ayar, dosyadaki ayar değişene kadar korunur.
-- `agent_override`: `agent değiştir` ile seçilen agent; `kule.yaml` dosyasına yazılmaz.
-- Zamanlar UTC, RFC 3339 metin.
-- `tasks.status` türetilmiş veridir: `events` tablosu baştan oynatılarak yeniden hesaplanabilmelidir. Bunun testi 1c görevinde yazılır.
-- Plan dosyası değiştiğinde görevler `key` üzerinden eşlenir: mevcut görevlerin durumu korunur, yeni görevler eklenir, dosyadan silinen görevler veritabanından silinmez, `removed` olarak işaretlenir.
-- İstisna: biten bir görevin prompt'u ya da planın adı değişirse `plans.changed` işaretlenir (K-22). Kullanıcı "sürdür" ya da "baştan başlat" diyene kadar yeni görev başlamaz.
+- An event is two rows: first the raw row with `kind = 'raw'`, then the normalized row derived from it (`uid = 'raw:<id>'`). Because the table is never updated, the interpretation goes into a separate row; the uniqueness of `uid` prevents the same event from being processed twice.
+- `file_settings`: the last `settings` values in the file. A setting changed from the interface is kept until that setting changes in the file.
+- `agent_override`: the agent chosen with `change agent`; it is not written to `kule.yaml`.
+- Times are UTC, as RFC 3339 text.
+- `tasks.status` is derived data: it must be possible to recompute it by replaying the `events` table from the start. The test for this is written in task 1c.
+- When the plan file changes, tasks are matched by `key`: existing tasks keep their status, new tasks are added, and tasks deleted from the file are not deleted from the database but marked as `removed`.
+- Exception: if the prompt of a finished task or the name of the plan changes, `plans.changed` is set (K-22). No new task starts until the user chooses "carry on" or "start over".
 
-## 3. Arayüz sözleşmesi: `PlanSnapshot`
+## 3. Interface contract: `PlanSnapshot`
 
-Arka uç ile arayüz arasındaki tek veri şekli. Durum her değiştiğinde tamamı yeniden gönderilir; veri küçük olduğu için fark hesaplanmaz.
+The only data shape between the backend and the interface. It is sent again in full on every state change; the data is small, so no diff is computed.
 
 ```ts
 export const TASK_STATUSES = [
@@ -253,6 +253,7 @@ export interface PlanSnapshot {
   agents: AgentView[];
   unmatchedSessions: UnmatchedSession[];
   approvals: Approvals;
+  language: 'en' | 'tr'; // of the window and of everything the Go side says
   collector: { online: boolean; port: number; error?: string };
   environment: {
     kulectlInPath: boolean;
@@ -285,7 +286,7 @@ export interface PlanView {
   totalCount: number;
   startedAt?: string;
   finishedAt?: string;
-  changed?: boolean; // biten görevler bu plana mı ait? cevap gelene kadar görev başlamaz
+  changed?: boolean; // do the finished tasks belong to this plan? no task starts until this is answered
   pendingCommands?: string[];
 }
 
@@ -323,9 +324,9 @@ export interface TaskEvent {
 
 export interface Attention {
   kind: 'permission' | 'permission_terminal' | 'turn_ended' | 'session_closed' | 'no_signal' | 'review' | 'failed';
-  detail?: string; // izin için: isteğin tamamı, satır sonlarıyla
+  detail?: string; // for a permission: the whole request, line breaks included
   tool?: string;
-  permissionId?: number; // cevapla birlikte geri gönderilir
+  permissionId?: number; // goes back with the answer
   primary: ActionId;
   secondary: ActionId;
   since: string;
@@ -407,27 +408,28 @@ export interface SessionStep {
 }
 ```
 
-Go tarafında aynı alanlar `internal/snapshot` içinde `json` etiketleriyle tanımlanır. `testdata/snapshot.json`, `design/ana-pencere.png` içindeki örnek verinin (shop-api, 9 görev, 4 faz) bu tipteki karşılığıdır ve hem Go hem arayüz testlerinde kullanılır.
+On the Go side the same fields are defined in `internal/snapshot` with `json` tags. `testdata/snapshot.json` is the sample data of `design/main-window.png` (shop-api, 9 tasks, 4 phases) expressed in this type, and it is used in both the Go and the interface tests.
 
-Arayüze açılan metotlar (Wails servisleri):
+Methods exposed to the interface (Wails services):
 
 ```ts
 getSnapshot(): Promise<PlanSnapshot>
 act(taskKey: string, action: ActionId): Promise<void>
 setMaxParallel(n: number): Promise<void>
 setAutoAdvance(on: boolean): Promise<void>
-answerSession(permission: number, allow: boolean): Promise<void>   // plan dışı oturumun isteği
+answerSession(permission: number, allow: boolean): Promise<void>   // request of a session outside the plan
 setApproval(mode: ApprovalMode): Promise<void>
-showSession(id: number): Promise<void>                           // ana pencerede
+setLanguage(language: Language): Promise<void>                   // written to config.yaml
+showSession(id: number): Promise<void>                           // in the main window
 setRunState(state: 'running' | 'paused'): Promise<void>
 getTaskEvents(taskKey: string, limit: number): Promise<TaskEvent[]>
-getTaskText(taskKey: string, kind: 'diff' | 'log'): Promise<string>   // salt okunur görüntüleyici
+getTaskText(taskKey: string, kind: 'diff' | 'log'): Promise<string>   // read-only viewer
 ```
 
-Notlar:
+Notes:
 
-- `attention` cümle değil **tür + ayrıntı** taşır; cümleyi arayüz `i18n/tr.ts` içinden kurar. `lastEvent` de `kind` + kısa ayrıntı taşır.
-- `since`: görevin şu anki duruma girdiği an.
-- `problem` doluysa arayüz hata ekranı gösterir; hatalı kaydedilen plan çalışan görevleri silmez, `phases` son geçerli halinde kalır.
+- `attention` carries a **kind + detail**, not a sentence; the interface builds the sentence from `frontend/src/i18n`. `lastEvent` also carries a `kind` + a short detail.
+- `since`: the moment the task entered its current status.
+- If `problem` is set, the interface shows an error screen; saving a plan with errors does not delete running tasks, and `phases` stays as it was in the last valid plan.
 
-Olay: `snapshot:changed` (yük: `PlanSnapshot`).
+Event: `snapshot:changed` (payload: `PlanSnapshot`).

@@ -5,6 +5,7 @@ import (
 	"io"
 	"strings"
 
+	"kule/internal/i18n"
 	"kule/internal/plan"
 )
 
@@ -27,7 +28,7 @@ func planValidate(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	chain := p.LongestChain()
-	fmt.Fprintf(stdout, "plan geçerli: %d görev, en uzun zincir %d (%s)\n",
+	fmt.Fprintf(stdout, i18n.T("plan is valid: %d tasks, longest chain %d (%s)\n"),
 		len(p.Tasks()), len(chain), strings.Join(chain, " → "))
 	return 0
 }

@@ -1,40 +1,40 @@
-# kule planı. Fazlar yan yana ilerler; bir fazın içindeki görevler sırayla.
-# Dosyayı kaydettiğinde kule planı kendiliğinden yeniden okur.
+# A kule plan. Phases run side by side; the tasks in a phase run one after another.
+# kule reads the plan again as soon as you save this file.
 version: 1
-name: ilk plan
+name: first plan
 
 settings:
-  max_parallel: 2        # aynı anda çalışan agent sayısı
-  # base: develop       # görevler bu daldan açılsın; yazmazsan ana dal
-  auto_advance: true     # biten görevin ardındakini kendiliğinden başlat
-  auto_verify: true      # agent "bitirdim" deyince kontrolü çalıştır
+  max_parallel: 2        # how many agents work at once
+  # base: develop       # branch the tasks start from; the main branch if left out
+  auto_advance: true     # start the next task when the one before it is done
+  auto_verify: true      # run the check when the agent says it is done
 
 defaults:
-  agent: claude          # claude ya da codex
+  agent: claude          # claude or codex
 
 phases:
   - id: 1
-    name: hazırlık
+    name: groundwork
     tasks:
-      - id: 1a                       # kısa kimlik: ekranda ve dal adında görünür
-        title: Projeyi tanı
-        prompt: |                    # agent'a verilecek görev; ne kadar açıksa o kadar iyi
-          Bu depoyu incele. Kök dizinde NOTLAR.md dosyasına projenin ne yaptığını,
-          nasıl çalıştırıldığını ve testlerin nasıl koşulduğunu yaz.
-        verify: test -s NOTLAR.md    # 0 ile çıkarsa görev biter; yazmazsan kontrolü sen yaparsın
+      - id: 1a                       # short id: shown on screen and used in the branch name
+        title: Get to know the project
+        prompt: |                    # what the agent is asked to do; the clearer the better
+          Look through this repository. In NOTES.md at the root, write down what the
+          project does, how it is run and how its tests are run.
+        verify: test -s NOTES.md     # exit code 0 finishes the task; without it you review the work
 
   - id: 2
-    name: ilk değişiklik
+    name: first change
     tasks:
       - id: 2a
-        title: Eksik bir test yaz
-        needs: [1a]                  # başka fazdaki görevi bekler
+        title: Write a missing test
+        needs: [1a]                  # waits for a task in another phase
         prompt: |
-          NOTLAR.md dosyasını oku. Testi olmayan küçük bir işlev seç ve ona test yaz.
-          Var olan davranışı değiştirme.
-      - id: 2b                       # needs yazılmazsa aynı fazdaki önceki görevi bekler
-        title: Testi gözden geçir
-        agent: codex                 # bu görevi başka bir agent yapsın
+          Read NOTES.md. Pick a small function that has no test and write one for it.
+          Do not change what the code does.
+      - id: 2b                       # without needs it waits for the task before it in the phase
+        title: Review the test
+        agent: codex                 # another agent does this one
         prompt: |
-          Bu daldaki son değişikliği gözden geçir. Gereksiz ya da kırılgan bir şey
-          varsa sadeleştir.
+          Review the last change on this branch. Simplify anything that is unnecessary
+          or fragile.

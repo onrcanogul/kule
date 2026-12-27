@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { t } from '../i18n/tr';
+import { t } from '../i18n';
 import { attentionSentence } from '../lib/tasks';
 import type { TaskView } from '../types/snapshot';
 

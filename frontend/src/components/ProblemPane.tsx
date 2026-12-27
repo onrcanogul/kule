@@ -1,4 +1,4 @@
-import { t } from '../i18n/tr';
+import { t } from '../i18n';
 import type { Store } from '../store';
 import type { PlanSnapshot, Problem } from '../types/snapshot';
 import { Button, Pane } from './primitives';

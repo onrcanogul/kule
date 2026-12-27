@@ -25,15 +25,15 @@ func TestCompose(t *testing.T) {
 		detail      string
 		title, body string
 	}{
-		{"permission", state.Waiting, state.ReasonPermission, "eski", "docker compose up -d postgres", "2b izin bekliyor", "docker compose up -d postgres"},
-		{"permission without detail", state.Waiting, state.ReasonPermission, "", "", "2b izin bekliyor", "Stok"},
-		{"stopped", state.Waiting, state.ReasonTurnEnded, "Hangi tabloyu\nkullanayım?", "", "2b cevap bekliyor", "Hangi tabloyu kullanayım?"},
-		{"stopped, long message", state.Waiting, state.ReasonTurnEnded, long, "", "2b cevap bekliyor", strings.Repeat("ğ ", 59) + "ğ…"},
-		{"stopped without a word", state.Waiting, state.ReasonTurnEnded, "", "", "2b cevap bekliyor", "claude code durdu, cevabını bekliyor"},
-		{"session closed", state.Waiting, state.ReasonSessionClosed, "eski", "", "2b cevap bekliyor", "claude code oturumu kapandı"},
-		{"never reported", state.Waiting, state.ReasonNoSignal, "", "", "2b cevap bekliyor", "claude code açıldı ama haber vermedi, terminaline bak"},
-		{"review", state.Review, "", "bitti", "", "2b bitti, kontrol sende", "Stok"},
-		{"failed", state.Failed, state.ReasonVerifyFailed, "", "2 test kırık", "2b kontrol kaldı", "2 test kırık"},
+		{"permission", state.Waiting, state.ReasonPermission, "old", "docker compose up -d postgres", "2b needs permission", "docker compose up -d postgres"},
+		{"permission without detail", state.Waiting, state.ReasonPermission, "", "", "2b needs permission", "Stok"},
+		{"stopped", state.Waiting, state.ReasonTurnEnded, "Which table\nshould I use?", "", "2b needs an answer", "Which table should I use?"},
+		{"stopped, long message", state.Waiting, state.ReasonTurnEnded, long, "", "2b needs an answer", strings.Repeat("ğ ", 59) + "ğ…"},
+		{"stopped without a word", state.Waiting, state.ReasonTurnEnded, "", "", "2b needs an answer", "claude code stopped and waits for your answer"},
+		{"session closed", state.Waiting, state.ReasonSessionClosed, "old", "", "2b needs an answer", "the claude code session closed"},
+		{"never reported", state.Waiting, state.ReasonNoSignal, "", "", "2b needs an answer", "claude code opened but has not reported, look at its terminal"},
+		{"review", state.Review, "", "done", "", "2b is done, your review", "Stok"},
+		{"failed", state.Failed, state.ReasonVerifyFailed, "", "2 tests failed", "2b: check failed", "2 tests failed"},
 	} {
 		task := store.Task{Key: "2b", Title: "Stok", Agent: "claude", State: state.TaskState{Status: c.status, Reason: c.reason, LastMessage: c.last}}
 		title, body := compose(task, c.detail)
@@ -97,16 +97,16 @@ func TestSecondNoticeWithinAMinuteIsHeldBack(t *testing.T) {
 	f.fire("1a", state.Event{Kind: state.SessionStarted})
 	same(t, "running", got())
 	f.fire("1a", state.Event{Kind: state.TurnCompleted})
-	same(t, "first", got(), "1a cevap bekliyor")
+	same(t, "first", got(), "1a needs an answer")
 	c.add(59 * time.Second)
 	f.fire("1a", state.Event{Kind: state.PermissionRequested, Summary: "ls"})
 	same(t, "59 s later", got())
 	f.fire("2a", state.Event{Kind: state.SessionStarted})
 	f.fire("2a", state.Event{Kind: state.SessionEnded})
-	same(t, "another task", got(), "2a cevap bekliyor")
+	same(t, "another task", got(), "2a needs an answer")
 	c.add(time.Second)
 	f.fire("1a", state.Event{Kind: state.TurnCompleted})
-	same(t, "60 s later", got(), "1a cevap bekliyor")
+	same(t, "60 s later", got(), "1a needs an answer")
 }
 
 func TestNoticeLevelsAndAge(t *testing.T) {
@@ -119,7 +119,7 @@ func TestNoticeLevelsAndAge(t *testing.T) {
 	same(t, "off", got())
 	f.cfg.Notifications = config.NotifyAttention
 	f.fire("1a", state.Event{Kind: state.PermissionRequested})
-	same(t, "attention_only", got(), "1a izin bekliyor")
+	same(t, "attention_only", got(), "1a needs permission")
 }
 
 func TestSilence(t *testing.T) {
@@ -139,7 +139,7 @@ func TestSilence(t *testing.T) {
 	same(t, "just under", got())
 	c.add(2*time.Minute + time.Second)
 	check()
-	same(t, "silent", got(), "1a 12 dakikadır sessiz")
+	same(t, "silent", got(), "1a has been silent for 12 minutes")
 	if !f.view("1a").Stale || f.view("2a").Stale {
 		t.Error("only a running task can be stale")
 	}
@@ -189,7 +189,7 @@ func TestLaunchThatNeverReports(t *testing.T) {
 	check()
 	check()
 	f.expect("1a", state.Waiting, state.ReasonNoSignal)
-	same(t, "once", got(), "1a cevap bekliyor")
+	same(t, "once", got(), "1a needs an answer")
 	if a := f.view("1a").Attention; a == nil || a.Kind != snapshot.AttentionNoSignal || a.Primary != snapshot.ActionOpenTerminal || a.Secondary != snapshot.ActionStop {
 		t.Errorf("%+v", a)
 	}
@@ -219,8 +219,8 @@ func TestSessionsTellHowTheyEnded(t *testing.T) {
 	}
 	name := "claude code · " + filepath.Base(f.repo)
 	for _, x := range []struct{ reply, kind, title string }{
-		{"Lobi bağlandı.", state.OutcomeDone, name + " bitti"},
-		{"Hazır. Push edeyim mi?", state.OutcomeAsks, name + " cevabını bekliyor"},
+		{"The lobby is connected.", state.OutcomeDone, name + " is done"},
+		{"Ready. Shall I push?", state.OutcomeAsks, name + " waits for your answer"},
 		{"7K build'i bekleniyor.", state.OutcomeWaits, ""},
 	} {
 		c.add(time.Minute)

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { t } from '../i18n/tr';
+import { t } from '../i18n';
 import type { Store } from '../store';
 import type { PlanSnapshot } from '../types/snapshot';
 import { Button } from './primitives';

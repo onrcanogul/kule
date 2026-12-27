@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"kule/internal/approval"
+	"kule/internal/i18n"
 	"kule/internal/state"
 	"kule/internal/store"
 )
@@ -178,6 +179,7 @@ func Empty(now time.Time) PlanSnapshot {
 	return PlanSnapshot{
 		Projects: []Project{}, Phases: []PhaseView{}, Attention: []string{}, Agents: []AgentView{},
 		Environment: Environment{Hooks: map[string]HookStatus{}},
+		Language:    i18n.Current(),
 		Approvals:   Approvals{Mode: string(approval.Ask), Recent: []Answered{}},
 		Unmatched:   []UnmatchedSession{}, Plan: Plan{RunState: store.Idle, MaxParallel: 3, AutoAdvance: true},
 		GeneratedAt: store.FormatTime(now),
@@ -243,7 +245,7 @@ func taskView(st *store.Store, t store.Task, status map[string]state.Status, las
 	return v, nil
 }
 
-// attention implements the sentence and button table in docs/06-arayuz.md.
+// attention implements the sentence and button table in docs/06-interface.md.
 func attention(st *store.Store, t store.Task, verify *VerifyResult, pending map[int64]store.Permission) (Attention, error) {
 	a := Attention{Since: store.FormatTime(t.State.Since)}
 	switch {

@@ -41,7 +41,7 @@ func TestNewPlanWithTheSameKeys(t *testing.T) {
 		asks     bool
 	}{
 		"renamed plan":  {name, name + " iki", true},
-		"other prompt":  {prompt, "prompt: bambaşka bir iş", true},
+		"other prompt":  {prompt, "prompt: something else entirely", true},
 		"other setting": {"max_parallel: 2", "max_parallel: 3", false},
 	} {
 		t.Run(title, func(t *testing.T) {

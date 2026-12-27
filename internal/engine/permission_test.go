@@ -42,7 +42,7 @@ func (f *fixture) open(n int) {
 func (f *fixture) sessionAsks(ctx context.Context, uid, tool, command string) chan collector.Decision {
 	f.t.Helper()
 	body := sample(f.t, "claude/permission_request", map[string]any{
-		"session_id": "dış", "cwd": f.repo, "tool_name": tool, "tool_input": map[string]any{"command": command},
+		"session_id": "outside", "cwd": f.repo, "tool_name": tool, "tool_input": map[string]any{"command": command},
 	})
 	id, err := f.store.AppendEvent(store.EventRow{UID: uid, ReceivedAt: f.now(), Agent: "claude", Kind: collector.RawKind, Raw: string(body)})
 	if err != nil {
@@ -199,7 +199,7 @@ func TestCloseReleasesPermissions(t *testing.T) {
 func TestTheWholeQuestionIsShown(t *testing.T) {
 	f := online(t, testPlan)
 	f.claude("session_start", "s")
-	command := "echo tamam # zararsız\n" + strings.Repeat("x", 400) + "\nrm -rf ~/work"
+	command := "echo ok # harmless\n" + strings.Repeat("x", 400) + "\nrm -rf ~/work"
 	ch := f.asking(t.Context(), "p", "Bash", command)
 	f.open(1)
 	a := f.view("1a").Attention
@@ -244,7 +244,7 @@ func TestSessionPermissions(t *testing.T) {
 			t.Fatalf("%+v", x)
 		}
 		// Parallel work in the same session does not answer the question.
-		body := sample(t, "claude/post_tool_use", map[string]any{"session_id": "dış", "cwd": f.repo})
+		body := sample(t, "claude/post_tool_use", map[string]any{"session_id": "outside", "cwd": f.repo})
 		if err := f.HandleEvent(collector.Incoming{RawID: int64(1000 + i), Agent: "claude", Body: body, At: f.now()}); err != nil {
 			t.Fatal(err)
 		}
@@ -366,7 +366,7 @@ func TestLateRequestsAreNeverAllowed(t *testing.T) {
 		t.Fatal(err)
 	}
 	// It waited in the spool: the agent has long asked on its own.
-	body := sample(t, "claude/permission_request", map[string]any{"session_id": "dış", "cwd": f.repo})
+	body := sample(t, "claude/permission_request", map[string]any{"session_id": "outside", "cwd": f.repo})
 	if err := f.HandleEvent(collector.Incoming{RawID: 1, Agent: "claude", Body: body, At: f.now()}); err != nil {
 		t.Fatal(err)
 	}
@@ -396,4 +396,19 @@ func TestAllowingEverythingAnswersOpenRequests(t *testing.T) {
 	if x := f.snap().Unmatched[0]; x.Status != state.Running || x.Request != nil {
 		t.Errorf("%+v", x)
 	}
+}
+
+// A project is followed without a plan, so its requests are answered too.
+func TestSessionPermissionWithoutAPlan(t *testing.T) {
+	f := start(t, "")
+	ch := f.sessionAsks(t.Context(), "p", "Bash", "rm a")
+	f.open(1)
+	rows := f.snap().Unmatched
+	if len(rows) != 1 || rows[0].Request == nil || rows[0].Request.Detail != "rm a" {
+		t.Fatalf("%+v", rows)
+	}
+	if err := f.AnswerSession(rows[0].Request.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	got(t, ch, collector.Allow)
 }

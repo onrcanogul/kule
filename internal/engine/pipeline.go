@@ -120,7 +120,7 @@ func (e *Engine) interpretDone(in collector.Incoming, row store.EventRow) (state
 }
 
 // attach finds or creates the session and matches it to a task, in the order
-// given in docs/04-durum-makinesi.md.
+// given in docs/04-state-machine.md.
 func (e *Engine) attach(in collector.Incoming, ev *state.Event) (store.Session, store.Task, error) {
 	var none store.Task
 	session, err := e.store.FindSession(in.Agent, ev.AgentSession)

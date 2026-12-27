@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { t } from '../i18n/tr';
+import { t } from '../i18n';
 import { needsUser, sessionKey, sessionLook, sessionMatches, sessionName, sessionTally } from '../lib/sessions';
 import { duration } from '../lib/time';
 import type { Store, UiState } from '../store';

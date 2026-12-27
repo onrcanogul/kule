@@ -33,6 +33,7 @@ export const wailsBackend: Backend = {
   linkKulectl: () => call('LinkKulectl'),
   tryNextPort: () => call('TryNextPort'),
   showMain: (key, action) => call('ShowMain', key, action ?? ''),
+  setLanguage: (language) => call('SetLanguage', language),
   showSession: (id) => call('ShowSession', id),
   fitMenu: (height) => call('FitMenu', height),
 };

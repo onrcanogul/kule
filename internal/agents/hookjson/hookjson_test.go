@@ -63,7 +63,7 @@ func TestQuestion(t *testing.T) {
 		}
 	}
 	long := Payload{ToolInput: json.RawMessage(`{"command":"` + strings.Repeat("ş", 2*maxQuestion) + `"}`)}
-	if got := long.Question(); len([]rune(got)) > maxQuestion+100 || !strings.Contains(got, "terminalde") {
+	if got := long.Question(); len([]rune(got)) > maxQuestion+100 || !strings.Contains(got, "in the terminal") {
 		t.Errorf("%d characters", len([]rune(got)))
 	}
 }

@@ -1,4 +1,4 @@
-import { t, type TextKey } from '../i18n/tr';
+import { t, type TextKey } from '../i18n';
 import type { AgentName, TaskEvent, TaskStatus, TaskView } from '../types/snapshot';
 import { duration } from './time';
 

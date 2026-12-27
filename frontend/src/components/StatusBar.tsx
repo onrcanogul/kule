@@ -1,11 +1,11 @@
-import { t } from '../i18n/tr';
+import { languages, t } from '../i18n';
 import { needsUser } from '../lib/sessions';
 import { counts } from '../lib/tasks';
-import { viewOf, type UiState } from '../store';
+import { viewOf, type Store, type UiState } from '../store';
 import type { PlanSnapshot } from '../types/snapshot';
 import { Kbd } from './primitives';
 
-export function StatusBar({ snapshot, ui }: { snapshot: PlanSnapshot; ui: UiState }) {
+export function StatusBar({ snapshot, store, ui }: { snapshot: PlanSnapshot; store: Store; ui: UiState }) {
   const c = counts(snapshot);
   const plan = viewOf(ui) === 'plan';
   const current = snapshot.unmatchedSessions.filter((x) => x.current);
@@ -31,6 +31,9 @@ export function StatusBar({ snapshot, ui }: { snapshot: PlanSnapshot; ui: UiStat
         </span>
       )}
       <span className="bar-keys">
+        <span className="bar-languages" role="group" aria-label={t('bar.language')}>
+          {languages.map((l) => <button key={l} type="button" lang={l} aria-pressed={l === snapshot.language} onClick={() => l !== snapshot.language && void store.run(store.backend.setLanguage(l))}>{l}</button>)}
+        </span>
         <span><Kbd>j</Kbd> <Kbd>k</Kbd> {t('bar.move')}</span>
         <span><Kbd>{t('key.enter')}</Kbd> {t('bar.open')}</span>
         {plan && <span><Kbd>{t('key.space')}</Kbd> {t('bar.pause')}</span>}

@@ -34,7 +34,7 @@ test('shows the five parts, the longest waiting task open', async () => {
   expect(document.querySelectorAll('.menu-row[data-open="true"]')).toHaveLength(1);
   expect(actions()).toHaveLength(2);
   const text = document.body.textContent!;
-  for (const want of ['kule / shop-api', 'plan çalışıyor', 'sıra sende 3', 'izin istiyor', 'kontrol sende', 'kontrol kaldı', 'çalışıyor 1', 'sırada 1c 2c 3b', 'pencereyi aç', 'planı duraklat']) {
+  for (const want of ['kule / shop-api', 'plan running', 'your turn 3', 'asks for permission', 'your review', 'check failed', 'working 1', 'up next 1c 2c 3b', 'open window', 'pause plan']) {
     expect(text).toContain(want);
   }
   expect(selecting()).toBe(false); // selections are for the main window
@@ -44,7 +44,7 @@ test('shows the five parts, the longest waiting task open', async () => {
 test('the open row shows what is asked before it can be allowed', async () => {
   const { backend, user } = await open({ ...base, attention: ['2b'] });
   expect(document.body.textContent).toContain('docker compose up -d postgres');
-  await user.click(screen.getByText('izin ver'));
+  await user.click(screen.getByText('allow'));
   expect(backend.act).toHaveBeenCalledWith('2b', 'allow', 1);
 });
 
@@ -52,23 +52,23 @@ test('a row, a diff and the button open the main window', async () => {
   const { backend, user } = await open({ ...base, attention: ['1b'] });
   await user.click(screen.getByText('JWT login endpoint'));
   expect(backend.showMain).toHaveBeenLastCalledWith('1b');
-  await user.click(screen.getByText("diff'i aç"));
+  await user.click(screen.getByText("open diff"));
   expect(backend.showMain).toHaveBeenLastCalledWith('1b', 'openDiff');
-  await user.click(screen.getByText('pencereyi aç'));
+  await user.click(screen.getByText('open window'));
   expect(backend.showMain).toHaveBeenLastCalledWith('');
   expect(backend.act).not.toHaveBeenCalled();
 });
 
 test('pauses the plan and follows new snapshots', async () => {
   const { backend, user, push } = await open();
-  await user.click(screen.getByText('planı duraklat'));
+  await user.click(screen.getByText('pause plan'));
   expect(backend.setRunState).toHaveBeenCalledWith('paused');
   push({ ...base, attention: [], plan: { ...base.plan, runState: 'paused' } });
-  expect(screen.getByText('devam et')).toBeTruthy();
-  expect(document.body.textContent).toContain('şu an senden beklenen bir şey yok');
+  expect(screen.getByText('resume')).toBeTruthy();
+  expect(document.body.textContent).toContain('nothing is waiting for you right now');
 });
 
 test.each(Object.keys(samples))('renders the "%s" sample', async (name) => {
   await open(samples[name]);
-  expect(screen.getByText('pencereyi aç')).toBeTruthy();
+  expect(screen.getByText('open window')).toBeTruthy();
 });

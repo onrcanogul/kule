@@ -11,10 +11,11 @@ import (
 
 	"kule/internal/collector"
 	"kule/internal/config"
+	"kule/internal/i18n"
 	"kule/internal/spool"
 )
 
-var errUnmatched = errors.New("bu dizin hiçbir göreve ait değil. görev dizininde ya da KULE_TASK_ID ile çalıştır")
+var errUnmatched = i18n.Err("this folder belongs to no task. run it in the folder of a task or with KULE_TASK_ID")
 
 // taskDone implements `kulectl task done`.
 func taskDone(stdout, stderr io.Writer) int {
@@ -24,11 +25,11 @@ func taskDone(stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return 1
 	case delivered:
-		fmt.Fprintln(stdout, "bildirildi")
+		fmt.Fprintln(stdout, i18n.T("reported"))
 	default:
 		// Inside an agent's sandbox neither the port nor the spool may be
 		// reachable. The agent's own hook reports this command as well.
-		fmt.Fprintln(stdout, "kule'ye şu an ulaşılamıyor, bildirim sonra işlenecek")
+		fmt.Fprintln(stdout, i18n.T("kule cannot be reached right now, the report will be read later"))
 	}
 	return 0
 }
@@ -53,7 +54,7 @@ func reportDone() (delivered bool, err error) {
 		return err == nil, err
 	}
 	if spoolErr := spool.Append(paths.Spool(), e); spoolErr != nil && e.Task == "" {
-		return false, fmt.Errorf("kule'ye ulaşılamadı: %w", errors.Join(err, spoolErr))
+		return false, i18n.Err("kule could not be reached: %w", errors.Join(err, spoolErr))
 	}
 	return false, nil
 }

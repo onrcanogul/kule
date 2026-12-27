@@ -6,7 +6,7 @@ const CHORD_MS = 1000;
 
 const selection = (s: UiState) => (s.session === undefined ? s.selected : sessionKey(s.session));
 
-// useKeyboard wires the shortcut table in docs/06-arayuz.md.
+// useKeyboard wires the shortcut table in docs/06-interface.md.
 export function useKeyboard(store: Store, search: RefObject<HTMLInputElement | null>) {
   useEffect(() => {
     let chordAt = -CHORD_MS;

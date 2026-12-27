@@ -20,7 +20,7 @@ type Decision struct {
 	Move Move
 }
 
-// Decide applies the scheduler rules in docs/04-durum-makinesi.md. tasks must
+// Decide applies the scheduler rules in docs/04-state-machine.md. tasks must
 // be in phase and position order, as store.Tasks returns them.
 func Decide(p store.Plan, tasks []store.Task) []Decision {
 	free := p.MaxParallel

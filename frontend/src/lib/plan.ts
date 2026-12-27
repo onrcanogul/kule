@@ -1,4 +1,4 @@
-import type { TextKey } from '../i18n/tr';
+import type { TextKey } from '../i18n';
 import type { PlanSnapshot } from '../types/snapshot';
 
 const LOOKS = {

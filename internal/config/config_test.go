@@ -18,6 +18,8 @@ func TestLoad(t *testing.T) {
 			func(c Config) bool {
 				return c.Port == 5000 && c.StaleAfter == 3*time.Minute && !c.PermissionBridge && c.Notifications == NotifyOff && c.Terminal == "iTerm"
 			}},
+		{"language", "language: tr\n", "", func(c Config) bool { return c.Language == "tr" }},
+		{"unknown language", "language: xx\n", "language", nil},
 		{"command", "agents:\n  claude:\n    command: [claude, --model, opus, \"{prompt}\"]\n", "",
 			func(c Config) bool { return len(c.Agents["claude"].Command) == 4 }},
 		{"bad duration", "stale_after: soon\n", "stale_after", nil},
@@ -57,7 +59,7 @@ func TestTokenIsStableAndPrivate(t *testing.T) {
 	}
 }
 
-func TestSetPortKeepsOtherLines(t *testing.T) {
+func TestSettersKeepOtherLines(t *testing.T) {
 	p := Paths{t.TempDir()}
 	os.WriteFile(p.Config(), []byte("# mine\nport: 4317\nterminal: iTerm\n"), 0o600)
 	if err := SetPort(p, 4400); err != nil {
@@ -66,6 +68,12 @@ func TestSetPortKeepsOtherLines(t *testing.T) {
 	raw, _ := os.ReadFile(p.Config())
 	if string(raw) != "# mine\nport: 4400\nterminal: iTerm\n" {
 		t.Fatalf("%q", raw)
+	}
+	if err := SetLanguage(p, "tr"); err != nil {
+		t.Fatal(err)
+	}
+	if cfg, err := Load(p); err != nil || cfg.Language != "tr" || cfg.Port != 4400 || cfg.Terminal != "iTerm" {
+		t.Fatalf("%+v %v", cfg, err)
 	}
 }
 

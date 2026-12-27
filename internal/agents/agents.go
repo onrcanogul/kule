@@ -31,7 +31,7 @@ type Adapter interface {
 	// is the hook command line; permissionTimeout is in seconds.
 	HookConfig(command string, permissionTimeout int) []byte
 	// UserHooks reports whether hooks belong in the user's own settings by
-	// default (V-05 in docs/07-kararlar.md), not next to the project.
+	// default (V-05 in docs/07-decisions.md), not next to the project.
 	UserHooks() bool
 	SettingsPath(home, project string, user bool) string
 	// DefaultCommand is the argument list that opens an interactive session;

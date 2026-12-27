@@ -362,8 +362,8 @@ func TestSessionsWithoutATaskAreFollowed(t *testing.T) {
 	last := at()
 	c.add(11 * time.Minute)
 	expect(snapshot.UnmatchedSession{Title: "7K entegrasyonu", Status: state.Running, LastEventAt: last, Current: true, Stale: true})
-	send("stop", map[string]any{"session_title": "7K bitti"})
-	expect(snapshot.UnmatchedSession{Title: "7K bitti", Status: state.Idle, LastEventAt: at(), Current: true})
+	send("stop", map[string]any{"session_title": "7K done"})
+	expect(snapshot.UnmatchedSession{Title: "7K done", Status: state.Idle, LastEventAt: at(), Current: true})
 
 	id := f.snap().Unmatched[0].ID
 	if err := errors.Join(f.ShelveSession(id, false), f.NoteSession(id, " 7G  bekliyor ")); err != nil {
@@ -481,7 +481,7 @@ func TestCurrentSessionsShowTheirProgress(t *testing.T) {
 	}
 	put := func(second string) {
 		t.Helper()
-		write(t, filepath.Join(dir, id+".jsonl"), `{"type":"assistant","message":{"content":[{"type":"text","text":"Bakıyorum"},{"type":"tool_use","name":"TodoWrite","input":{"todos":[{"content":"Bak","status":"completed"},{"content":"Yaz","status":"`+second+`"}]}}]}}`+"\n")
+		write(t, filepath.Join(dir, id+".jsonl"), `{"type":"assistant","message":{"content":[{"type":"text","text":"Looking"},{"type":"tool_use","name":"TodoWrite","input":{"todos":[{"content":"Look","status":"completed"},{"content":"Write","status":"`+second+`"}]}}]}}`+"\n")
 		body := sample(t, "claude/post_tool_use", map[string]any{"session_id": id, "cwd": f.repo})
 		if err := f.HandleEvent(collector.Incoming{RawID: c.now.UnixNano(), Agent: "claude", At: c.now, Body: body}); err != nil {
 			t.Fatal(err)
@@ -491,7 +491,7 @@ func TestCurrentSessionsShowTheirProgress(t *testing.T) {
 		}
 	}
 	put("in_progress")
-	if x := f.snap().Unmatched[0]; x.StepsDone != 1 || x.StepsTotal != 2 || x.Step != "Yaz" || x.LastMessage != "Bakıyorum" {
+	if x := f.snap().Unmatched[0]; x.StepsDone != 1 || x.StepsTotal != 2 || x.Step != "Write" || x.LastMessage != "Looking" {
 		t.Errorf("%+v", x)
 	}
 	c.add(time.Minute)

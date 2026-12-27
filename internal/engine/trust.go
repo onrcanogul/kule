@@ -3,14 +3,14 @@ package engine
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"slices"
 	"strings"
 
+	"kule/internal/i18n"
 	"kule/internal/store"
 )
 
-var errNotTrusted = errors.New("önce plandaki kontrol komutlarını onayla")
+var errNotTrusted = i18n.Err("approve the check commands of the plan first")
 
 // verifyCommands lists the distinct check commands of a plan in plan order.
 func verifyCommands(tasks []store.Task) []string {
@@ -68,7 +68,7 @@ func (e *Engine) TrustCommands(shown []string) error {
 		return err
 	}
 	if !slices.Equal(pending, shown) {
-		return errors.New("komutlar az önce değişti, yeniden bak")
+		return i18n.Err("the commands have just changed, look at them again")
 	}
 	if err := e.store.Trust(row.ID, commandsHash(pending)); err != nil {
 		return err

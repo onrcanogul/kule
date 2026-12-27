@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"kule/internal/i18n"
 )
 
 // Git manages task worktrees.
@@ -27,7 +29,7 @@ type Worktree struct {
 var changes sync.Mutex
 
 // ErrDirty means a worktree holds work that is not committed.
-var ErrDirty = errors.New("worktree içinde commit edilmemiş iş var")
+var ErrDirty = i18n.Err("the worktree has uncommitted work")
 
 func (g Git) run(ctx context.Context, dir string, args ...string) (string, error) {
 	out, err := g.Exec.Run(ctx, Command{Args: append([]string{"git", "-C", dir}, args...)})
@@ -73,7 +75,7 @@ func (g Git) Create(ctx context.Context, project, key, title, base, branch strin
 		return w, nil
 	}
 	if _, err := g.run(ctx, project, "rev-parse", "--verify", "--quiet", base+"^{commit}"); err != nil {
-		return w, fmt.Errorf("taban dalında commit yok: %s", base)
+		return w, i18n.Err("the base branch has no commit: %s", base)
 	}
 	if err := g.exclude(ctx, project, ".kule/"); err != nil {
 		return w, err
@@ -151,7 +153,7 @@ func (g Git) SetAside(ctx context.Context, project, path string) error {
 		return err
 	}
 	for n := 1; ; n++ {
-		to := fmt.Sprintf("%s-onceki-%d", path, n)
+		to := fmt.Sprintf("%s-previous-%d", path, n)
 		if _, err := os.Lstat(to); err == nil {
 			continue
 		}
@@ -203,7 +205,7 @@ func (g Git) MainBranch(ctx context.Context, project string) (string, error) {
 	}
 	name, err := g.run(ctx, project, "symbolic-ref", "--quiet", "--short", "HEAD")
 	if err != nil {
-		return "", errors.New("projenin ana dalı bulunamadı")
+		return "", i18n.Err("the main branch of the project was not found")
 	}
 	return name, nil
 }
@@ -257,7 +259,7 @@ func (g Git) Diff(ctx context.Context, project, worktree, base, branch string) (
 		if err != nil || added == "" {
 			return diff, err
 		}
-		return strings.TrimLeft(diff+"\n\ngit'e eklenmemiş dosyalar:\n"+added, "\n"), nil
+		return strings.TrimLeft(diff+"\n\n"+i18n.T("files not added to git:")+"\n"+added, "\n"), nil
 	}
 	return g.run(ctx, project, "diff", "--no-color", "--no-ext-diff", base+"..."+branch)
 }

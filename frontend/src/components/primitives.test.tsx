@@ -9,17 +9,17 @@ const now = new Date('2026-12-27T11:04:00Z');
 const s = (status: StatusLike['status'], statusReason?: string): StatusLike => ({ status, statusReason, stale: false });
 
 test.each([
-  [s('done'), 'disc', '--ok', 'bitti'],
-  [s('running'), 'pulse', '--run', 'çalışıyor'],
-  [s('verifying'), 'pulse', '--run', 'kontrol ediliyor'],
-  [s('waiting', 'permission'), 'square', '--accent', 'izin bekliyor'],
-  [s('waiting', 'turn_ended'), 'square', '--accent', 'cevap bekliyor'],
-  [s('waiting', 'session_closed'), 'square', '--accent', 'cevap bekliyor'],
-  [s('review'), 'square', '--review', 'kontrol sende'],
-  [s('failed'), 'square', '--fail', 'kontrol kaldı'],
-  [s('ready'), 'ring', '--text', 'hazır'],
-  [s('queued'), 'ring', '--dim', 'yuva bekliyor'],
-  [s('blocked'), 'ring', '--rail', 'sırada'],
+  [s('done'), 'disc', '--ok', 'done'],
+  [s('running'), 'pulse', '--run', 'working'],
+  [s('verifying'), 'pulse', '--run', 'checking'],
+  [s('waiting', 'permission'), 'square', '--accent', 'needs permission'],
+  [s('waiting', 'turn_ended'), 'square', '--accent', 'needs an answer'],
+  [s('waiting', 'session_closed'), 'square', '--accent', 'needs an answer'],
+  [s('review'), 'square', '--review', 'your review'],
+  [s('failed'), 'square', '--fail', 'check failed'],
+  [s('ready'), 'ring', '--text', 'ready'],
+  [s('queued'), 'ring', '--dim', 'waiting for a slot'],
+  [s('blocked'), 'ring', '--rail', 'up next'],
 ] as const)('%o draws %s in %s', (task, shape, color, label) => {
   const { container } = render(<Marker task={task} />);
   const mark = container.querySelector<HTMLElement>('.marker')!;
@@ -31,7 +31,7 @@ test.each([
 test('a silent task is dimmed and says for how long', () => {
   const task: StatusLike = { status: 'running', stale: true, lastEvent: { at: '2026-12-27T10:52:00Z', kind: 'tool_used', summary: '' } };
   expect(look(task).color).toBe('var(--dim)');
-  expect(statusLabel(task, now)).toBe('çalışıyor · 12 dk sessiz');
+  expect(statusLabel(task, now)).toBe('working · silent for 12 min');
 });
 
 test('controls are reachable and operable by keyboard', async () => {
@@ -47,7 +47,7 @@ test('controls are reachable and operable by keyboard', async () => {
   expect(click).toHaveBeenCalledOnce();
   expect(toggle).toHaveBeenCalledWith(true);
   expect(step).toHaveBeenCalledWith(7);
-  expect(screen.getByLabelText('paralel agent sayısını artır')).toHaveProperty('disabled', true);
+  expect(screen.getByLabelText('more parallel agents')).toHaveProperty('disabled', true);
 });
 
 test('colours come from tokens and motion can be reduced', () => {

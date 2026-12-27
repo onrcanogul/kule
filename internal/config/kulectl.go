@@ -3,11 +3,12 @@ package config
 import (
 	"bytes"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"kule/internal/i18n"
 )
 
 // Bin is the directory with kule's own copy of kulectl. Hook commands and agent
@@ -80,7 +81,7 @@ func linkInto(p Paths, dir string) (string, error) {
 		return link, nil
 	}
 	if _, err := os.Lstat(link); err == nil {
-		return "", fmt.Errorf("%s zaten var, dokunulmadı", link)
+		return "", i18n.Err("%s already exists and was left alone", link)
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err

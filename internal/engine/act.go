@@ -8,13 +8,14 @@ import (
 
 	"kule/internal/agents"
 	"kule/internal/collector"
+	"kule/internal/i18n"
 	"kule/internal/runner"
 	"kule/internal/snapshot"
 	"kule/internal/state"
 	"kule/internal/store"
 )
 
-var errNotNow = errors.New("bu görevde şu an yapılamaz")
+var errNotNow = i18n.Err("not possible for this task right now")
 
 // transitions are the actions that go through the state machine.
 var transitions = map[snapshot.ActionID]state.Action{
@@ -43,9 +44,9 @@ func possible(t store.Task, action snapshot.ActionID) error {
 		case state.Match(t.State, state.Event{Kind: state.UserAction, Action: to}) == nil:
 			return errNotNow
 		case action == snapshot.ActionRunVerify && t.VerifyCmd == "":
-			return errors.New("bu görevin kontrol komutu yok")
+			return i18n.Err("this task has no check command")
 		case action == snapshot.ActionRetry && t.Worktree == "":
-			return errors.New("bu görev kule dışında açılmış. çıktıyı oradaki agent'a ver ya da bitti say")
+			return i18n.Err("this task was opened outside kule. give the output to the agent there or mark it as done")
 		}
 		return nil
 	}
@@ -61,7 +62,7 @@ func possible(t store.Task, action snapshot.ActionID) error {
 			return errNotNow
 		}
 		if t.TmuxName == "" && !launching {
-			return errors.New("bu oturum kule dışında açılmış, kendi terminaline bak")
+			return i18n.Err("this session was opened outside kule, look at its own terminal")
 		}
 	case snapshot.ActionOpenDiff, snapshot.ActionOpenLog:
 		if !started && t.Worktree == "" {
@@ -69,10 +70,10 @@ func possible(t store.Task, action snapshot.ActionID) error {
 		}
 	case snapshot.ActionChangeAgent:
 		if started || launching {
-			return errors.New("başlamış görevin agent'ı değişmez")
+			return i18n.Err("the agent of a started task cannot be changed")
 		}
 	default:
-		return errors.New("bilinmeyen eylem")
+		return i18n.Err("unknown action")
 	}
 	return nil
 }
@@ -113,7 +114,7 @@ func (e *Engine) Act(key string, action snapshot.ActionID, permission int64) err
 	case snapshot.ActionChangeAgent:
 		return e.changeAgent(t)
 	}
-	return errors.New("bu eylem pencerede gösterilir")
+	return i18n.Err("this action is shown in the window")
 }
 
 func (e *Engine) openTerminal(t store.Task) error {
@@ -163,7 +164,7 @@ func (e *Engine) TaskText(key, kind string) (string, error) {
 	if action == snapshot.ActionOpenLog {
 		run, err := e.store.LastVerify(t.ID)
 		if errors.Is(err, store.ErrNotFound) {
-			return "", errors.New("bu görevde henüz kontrol çalışmadı")
+			return "", i18n.Err("no check has run for this task yet")
 		}
 		if err != nil {
 			return "", err
@@ -182,7 +183,7 @@ func (e *Engine) TaskText(key, kind string) (string, error) {
 	defer cancel()
 	text, err := r.Diff(ctx, j.Project, t.Worktree, t.Base, t.Branch)
 	if len(text) > maxText {
-		text = text[:maxText] + "\n… (kalanı gösterilmiyor)"
+		text = text[:maxText] + "\n… " + i18n.T("(the rest is not shown)")
 	}
 	return text, err
 }

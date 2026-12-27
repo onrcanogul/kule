@@ -25,12 +25,12 @@ phases:
   - id: a
     name: ilk
     tasks:
-      - {id: 1a, title: Birinci, agent: claude, prompt: yap, verify: "true"}
-      - {id: 1b, title: İkinci, agent: claude, prompt: yap}
+      - {id: 1a, title: First, agent: claude, prompt: do it, verify: "true"}
+      - {id: 1b, title: Second, agent: claude, prompt: do it}
   - id: b
-    name: diğer
+    name: other
     tasks:
-      - {id: 2a, title: Üçüncü, agent: codex, prompt: yap, verify: "true"}
+      - {id: 2a, title: Third, agent: codex, prompt: do it, verify: "true"}
 `
 
 type fixture struct {
@@ -201,7 +201,7 @@ func TestProjectProblems(t *testing.T) {
 	if s, _ := e.Snapshot(); s.Problem == nil || s.Problem.Kind != snapshot.ProblemNoProject {
 		t.Fatalf("%+v", s.Problem)
 	}
-	if err := e.AddProject(t.TempDir()); err == nil || !strings.Contains(err.Error(), "git deposu değil") {
+	if err := e.AddProject(t.TempDir()); err == nil || !strings.Contains(err.Error(), "not a git repository") {
 		t.Fatalf("got %v", err)
 	}
 

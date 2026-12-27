@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { t } from '../i18n/tr';
+import { t } from '../i18n';
 import { sessionLook, sessionName } from '../lib/sessions';
 import { agentLabel, look, statusLabel, type StatusLike } from '../lib/status';
 import { visible } from '../lib/text';

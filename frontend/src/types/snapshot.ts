@@ -1,6 +1,8 @@
 // Mirrors internal/snapshot/types.go field by field. Change both, plus
 // testdata/snapshot.json, in the same commit.
 
+import type { Language } from '../i18n';
+
 export const TASK_STATUSES = [
   'blocked', 'ready', 'queued', 'running', 'waiting', 'verifying', 'review', 'failed', 'done',
 ] as const;
@@ -25,6 +27,7 @@ export interface PlanSnapshot {
   agents: AgentView[];
   unmatchedSessions: UnmatchedSession[];
   approvals: Approvals;
+  language: Language;
   collector: { online: boolean; port: number; error?: string };
   environment: {
     kulectlInPath: boolean;
