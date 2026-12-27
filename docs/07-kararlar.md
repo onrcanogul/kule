@@ -1,0 +1,42 @@
+# 07 · Kararlar ve açık sorular
+
+Bir karar değiştiğinde satırı silme; yeni satır ekle ve eskisine "geçersiz, bkz. K-xx" yaz.
+
+## Verilen kararlar
+
+| No | Tarih | Karar | Neden |
+|---|---|---|---|
+| K-01 | 2026-12-27 | Masaüstü uygulaması, Wails ile | Go arka uç tek ikili; menü çubuğu desteği |
+| K-02 | 2026-12-27 | Durum, agent'ın beyanından değil hook olaylarından türetilir | Agent dosya güncellemeyi unutur; hook'lar deterministiktir |
+| K-03 | 2026-12-27 | Biten tur "bitti" sayılmaz; görev kontrol komutu geçince biter | Tur, soru sormak için de biter |
+| K-04 | 2026-12-27 | Uygulama kapalıyken hook olayları dosyada birikir, açılışta içeri alınır | Ayrı bir arka plan servisi gerekmesin |
+| K-05 | 2026-12-27 | Görsel yön: "terminal ruhu", koyu, monospace, yuvarlak köşeli, pastel | Sarı-siyah köşeli tasarım sert bulundu |
+| K-06 | 2026-12-27 | Uygulama yalnızca izlemez, planı paralel yürütür | Kullanıcı isteği |
+| K-07 | 2026-12-27 | Pano satırı = faz (iş kolu), sütun = faz içi sıra; agent kartta yazar | İşler `1a, 1b, 1c` diye sıralı veriliyor |
+| K-08 | 2026-12-27 | Teslim iki aşamalı: sürüm 1 izle + bildir, sürüm 2 başlat + yönet | İkinci aşama oturum yönetimi ve izin köprüsü gerektiriyor; birincisi tek başına işe yarar |
+
+## Varsayılanlar (değiştirmek istersen kodlamadan önce söyle)
+
+Bunlar dokümanlara yazıldı ama senin onayından geçmedi.
+
+| No | Varsayılan | Alternatif | Etkilediği görevler |
+|---|---|---|---|
+| V-01 | Oturumlar **tmux** içinde yaşar | Uygulama içi terminal (xterm.js + pty); daha bütünleşik ama çok daha fazla iş | 5a, 5b, 6c |
+| V-02 | İlk sürüm **yalnızca macOS** | Windows için tmux yerine ConPTY katmanı gerekir | 5a, 7c |
+| V-03 | Arayüz **React + TypeScript** | Svelte (daha küçük paket) | faz 2 |
+| V-04 | Her görev kendi **git worktree**'sinde çalışır | Tek çalışma dizini; paralel agent'lar birbirinin dosyasına basar | 5a |
+| V-05 | Claude Code hook'ları **proje yerelinde**, Codex hook'ları **kullanıcı düzeyinde** | İkisi de kullanıcı düzeyinde | 3d |
+| V-06 | Veri dizini `~/.kule/` | `~/Library/Application Support/kule` | 1b |
+| V-07 | Collector portu **4317** | Rastgele port + dosyaya yazma | 3a |
+| V-08 | Arayüz dili **Türkçe**, metinler ayrı dosyada | İlk günden İngilizce | 2a |
+| V-09 | Uygulama adı **kule** | | her yer |
+
+## Açık sorular
+
+1. **İzin köprüsü beklerken terminal ne gösteriyor?** Hook kararı beklerken agent terminalde soru göstermiyor olabilir. Kullanıcı terminale bakıp "takıldı" sanmasın diye bekleme süresi kısa (60 sn) tutuldu ve arayüze "terminalde sor" seçeneği konacak. Gerçek davranış 6a'da ölçülecek; kötüyse köprü varsayılan olarak kapalı gelir.
+2. **Birden fazla bağımlılığı olan görevin tabanı.** `needs: [2a, 1a]` olan görevin worktree'si hangi daldan açılacak? Şimdilik ilki; diğerlerini kullanıcı birleştirir. Otomatik birleştirme çakışma riski taşıyor.
+3. **Biten görevin dalı ne zaman ana dala girer?** Kule birleştirme yapmıyor. `1b`, `1a`'nın dalından açıldığı için zincir kendi içinde tutarlı; ama fazlar arası bağımlılıkta kullanıcı birleştirmeyi unutursa `needs` olan görev eski tabandan başlar.
+4. **Plan düzenleme ekranı.** Tasarımı yok. Sürüm 1'de `kule.yaml` elle yazılıyor. Ekran tasarlanmadan 7d başlamaz.
+5. **Agent bazlı görünüm.** Panoyu "satır = agent" olarak gösteren ikinci görünüm isteniyor mu? Veri modeli buna hazır (`agents` alanı); yalnızca arayüz işi.
+6. **Satış.** Lisans modeli, imzalama ve notarization, otomatik güncelleme, İngilizce arayüz. Sürüm 2 çalışmadan karar gerekmiyor.
+7. **Maliyet ve kota.** Paralel agent'lar abonelik kotasını hızlı tüketir. Kule kota bilgisini gösterebilir mi? Hook yüklerinde bu bilgi var mı, araştırılmadı.

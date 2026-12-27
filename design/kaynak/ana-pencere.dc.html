@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Ana pencere</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0;background:#1C1B22}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid #FFB38A;outline-offset:2px}
+input::placeholder{color:#A19DB3}
+kbd{font:inherit;padding:1px 7px;border-radius:6px;background:#26252F;border:1px solid #3D3B4A;color:#E4E1EE}
+.cut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes beat{from{opacity:1}to{opacity:.3}}
+.beat{animation:beat .9s ease-in-out infinite alternate}
+@media (prefers-reduced-motion: reduce){.beat{animation:none}}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; padding: 14px 16px; background: #1C1B22; color: #E4E1EE; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px; line-height: 1.5; display: flex; flex-direction: column; gap: 22px">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px">
+<span style="font-weight: 700; color: #FFB38A">kule</span>
+<span style="color: #A19DB3">/</span>
+<button style="min-height: 40px; padding: 0 4px; background: none; border: 0; font-weight: 500">shop-api</button>
+<input aria-label="Ara" placeholder="/  görev, agent veya dal ara" style="flex: 1 1 240px; max-width: 360px; min-height: 40px; box-sizing: border-box; padding: 0 14px; background: #26252F; border: 1px solid transparent; border-radius: 10px; color: #E4E1EE; font: inherit">
+<span style="margin-left: auto; display: inline-flex; align-items: center; gap: 8px; color: #A19DB3"><span style="width: 8px; height: 8px; border-radius: 50%; background: #8FE0B0" aria-hidden="true"></span>bağlantı açık</span>
+</header>
+<section style="border: 1px solid #3D3B4A; border-radius: 12px; padding: 0 8px 8px">
+<div style="display: flex; margin: -11px 0 2px"><h1 style="margin: 0 6px; padding: 0 8px; background: #1C1B22; font-size: 14px; font-weight: 500; color: #A19DB3">plan</h1></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 2px 8px">
+<span style="font-weight: 700">backend v1</span>
+<span style="display: inline-flex; align-items: center; gap: 10px"><span style="width: 150px; height: 8px; border-radius: 4px; background: #3D3B4A; display: flex" aria-hidden="true"><span style="width: 22%; border-radius: 4px; background: #8FE0B0"></span></span><span style="color: #A19DB3">2/9 görev bitti</span></span>
+<span style="display: inline-flex; align-items: center; gap: 8px; color: {{ planColor }}"><span style="width: 8px; height: 8px; border-radius: 50%; background: currentColor" aria-hidden="true"></span>{{ planState }}</span>
+<div style="margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px">
+<span style="display: inline-flex; align-items: center; gap: 8px; color: #A19DB3">aynı anda
+<button aria-label="Paralel agent sayısını azalt" onClick="{{ dec }}" style="width: 36px; min-height: 36px; padding: 0; background: #26252F; border: 0; border-radius: 8px; color: #E4E1EE">-</button>
+<span style="min-width: 10px; text-align: center; font-weight: 700; color: #E4E1EE">{{ limit }}</span>
+<button aria-label="Paralel agent sayısını artır" onClick="{{ inc }}" style="width: 36px; min-height: 36px; padding: 0; background: #26252F; border: 0; border-radius: 8px; color: #E4E1EE">+</button>
+agent</span>
+<button role="switch" aria-checked="{{ autoStr }}" onClick="{{ toggleAuto }}" style="display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 4px; background: none; border: 0">
+<span style="box-sizing: border-box; width: 36px; height: 20px; padding: 2px; border-radius: 10px; background: {{ autoBg }}; display: flex" aria-hidden="true"><span style="width: 16px; height: 16px; border-radius: 50%; background: #1C1B22; margin-left: {{ autoX }}"></span></span>sıradakini otomatik başlat</button>
+<button onClick="{{ togglePause }}" style="min-height: 40px; padding: 0 16px; background: #26252F; border: 0; border-radius: 10px">{{ pauseLabel }}</button>
+<button style="min-height: 40px; padding: 0 16px; background: #26252F; border: 0; border-radius: 10px">planı düzenle</button>
+</div>
+</div>
+</section>
+<div style="flex: 1; display: flex; flex-wrap: wrap; align-items: stretch; gap: 22px 16px">
+<main style="flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+<section style="border: 1px solid #3D3B4A; border-radius: 12px; padding: 0 8px 8px">
+<div style="display: flex; margin: -11px 0 2px"><h2 style="margin: 0 6px; padding: 0 8px; background: #1C1B22; font-size: 14px; font-weight: 500; color: #FFB38A">sıra sende <span style="color: #E4E1EE">{{ attentionCount }}</span></h2></div>
+<sc-for list="{{ attention }}" as="a" hint-placeholder-count="3">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 8px; border-radius: 8px; background: {{ a.rowBg }}">
+<button onClick="{{ a.pick }}" style="flex: 1 1 320px; min-width: 0; display: grid; grid-template-columns: 12px 26px minmax(0, 1fr); align-items: center; column-gap: 10px; min-height: 48px; padding: 0; background: none; border: 0; text-align: left">
+<span style="box-sizing: border-box; width: 12px; height: 12px; border-radius: {{ a.mR }}; background: {{ a.mBg }}; border: {{ a.mBd }}" aria-hidden="true"></span>
+<span style="font-weight: 700">{{ a.id }}</span>
+<span style="min-width: 0"><span class="cut" style="display: block">{{ a.title }}</span><span class="cut" style="display: block; color: #A19DB3">{{ a.ask }}</span></span>
+</button>
+<button style="min-height: 40px; padding: 0 16px; background: #FFB38A; color: #2A1A10; border: 0; border-radius: 10px; font-weight: 700">{{ a.a1 }}</button>
+<button style="min-height: 40px; padding: 0 16px; background: #26252F; border: 1px solid #3D3B4A; border-radius: 10px">{{ a.a2 }}</button>
+</div>
+</sc-for>
+</section>
+<section style="border: 1px solid #3D3B4A; border-radius: 12px; padding: 0 8px 10px">
+<div style="display: flex; justify-content: space-between; margin: -11px 0 2px">
+<h2 style="margin: 0 6px; padding: 0 8px; background: #1C1B22; font-size: 14px; font-weight: 500">görev planı</h2>
+<span style="margin: 0 6px; padding: 0 8px; background: #1C1B22; color: #A19DB3">şu an <span style="color: #E4E1EE">{{ active }}/{{ limit }}</span> agent çalışıyor</span>
+</div>
+<div style="overflow-x: auto">
+<div style="min-width: 680px">
+<div style="display: grid; grid-template-columns: 150px repeat(3, minmax(0, 1fr)); padding: 4px 8px 0; color: #A19DB3">
+<span></span><span style="padding-left: 14px">1. adım</span><span style="padding-left: 14px">2. adım</span><span style="padding-left: 14px">3. adım</span>
+</div>
+<sc-for list="{{ lanes }}" as="ln" hint-placeholder-count="4">
+<div style="display: grid; grid-template-columns: 150px repeat(3, minmax(0, 1fr)); align-items: center; padding: 5px 8px">
+<div style="padding-right: 10px">
+<div style="font-weight: 500">{{ ln.name }}</div>
+<div style="display: flex; align-items: center; gap: 4px; color: #A19DB3">
+<sc-for list="{{ ln.segs }}" as="s" hint-placeholder-count="3"><span style="width: 14px; height: 6px; border-radius: 3px; background: {{ s.c }}" aria-hidden="true"></span></sc-for>
+<span style="margin-left: 6px">{{ ln.progress }}</span>
+</div>
+</div>
+<sc-for list="{{ ln.cells }}" as="c" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; min-width: 0">
+<sc-if value="{{ c.has }}" hint-placeholder-val="{{ true }}">
+<span style="flex: none; width: 14px; height: 2px; background: {{ c.stub }}" aria-hidden="true"></span>
+<button onClick="{{ c.pick }}" style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 9px 12px; background: {{ c.cardBg }}; border: {{ c.cardBd }}; border-radius: 10px; text-align: left">
+<span style="display: flex; align-items: center; gap: 8px"><span class="{{ c.mk }}" style="flex: none; box-sizing: border-box; width: 12px; height: 12px; border-radius: {{ c.mR }}; background: {{ c.mBg }}; border: {{ c.mBd }}" aria-hidden="true"></span><span style="font-weight: 700">{{ c.id }}</span><span class="cut" style="margin-left: auto; color: {{ c.color }}">{{ c.label }}</span></span>
+<span class="cut">{{ c.title }}</span>
+<span class="cut" style="color: #A19DB3">{{ c.meta }}</span>
+</button>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</div>
+<p style="margin: 8px 8px 0; color: #A19DB3">satırlar aynı anda ilerler. satırın içinde görevler soldan sağa, önceki bitince başlar. görevi hangi agent'ın yaptığı kartın altında yazar.</p>
+</section>
+</main>
+<div style="flex: 1 0 360px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+<section style="border: 1px solid #3D3B4A; border-radius: 12px; padding: 0 8px 8px">
+<div style="display: flex; margin: -11px 0 2px"><h2 style="margin: 0 6px; padding: 0 8px; background: #1C1B22; font-size: 14px; font-weight: 500; color: #A19DB3">agent'lar</h2></div>
+<sc-for list="{{ agents }}" as="ag" hint-placeholder-count="2">
+<div style="padding: 2px 0">
+<div style="display: flex; justify-content: space-between; padding: 2px 8px"><span style="font-weight: 500">{{ ag.name }}</span><span style="color: #A19DB3">{{ ag.count }}</span></div>
+<sc-for list="{{ ag.jobs }}" as="j" hint-placeholder-count="2">
+<button onClick="{{ j.pick }}" style="display: grid; grid-template-columns: 12px 26px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; width: 100%; min-height: 36px; padding: 0 8px; background: {{ j.rowBg }}; border: 0; border-radius: 8px; text-align: left">
+<span class="{{ j.mk }}" style="box-sizing: border-box; width: 12px; height: 12px; border-radius: {{ j.mR }}; background: {{ j.mBg }}; border: {{ j.mBd }}" aria-hidden="true"></span>
+<span style="font-weight: 700">{{ j.id }}</span>
+<span class="cut">{{ j.title }}</span>
+<span style="color: {{ j.color }}">{{ j.label }}</span>
+</button>
+</sc-for>
+</div>
+</sc-for>
+</section>
+<aside aria-label="Seçili görev" style="flex: 1; box-sizing: border-box; border: 1px solid #3D3B4A; border-radius: 12px; padding: 0 18px 18px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; margin: -11px 0 -6px"><h2 style="margin: 0 -4px; padding: 0 8px; background: #1C1B22; font-size: 14px; font-weight: 500; color: #A19DB3">{{ d.lineText }}</h2></div>
+<div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px">
+<span style="font-size: 40px; font-weight: 500; line-height: 1.1">{{ d.id }}</span>
+<span style="display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px; border-radius: 999px; background: #26252F; color: {{ d.color }}"><span style="box-sizing: border-box; width: 10px; height: 10px; border-radius: {{ d.mR }}; background: {{ d.mBg }}; border: {{ d.mBd }}" aria-hidden="true"></span>{{ d.label }}</span>
+</div>
+<div style="margin-top: 4px; font-size: 16px; font-weight: 500">{{ d.title }}</div>
+</div>
+<dl style="margin: 0; display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 4px 12px">
+<dt style="color: #A19DB3">agent</dt><dd style="margin: 0">{{ d.agentText }}</dd>
+<dt style="color: #A19DB3">dal</dt><dd style="margin: 0; overflow-wrap: anywhere">{{ d.branchText }}</dd>
+<dt style="color: #A19DB3">son olay</dt><dd style="margin: 0">{{ d.lastEv }}</dd>
+</dl>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h3 style="margin: 0; font-size: 14px; font-weight: 400; color: #A19DB3">bitince çalışacak kontrol</h3>
+<div style="padding: 10px 14px; background: #26252F; border-radius: 10px; overflow-wrap: anywhere"><span style="color: #A19DB3">$ </span>{{ d.cmdText }}</div>
+<div style="color: #A19DB3">{{ d.resText }}</div>
+</div>
+<sc-if value="{{ d.hasMsg }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h3 style="margin: 0; font-size: 14px; font-weight: 400; color: #A19DB3">agent'ın son mesajı</h3>
+<p style="margin: 0">{{ d.msg }}</p>
+</div>
+</sc-if>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px">
+<button style="display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 0 14px; background: #FFB38A; color: #2A1A10; border: 0; border-radius: 10px; font-weight: 700">{{ d.a1 }}<span style="font-weight: 400">enter</span></button>
+<button style="display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 0 14px; background: #26252F; border: 0; border-radius: 10px">{{ d.a2 }}<span style="color: #A19DB3">t</span></button>
+</div>
+</aside>
+</div>
+</div>
+<footer style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 18px; padding: 8px 14px; background: #26252F; border-radius: 10px; color: #A19DB3">
+<span><span style="color: #E4E1EE">{{ total }}</span> görev · <span style="color: #8FE0B0">2</span> bitti · <span style="color: #FFB38A">{{ attentionCount }}</span> sıra sende · <span style="color: #8CC4FF">1</span> çalışıyor · 3 sırada</span>
+<span style="display: inline-flex; flex-wrap: wrap; gap: 6px 16px"><span><kbd>j</kbd> <kbd>k</kbd> gezin</span><span><kbd>enter</kbd> aç</span><span><kbd>boşluk</kbd> duraklat</span><span><kbd>?</kbd> yardım</span></span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1020}}'>
+class Component extends DCLogic {
+state = { sel: '2b', limit: 3, auto: true, paused: false };
+renderVals() {
+const DIM = '#A19DB3';
+const DASH = 'repeating-linear-gradient(90deg, #5E5A70 0 3px, transparent 3px 7px)';
+const S = {
+waiting: ['izin bekliyor', '#FFB38A', '3px', '#FFB38A', '0'],
+review: ['kontrol sende', '#C7ADFF', '3px', '#C7ADFF', '0'],
+failed: ['kontrol kaldı', '#FF8FA3', '3px', '#FF8FA3', '0'],
+running: ['çalışıyor', '#8CC4FF', '50%', 'transparent', '3px solid #8CC4FF'],
+done: ['bitti', '#8FE0B0', '50%', '#8FE0B0', '0'],
+blocked: ['sırada', DIM, '50%', 'transparent', '2px solid #6B677C']
+};
+const ACT = { waiting: ['terminale git', 'reddet'], review: ['kontrolü çalıştır', 'diff\'i aç'], failed: ['tekrar dene', 'logu aç'], running: ['terminale git', 'durdur'], done: ['diff\'i aç', 'yeniden çalıştır'], blocked: ['şimdi başlat', 'agent değiştir'] };
+const raw = [
+['faz 1', 'kimlik doğrulama', [
+{ id: '1a', title: 'User şeması ve migration', st: 'done', agent: 'claude code', when: '13:20', branch: 'task/1a-user-schema', cmd: 'go test ./internal/user/...', res: 'geçti · 13:20', ev: ['13:20', 'kontrol geçti'], msg: 'Migration ve User modeli hazır, testleri ekledim.' },
+{ id: '1b', title: 'JWT login endpoint', st: 'review', agent: 'claude code', when: '6 dk', branch: 'task/1b-jwt-login', cmd: 'go test ./internal/auth/...', ask: 'claude code işi bitirdi, kontrol etmeni bekliyor', a1: 'kontrolü çalıştır', a2: 'diff\'i aç', ev: ['13:58', 'tur bitti'], msg: 'Login endpoint ve token üretimi tamam. Rate limit eklemedim, ister misin?' },
+{ id: '1c', title: 'Refresh token akışı', st: 'blocked', agent: 'claude code', wait: '1b bitince başlar' }]],
+['faz 2', 'sipariş', [
+{ id: '2a', title: 'Order aggregate', st: 'done', agent: 'codex', when: '12:57', branch: 'task/2a-order', cmd: 'go test ./internal/order/...', res: 'geçti · 12:57', ev: ['12:57', 'kontrol geçti'] },
+{ id: '2b', title: 'Stok rezervasyonu', st: 'waiting', agent: 'claude code', when: '3 dk', branch: 'task/2b-stock', cmd: 'go test ./internal/stock/...', ask: 'claude code izin istiyor: docker compose up -d postgres', a1: 'izin ver', a2: 'reddet', ev: ['14:01', 'izin istendi'], msg: 'Entegrasyon testi için Postgres konteynerini başlatmam gerekiyor.' },
+{ id: '2c', title: 'Ödeme webhook', st: 'blocked', agent: 'claude code', wait: '2b bitince başlar' }]],
+['faz 3', 'bildirim', [
+{ id: '3a', title: 'E-posta şablonları', st: 'running', agent: 'codex', when: '12 dk', branch: 'task/3a-mail', cmd: 'go test ./internal/notify/...', ev: ['14:04', 'dosya düzenleniyor'] },
+{ id: '3b', title: 'Gönderim kuyruğu', st: 'blocked', agent: 'codex', wait: '3a bitince başlar' }]],
+['faz 4', 'raporlama', [
+{ id: '4a', title: 'Günlük satış özeti', st: 'failed', agent: 'codex', when: '18 dk', branch: 'task/4a-report', cmd: 'go test ./internal/report/...', res: 'kaldı · 2 test kırık · 13:46', ask: 'codex bitirdi ama 2 test kırık', a1: 'tekrar dene', a2: 'logu aç', ev: ['13:46', 'kontrol kaldı'], msg: 'Özet sorgusu ve endpoint hazır.' }]]
+];
+const sel = this.state.sel;
+const all = [];
+const lanes = raw.map((ph) => {
+const src = ph[2];
+const cells = src.map((t, i) => {
+const s = S[t.st];
+const on = t.id === sel;
+const o = Object.assign({}, t, {
+has: true, label: s[0], color: s[1], mR: s[2], mBg: s[3], mBd: s[4],
+mk: t.st === 'running' ? 'beat' : '',
+lineText: ph[0] + ' · ' + ph[1],
+rowBg: on ? '#2C2B36' : 'transparent',
+cardBg: t.st === 'blocked' ? 'transparent' : '#26252F',
+cardBd: on ? '1px solid #FFB38A' : (t.st === 'blocked' ? '1px dashed #4A4759' : '1px solid transparent'),
+stub: i === 0 ? 'transparent' : (src[i - 1].st === 'done' ? '#6B677C' : DASH),
+meta: t.wait || (t.agent + ' · ' + t.when),
+pick: () => this.setState({ sel: t.id })
+});
+all.push(o);
+return o;
+});
+while (cells.length < 3) cells.push({ has: false });
+const done = src.filter((t) => t.st === 'done').length;
+return { name: ph[1], progress: done + '/' + src.length, cells: cells, segs: src.map((t) => ({ c: t.st === 'done' ? '#8FE0B0' : '#3D3B4A' })) };
+});
+const d0 = all.find((t) => t.id === sel) || all[0];
+const act = ACT[d0.st];
+const d = Object.assign({}, d0, {
+agentText: d0.agent, branchText: d0.branch || 'başlayınca açılır',
+lastEv: d0.ev ? d0.ev[0] + '  ' + d0.ev[1] : 'henüz başlamadı',
+cmdText: d0.cmd || 'go test ./...', resText: d0.res || 'henüz çalıştırılmadı',
+hasMsg: !!d0.msg, a1: d0.a1 || act[0], a2: d0.a2 || act[1]
+});
+const live = all.filter((t) => t.st !== 'done' && t.st !== 'blocked');
+const agents = ['claude code', 'codex'].map((name) => {
+const jobs = live.filter((t) => t.agent === name);
+return { name: name, count: jobs.length + ' açık oturum', jobs: jobs };
+});
+const attention = all.filter((t) => t.ask);
+const p = this.state.paused;
+const auto = this.state.auto;
+return {
+lanes: lanes, d: d, agents: agents, attention: attention, attentionCount: attention.length, total: all.length,
+limit: this.state.limit, active: Math.min(2, this.state.limit),
+inc: () => this.setState({ limit: Math.min(8, this.state.limit + 1) }),
+dec: () => this.setState({ limit: Math.max(1, this.state.limit - 1) }),
+autoStr: auto ? 'true' : 'false', autoBg: auto ? '#8FE0B0' : '#4A4759', autoX: auto ? '16px' : '0px',
+toggleAuto: () => this.setState({ auto: !auto }),
+planState: p ? 'duraklatıldı' : 'çalışıyor', planColor: p ? '#FFB38A' : '#8CC4FF',
+pauseLabel: p ? 'devam et' : 'duraklat',
+togglePause: () => this.setState({ paused: !p })
+};
+}
+}
+</script>
+</body>
+</html>

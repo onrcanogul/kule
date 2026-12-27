@@ -1,0 +1,269 @@
+# 06 · Arayüz
+
+Tasarımın doğrusu ekran görüntüleridir: `design/ana-pencere.png` (1360×1020) ve `design/menu-cubugu.png` (380×540). Bu doküman onları ölçülere ve davranışa çevirir. Görüntü ile doküman çelişirse görüntü kazanır; farkı `docs/07-kararlar.md` içine yaz.
+
+## Yön
+
+"Terminal ruhu, yumuşak hali." Bir TUI gibi tek monospace yazı tipi ve tek boyut; ama köşeler yuvarlak, renkler pastel, boşluk bol. Kullanıcı terminal bilmek zorunda değildir: her durumun düz bir cümlesi ve tıklanacak bir düğmesi vardır.
+
+Yapma: gradyan, gölge, cam efekti, emoji, ikon paketi, büyük harfli başlık, ikinci bir yazı ailesi.
+
+## Token'lar
+
+`frontend/src/styles/tokens.css`:
+
+```css
+:root {
+  /* zemin */
+  --bg:            #1C1B22;
+  --surface:       #26252F;   /* kart, düğme, girdi */
+  --surface-sel:   #2C2B36;   /* seçili satır */
+  --border:        #3D3B4A;   /* panel kenarlığı */
+  --border-dashed: #4A4759;   /* sıradaki kart */
+  --rail:          #6B677C;   /* biten bağlantı, boş halka */
+  --rail-dash:     #5E5A70;   /* açılmamış bağlantı */
+
+  /* metin */
+  --text:          #E4E1EE;
+  --dim:           #A19DB3;
+
+  /* vurgu ve durum */
+  --accent:        #FFB38A;   /* şeftali: sıra sende, birincil düğme, odak */
+  --on-accent:     #2A1A10;
+  --ok:            #8FE0B0;   /* nane: bitti */
+  --run:           #8CC4FF;   /* gök: çalışıyor */
+  --review:        #C7ADFF;   /* lila: kontrol sende */
+  --fail:          #FF8FA3;   /* gül: kontrol kaldı */
+
+  /* yazı */
+  --font: 'JetBrains Mono', ui-monospace, monospace;
+  --fs:        14px;
+  --lh:        1.5;
+  --fs-title:  16px;          /* seçili görev başlığı */
+  --fs-id:     40px;          /* seçili görev kimliği */
+  --fs-small:  13px;          /* menü çubuğu penceresi */
+
+  /* köşe */
+  --r-pane:   12px;
+  --r-ctl:    10px;           /* düğme, kart, girdi */
+  --r-row:     8px;
+  --r-kbd:     6px;
+  --r-mark:    3px;           /* kare işaret */
+
+  /* boşluk */
+  --pad-window: 14px 16px;
+  --gap-pane:   22px;         /* paneller arası; kenarlıktaki başlığa yer bırakır */
+  --gap-col:    16px;
+}
+```
+
+Kalınlıklar: 400 (gövde), 500 (panel ve faz başlığı), 700 (görev kimliği, birincil düğme, "kule").
+
+Yazı tipi dosyaları `frontend/public/fonts/` altında paketlenir (JetBrains Mono, OFL lisansı). Çalışma anında ağdan yükleme yapılmaz.
+
+## Durum gösterimi
+
+Her durum üç şeyle birlikte gösterilir: şekil, renk, metin.
+
+| Durum | İşaret (12×12) | Renk | Metin |
+|---|---|---|---|
+| `done` | dolu daire | `--ok` | bitti |
+| `running` | 3px halka, yavaş yanıp sönen | `--run` | çalışıyor |
+| `verifying` | 3px halka, yanıp sönen | `--run` | kontrol ediliyor |
+| `waiting` (permission) | dolu yuvarlak köşeli kare | `--accent` | izin bekliyor |
+| `waiting` (turn_ended, session_closed) | dolu yuvarlak köşeli kare | `--accent` | cevap bekliyor |
+| `review` | dolu yuvarlak köşeli kare | `--review` | kontrol sende |
+| `failed` | dolu yuvarlak köşeli kare | `--fail` | kontrol kaldı |
+| `ready` | 2px halka | `--text` | hazır |
+| `queued` | 2px halka | `--dim` | yuva bekliyor |
+| `blocked` | 2px halka | `--rail` | sırada |
+
+Kural: **kare = senden bir şey bekleniyor**, **daire = beklenmiyor**.
+
+Yanıp sönme: opaklık 1 ↔ 0.3, 0.9 sn, `ease-in-out`, `alternate`. `prefers-reduced-motion: reduce` altında animasyon yok.
+
+`stale` görevde metnin sonuna `· 12 dk sessiz` eklenir ve halka `--dim` olur.
+
+## Panel
+
+Her bölüm bir paneldir: 1px `--border`, `--r-pane`, başlık kenarlığın üstünde oturur.
+
+```
+╭─ sıra sende 3 ──────────────────────╮
+│                                     │
+╰─────────────────────────────────────╯
+```
+
+Uygulaması: panelin ilk çocuğu `margin-top: -11px` alan bir satır; başlığın arka planı `--bg`, yatay dolgusu 8px. Sağ başlık (ör. "şu an 2/3 agent çalışıyor") aynı satırın sağ ucunda, aynı teknikle durur. Panel iç dolgusu `0 8px 8px`.
+
+## Ana pencere
+
+Yukarıdan aşağı beş bölge:
+
+### 1. Üst satır
+
+`kule` (700, `--accent`) · `/` · proje adı (düğme: proje değiştirici) · arama girdisi (`/  görev, agent veya dal ara`, `--surface`, `--r-ctl`, yükseklik 40) · sağda bağlantı göstergesi (8px daire + "bağlantı açık" / "bağlantı yok").
+
+### 2. Plan paneli
+
+Soldan sağa: plan adı (700) · ilerleme çubuğu (150×8, `--border` üstünde `--ok`) + "2/9 görev bitti" · plan durumu (nokta + "çalışıyor" `--run` / "duraklatıldı" `--accent` / "başlamadı" `--dim`).
+
+Sağda kontroller:
+
+| Kontrol | Davranış |
+|---|---|
+| `aynı anda [-] 3 [+] agent` | `max_parallel`, 1–8 arası. Düğmeler 36×36. |
+| anahtar: `sıradakini otomatik başlat` | `auto_advance`. `role="switch"`. Açıkken ray `--ok`. |
+| `duraklat` / `devam et` | Plan durumu. Plan başlamadıysa etiket `planı başlat` ve düğme birincil stilde. |
+| `planı düzenle` | Sürüm 1'de `kule.yaml` dosyasını varsayılan düzenleyicide açar. |
+
+### 3. Sıra sende paneli
+
+Başlık `--accent` renginde, yanında sayı. Her satır:
+
+- işaret · kimlik (700) · iki satır metin: görev başlığı, altında `--dim` renkte durum cümlesi
+- sağda iki düğme: birincil (`--accent` zemin, `--on-accent` metin, 700) ve ikincil (`--surface`, 1px `--border`)
+
+Satırın metin kısmına tıklamak görevi seçer; düğmeler eylemi doğrudan yapar. Seçili satırın zemini `--surface-sel`.
+
+Cümle ve düğmeler:
+
+| Durum | Cümle | Birincil | İkincil |
+|---|---|---|---|
+| `waiting` / permission | `{agent} izin istiyor: {komut}` | izin ver | reddet |
+| `waiting` / turn_ended | `{agent} durdu, cevabını bekliyor` | terminale git | bitti say |
+| `waiting` / session_closed | `{agent} oturumu kapandı` | yeniden başlat | bitti say |
+| `review` | `{agent} işi bitirdi, kontrol etmeni bekliyor` | kontrolü çalıştır | diff'i aç |
+| `failed` | `{agent} bitirdi ama {özet}` | tekrar dene | logu aç |
+
+Sıralama: en uzun süredir bekleyen en üstte. Panel boşsa tek satır: `şu an senden beklenen bir şey yok.`
+
+### 4. Görev planı paneli
+
+Sağ başlık: `şu an {aktif}/{sınır} agent çalışıyor`.
+
+Izgara: ilk sütun 150px (faz adı + ilerleme parçaları + `1/3`), sonra eşit genişlikte adım sütunları. Sütun sayısı en uzun fazın görev sayısıdır; başlık satırı `1. adım`, `2. adım` ...
+
+- **Satır = faz (iş kolu).** Satırlar birbirine paralel ilerler.
+- **Sütun = faz içi sıra.** Soldan sağa, önceki bitince başlar.
+- Görevi yapan agent kartın alt satırında yazar; aynı satırdaki görevler farklı agent'larda olabilir.
+
+Kart (`--surface`, `--r-ctl`, dolgu `9px 12px`):
+
+```
+● 1a                    bitti
+User şeması ve migration
+claude code · 13:20
+```
+
+- 1. satır: işaret · kimlik (700) · sağda durum metni (durum renginde)
+- 2. satır: başlık, taşarsa `…`
+- 3. satır (`--dim`): `{agent} · {süre ya da saat}`; `blocked` ise `{kimlik} bitince başlar`
+
+Kart türleri:
+
+| Tür | Görünüm |
+|---|---|
+| olağan | `--surface` zemin, kenarlık yok |
+| seçili | 1px `--accent` kenarlık |
+| `blocked`, `ready`, `queued` | zemin yok, 1px kesikli `--border-dashed` |
+
+Kartlar arası bağlantı: 14px genişlikte 2px çizgi. Önceki görev bittiyse düz `--rail`, değilse kesikli `--rail-dash`.
+
+Panelin altında açıklama (`--dim`): `satırlar aynı anda ilerler. satırın içinde görevler soldan sağa, önceki bitince başlar. görevi hangi agent'ın yaptığı kartın altında yazar.`
+
+Faz 3'ten uzun planlar: sütunlar 220px'in altına inmez, panel yatay kayar.
+
+### 5. Sağ sütun (360px)
+
+**agent'lar paneli:** her agent için ad (500) + `{n} açık oturum`, altında o agent'ın bitmemiş ve başlamış görevleri: işaret · kimlik · başlık · durum metni. Satır 36px, tıklayınca görev seçilir.
+
+**Seçili görev paneli:** başlığı `faz {n} · {faz adı}`.
+
+- kimlik (`--fs-id`, 500) + durum hapı (`--surface` zemin, tam yuvarlak, işaret + metin)
+- başlık (`--fs-title`, 500)
+- alan listesi (etiket sütunu 80px, `--dim`): `agent`, `dal`, `son olay`
+- `bitince çalışacak kontrol`: `$ {komut}` kutusu (`--surface`, `--r-ctl`), altında son sonuç (`geçti · 13:20`, `kaldı · 2 test kırık · 13:46`, `henüz çalıştırılmadı`)
+- `agent'ın son mesajı`: düz paragraf; mesaj yoksa bölüm çizilmez
+- en altta iki düğme, dikey: birincil (sağında `enter`) ve ikincil (sağında `t`)
+
+Duruma göre düğmeler:
+
+| Durum | Birincil | İkincil |
+|---|---|---|
+| `waiting` / permission | izin ver | reddet |
+| `waiting` / diğer | terminale git | bitti say |
+| `running`, `verifying` | terminale git | durdur |
+| `review` | kontrolü çalıştır | diff'i aç |
+| `failed` | tekrar dene | logu aç |
+| `done` | diff'i aç | yeniden çalıştır |
+| `blocked`, `ready`, `queued` | şimdi başlat | agent değiştir |
+
+`blocked` görevde `şimdi başlat` bağımlılığı atlar; bu yüzden tek satırlık onay ister: `{kimlik} henüz bitmedi. yine de başlatılsın mı?`
+
+### Alt çubuk
+
+`--surface` zemin, `--r-ctl`. Solda sayılar: `{toplam} görev · {n} bitti · {n} sıra sende · {n} çalışıyor · {n} sırada` (sayılar durum renginde). Sağda klavye ipuçları `kbd` stilinde.
+
+## Klavye
+
+| Tuş | Eylem |
+|---|---|
+| `j` / `k` | Sonraki / önceki görev (faz, sonra adım sırasıyla) |
+| `h` / `l` | Aynı satırda önceki / sonraki adım |
+| `enter` | Seçili görevin birincil eylemi |
+| `t` | Seçili görevin ikincil eylemi |
+| `boşluk` | Planı duraklat / devam ettir |
+| `/` | Aramaya odaklan |
+| `g` `s` | "sıra sende"deki ilk göreve git |
+| `?` | Kısayol listesi |
+| `esc` | Aramadan / pencereden çık |
+
+Kısayollar bir girdi odaktayken çalışmaz. Odak halkası: 2px `--accent`, 2px boşluk.
+
+## Menü çubuğu
+
+**İkon:** yanında "sıra sende" sayısı. Sayı 0 ise yalnızca ikon.
+
+**Pencere** (380px geniş, `--r-pane` yerine 16px köşe, yazı `--fs-small`):
+
+1. üst satır: `kule / {proje}` · sağda plan durumu
+2. `sıra sende {n}` paneli: en eski bekleyen görev açılmış halde (zemin `--surface-sel`, altında birincil + ikincil düğme), diğerleri tek satır (işaret · kimlik · başlık / durum · süre)
+3. `çalışıyor {n}` paneli
+4. `sırada {kimlikler}`
+5. alt düğmeler: `pencereyi aç` (birincil) · `planı duraklat`
+
+## Bildirimler
+
+Bir görev "sıra sende" durumlarından birine girdiğinde sistem bildirimi:
+
+| Durum | Başlık | Metin |
+|---|---|---|
+| izin | `2b izin bekliyor` | `docker compose up -d postgres` |
+| durdu | `1b cevap bekliyor` | agent'ın son mesajının ilk 120 karakteri |
+| inceleme | `1b bitti, kontrol sende` | görev başlığı |
+| kaldı | `4a kontrol kaldı` | kontrol özeti |
+
+Bildirime tıklamak pencereyi açar ve görevi seçer. Aynı görev için 60 sn içinde ikinci bildirim gönderilmez.
+
+## Kenar durumları
+
+| Durum | Gösterim |
+|---|---|
+| Proje yok | Ortada tek panel: `bir proje ekle` düğmesi ve bir cümle açıklama |
+| `kule.yaml` hatalı | Plan paneli yerine hata listesi (dosya:satır + mesaj) ve `dosyayı aç` |
+| Plan başlamadı | Tüm kartlar kesikli; plan panelinde birincil `planı başlat` |
+| Hepsi bitti | Sıra sende paneli: `plan tamamlandı. {n} görev, {süre}.` |
+| Hook'lar kurulu değil | Üst satırın altında şerit: `{agent} bağlı değil` + `bağla` |
+| Eşlenmemiş oturum | agent'lar panelinde `--dim` satır: `görevsiz oturum · {cwd}` + `göreve bağla` |
+| Collector portu dolu | Şerit: `4317 portu kullanımda` + `başka port dene` |
+
+## Daralma
+
+- 1100px altı: sağ sütun ana sütunun altına iner.
+- 760px altı: görev planı yatay kayar, plan paneli kontrolleri alt satıra geçer.
+- En küçük pencere: 720×560.
+
+## Metinler
+
+Tüm metinler `frontend/src/i18n/tr.ts` içinde anahtarla durur. Küçük harf yazılır; özel adlar (görev başlıkları, komutlar) kullanıcının yazdığı gibi kalır. İkinci dil eklemek için yalnızca yeni bir dosya gerekir.
