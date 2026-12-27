@@ -228,10 +228,12 @@ Kısayollar bir girdi odaktayken çalışmaz. Odak halkası: 2px `--accent`, 2px
 **Pencere** (380px geniş, `--r-pane` yerine 16px köşe, yazı `--fs-small`):
 
 1. üst satır: `kule / {proje}` · sağda plan durumu
-2. `sıra sende {n}` paneli: en eski bekleyen görev açılmış halde (zemin `--surface-sel`, altında birincil + ikincil düğme), diğerleri tek satır (işaret · kimlik · başlık / durum · süre)
+2. `sıra sende {n}` paneli: en eski bekleyen görev açılmış halde (zemin `--surface-sel`, altında birincil + ikincil düğme; izin isteğinde neye izin verildiği düğmelerin üstünde yazar), diğerleri tek satır (işaret · kimlik · başlık / durum · süre)
 3. `çalışıyor {n}` paneli
 4. `sırada {kimlikler}`
 5. alt düğmeler: `pencereyi aç` (birincil) · `planı duraklat`
+
+Boy içeriğe göre 160 ile 800px arasında. `diff'i aç` ve `logu aç` ana pencerede açılır. Sağ tık menüsü: `pencereyi aç`, `kule'den çık`. Ana pencereyi kapatmak uygulamadan çıkmaz.
 
 ## Bildirimler
 

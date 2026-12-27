@@ -5,6 +5,7 @@ import { wailsBackend } from './backend.wails';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/main.css';
+import './styles/menu.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

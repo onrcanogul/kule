@@ -5,6 +5,7 @@ import { t } from '../i18n/tr';
 import type { StatusLike } from '../lib/status';
 import { createStore } from '../store';
 import { MainWindow } from './MainWindow';
+import { MenuBarWindow } from './MenuBarWindow';
 import { samples } from './samples';
 
 const NOW = new Date('2026-12-27T11:04:00Z');
@@ -24,9 +25,11 @@ export const GALLERY_STATES: StatusLike[] = [
   { status: 'blocked', stale: false },
 ];
 
-// GalleryScreen shows one sample full size, at #/gallery/<name>/<selected task>.
+// GalleryScreen shows one sample full size, at #/gallery/<name>/<selected task>
+// or, for the menu bar window, #/gallery/menu/<name>.
 export function GalleryScreen({ path }: { path: string }) {
-  const [name, select] = path.split('/');
+  const menu = path.startsWith('menu/');
+  const [name, select] = (menu ? path.slice('menu/'.length) : path).split('/');
   const snapshot = samples[name] ?? samples.main;
   const store = useMemo(() => createStore(createFakeBackend(snapshot)), [snapshot]);
   useEffect(() => {
@@ -34,7 +37,8 @@ export function GalleryScreen({ path }: { path: string }) {
     if (select) void Promise.resolve().then(() => setTimeout(() => store.select(select)));
     return off;
   }, [store, select]);
-  return <MainWindow store={store} fixedNow={new Date(snapshot.generatedAt)} />;
+  const Screen = menu ? MenuBarWindow : MainWindow;
+  return <Screen store={store} fixedNow={new Date(snapshot.generatedAt)} />;
 }
 
 export function Gallery() {
@@ -68,6 +72,7 @@ export function Gallery() {
       <Pane title={t('gallery.screens')}>
         <div className="gallery-row">
           {Object.keys(samples).map((name) => <a key={name} className="accent" href={`#/gallery/${name}`}>{name}</a>)}
+          {Object.keys(samples).map((name) => <a key={name} href={`#/gallery/menu/${name}`}>menu/{name}</a>)}
         </div>
       </Pane>
     </main>

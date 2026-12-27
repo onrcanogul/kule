@@ -36,5 +36,6 @@ export function createFakeBackend(initial: PlanSnapshot, log: (...args: unknown[
     linkKulectl: async () => { log('linkKulectl'); return ''; },
     tryNextPort: note('tryNextPort'),
     showMain: note('showMain'),
+    fitMenu: async () => {},
   };
 }

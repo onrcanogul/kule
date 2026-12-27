@@ -5,7 +5,7 @@ Amaç: pencere kapalıyken de "sıra bende mi" sorusunun cevabı. Bu faz bittiğ
 Karşılaştırma görüntüsü: `design/menu-cubugu.png`. Kaynak: `design/kaynak/menu-cubugu.dc.html`.
 
 ### 4a · Menü çubuğu ikonu ve penceresi
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 2d
 - **Dal:** `task/4a-menubar`
 - **Oku:** `docs/06-arayuz.md` (menü çubuğu), Wails v3 sistem tepsisi dokümanı
@@ -21,7 +21,7 @@ Karşılaştırma görüntüsü: `design/menu-cubugu.png`. Kaynak: `design/kayna
   - Sayı snapshot ile aynı anda güncellenir; 0 olduğunda yalnızca ikon kalır.
   - Pencere dışına tıklayınca kapanır; `esc` kapatır.
 - **Doğrula:** `(cd frontend && npm test -- --run && npm run build) && task build`
-- **Not:**
+- **Not:** Pencere kapatma, tepsiye tıklama, boy değişimi, sayı ve Dock'tan geri açma paketlenmiş uygulamada programla sınandı; dışına tıklama ve `esc` Wails'in `HideOnFocusLost`/`HideOnEscape` ayarına bırakıldı, elle denenmedi. İkonlar `build/icon/draw.swift` ile üretilir.
 
 ### 4b · Bildirimler
 - **Durum:** bekliyor

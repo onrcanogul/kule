@@ -5,7 +5,7 @@ import type { ActionId, AgentName, PlanSnapshot, RunState, TaskEvent } from './t
 export interface Backend {
   getSnapshot(): Promise<PlanSnapshot>;
   onSnapshot(fn: (snap: PlanSnapshot) => void): () => void;
-  onSelect(fn: (taskKey: string) => void): () => void;
+  onSelect(fn: (taskKey: string, action?: ActionId) => void): () => void;
   act(taskKey: string, action: ActionId): Promise<void>;
   getTaskText(taskKey: string, kind: 'diff' | 'log'): Promise<string>;
   getTaskEvents(taskKey: string, limit: number): Promise<TaskEvent[]>;
@@ -23,5 +23,7 @@ export interface Backend {
   uninstallHooks(agent: AgentName): Promise<string>;
   linkKulectl(): Promise<string>;
   tryNextPort(): Promise<void>;
-  showMain(taskKey: string): Promise<void>;
+  // showMain opens the main window, selects the task and runs action there.
+  showMain(taskKey: string, action?: ActionId): Promise<void>;
+  fitMenu(height: number): Promise<void>;
 }

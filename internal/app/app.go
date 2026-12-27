@@ -41,28 +41,18 @@ func Run(assets fs.FS) error {
 		return err
 	}
 
+	service := &Service{engine: eng}
 	app := application.New(application.Options{
 		Name:        "kule",
 		Description: "coding agent control tower",
 		Logger:      log,
-		Services:    []application.Service{application.NewService(&Service{engine: eng})},
+		Services:    []application.Service{application.NewService(service)},
 		Assets:      application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
-		Mac:         application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:             "main",
-		Title:            "kule",
-		Width:            1360,
-		Height:           1020,
-		MinWidth:         720,
-		MinHeight:        560,
-		BackgroundColour: application.NewRGB(0x1C, 0x1B, 0x22),
-		Mac: application.MacWindow{
-			TitleBar:   application.MacTitleBar{AppearsTransparent: true},
-			Appearance: application.NSAppearanceNameDarkAqua,
-		},
-		URL: "/",
+	service.windows = newWindows(app)
+	eng.Start(func(s snapshot.PlanSnapshot) {
+		app.Event.Emit(eventSnapshot, s)
+		service.windows.update(s)
 	})
-	eng.Start(func(s snapshot.PlanSnapshot) { app.Event.Emit(eventSnapshot, s) })
 	return errors.Join(app.Run(), eng.Close())
 }

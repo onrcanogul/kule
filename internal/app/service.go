@@ -10,7 +10,8 @@ import (
 // Service is the interface offered to the frontend. Every exported method is
 // callable from frontend/src/backend.wails.ts by name.
 type Service struct {
-	engine *engine.Engine
+	engine  *engine.Engine
+	windows *windows
 }
 
 func (s *Service) GetSnapshot() (snapshot.PlanSnapshot, error) { return s.engine.Snapshot() }
@@ -46,3 +47,12 @@ func (s *Service) BindSession(id int64, taskKey string) error {
 	return s.engine.BindSession(id, taskKey)
 }
 func (s *Service) TryNextPort() error { return s.engine.TryNextPort() }
+
+// ShowMain opens the main window and, when taskKey is given, selects the task.
+// action is one of the actions that show something there (diff, log).
+func (s *Service) ShowMain(taskKey, action string) {
+	s.windows.open(Selection{TaskKey: taskKey, Action: action})
+}
+
+// FitMenu is called by the menu bar window with its content height.
+func (s *Service) FitMenu(height int) { s.windows.fitMenu(height) }

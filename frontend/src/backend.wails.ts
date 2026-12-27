@@ -1,6 +1,6 @@
 import { Call, Events } from '@wailsio/runtime';
 import type { Backend } from './backend';
-import type { PlanSnapshot } from './types/snapshot';
+import type { ActionId, PlanSnapshot } from './types/snapshot';
 
 // The Go methods live on Service in internal/app/service.go.
 const call = <T>(method: string, ...args: unknown[]): Promise<T> => Call.ByName(`kule/internal/app.Service.${method}`, ...args);
@@ -8,7 +8,7 @@ const call = <T>(method: string, ...args: unknown[]): Promise<T> => Call.ByName(
 export const wailsBackend: Backend = {
   getSnapshot: () => call('GetSnapshot'),
   onSnapshot: (fn) => Events.On('snapshot:changed', (ev: { data: PlanSnapshot }) => fn(ev.data)),
-  onSelect: (fn) => Events.On('task:selected', (ev: { data: string }) => fn(ev.data)),
+  onSelect: (fn) => Events.On('task:selected', (ev: { data: { taskKey: string; action?: ActionId } }) => fn(ev.data.taskKey, ev.data.action)),
   act: (key, action) => call('Act', key, action),
   getTaskText: (key, kind) => call('GetTaskText', key, kind),
   getTaskEvents: (key, limit) => call('GetTaskEvents', key, limit),
@@ -26,5 +26,6 @@ export const wailsBackend: Backend = {
   uninstallHooks: (agent) => call('UninstallHooks', agent),
   linkKulectl: () => call('LinkKulectl'),
   tryNextPort: () => call('TryNextPort'),
-  showMain: (key) => call('ShowMain', key),
+  showMain: (key, action) => call('ShowMain', key, action ?? ''),
+  fitMenu: (height) => call('FitMenu', height),
 };

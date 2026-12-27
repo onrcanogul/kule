@@ -94,9 +94,14 @@ export function matches(task: TaskView, query: string): boolean {
     .some((field) => field.toLocaleLowerCase('tr').includes(q));
 }
 
+// isRunning covers everything that is moving without the user.
+export function isRunning(task: TaskView): boolean {
+  return task.status === 'running' || task.status === 'verifying' || task.statusReason === 'launching';
+}
+
 export function counts(snap: PlanSnapshot) {
   const tasks = allTasks(snap);
-  const running = tasks.filter((x) => x.status === 'running' || x.status === 'verifying' || x.statusReason === 'launching').length;
+  const running = tasks.filter(isRunning).length;
   const attention = snap.attention.length;
   const done = snap.plan.doneCount;
   return { total: tasks.length, done, attention, running, waiting: tasks.length - done - attention - running };

@@ -74,7 +74,10 @@ export function createStore(backend: Backend) {
     connect() {
       const off = [
         backend.onSnapshot(receive),
-        backend.onSelect((key) => store.select(key)),
+        backend.onSelect((key, action) => {
+          store.select(key);
+          if (action) void store.act(key, action);
+        }),
       ];
       void run(backend.getSnapshot().then(receive));
       return () => off.forEach((fn) => fn());

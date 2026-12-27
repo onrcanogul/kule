@@ -165,6 +165,16 @@ export const tr = {
   'bar.pause': 'duraklat',
   'bar.help': 'yardım',
 
+  // menu bar window
+  'menu.plan': 'plan {status}',
+  'menu.permission': 'izin istiyor',
+  'menu.running': 'çalışıyor',
+  'menu.next': 'sırada',
+  'menu.open': 'pencereyi aç',
+  'menu.pause': 'planı duraklat',
+  'menu.resume': 'devam et',
+  'menu.start': 'planı başlat',
+
   // keyboard
   'key.enter': 'enter',
   'key.space': 'boşluk',

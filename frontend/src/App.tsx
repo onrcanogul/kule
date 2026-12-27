@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import type { Backend } from './backend';
 import { MainWindow } from './screens/MainWindow';
+import { MenuBarWindow } from './screens/MenuBarWindow';
 import { createStore } from './store';
 
 const Gallery = lazy(() => import('./screens/Gallery').then((m) => ({ default: m.Gallery })));
@@ -22,11 +23,11 @@ export function App({ backend }: { backend: Backend }) {
     const path = hash.slice('#/gallery'.length).replace(/^\//, '');
     return <Suspense>{path ? <GalleryScreen path={path} /> : <Gallery />}</Suspense>;
   }
-  return <Live backend={backend} />;
+  return <Live backend={backend} menu={hash === '#/menubar'} />;
 }
 
-function Live({ backend }: { backend: Backend }) {
-  const [store] = useState(() => createStore(backend));
+function Live({ backend, menu }: { backend: Backend; menu: boolean }) {
+  const [store] = useState(() => createStore(menu ? { ...backend, onSelect: () => () => {} } : backend));
   useEffect(() => store.connect(), [store]);
-  return <MainWindow store={store} />;
+  return menu ? <MenuBarWindow store={store} /> : <MainWindow store={store} />;
 }

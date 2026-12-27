@@ -1,5 +1,6 @@
 import type { ReactNode, RefObject } from 'react';
 import { t } from '../i18n/tr';
+import { planLook } from '../lib/plan';
 import type { PlanSnapshot } from '../types/snapshot';
 import { Dot } from './primitives';
 
@@ -33,8 +34,6 @@ export function TopBar({ snapshot, query, onSearch, searchRef, project }: {
 }
 
 export function PlanState({ snapshot }: { snapshot: PlanSnapshot }) {
-  const { runState, finishedAt } = snapshot.plan;
-  if (finishedAt) return <Dot color="var(--ok)">{t('plan.finished')}</Dot>;
-  const color = { idle: 'var(--dim)', running: 'var(--run)', paused: 'var(--accent)' }[runState];
-  return <Dot color={color}>{t(`plan.${runState}`)}</Dot>;
+  const { color, label } = planLook(snapshot.plan);
+  return <Dot color={color}>{t(label)}</Dot>;
 }
