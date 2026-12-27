@@ -128,6 +128,10 @@ Kurallar:
 - Duraklatma çalışan agent'ları durdurmaz; yalnızca yeni görev başlatmaz. Arayüzde bunu söyleyen bir satır olmalı.
 - Bir görev `failed` olduğunda ona bağlı görevler `blocked` kalır. Başka fazlar etkilenmez.
 
+Yeniden açılış: uygulama açıldığında ve sonra 15 saniyede bir tmux'a hangi oturumların yaşadığı sorulur. Kule'nin açtığı oturumu ölmüş `running` / `waiting` görevler `waiting / session_closed` olur, açılırken ölenler `launch_failed` olur. Yarıda kesilen kontrol (`verifying`) baştan çalıştırılır. Kule dışında açılan oturumlar (tmux adı olmayanlar) bu denetime girmez.
+
+Kule'nin kapattığı bir oturumdan sonradan gelen `session_ended` yok sayılır; yoksa `yeniden çalıştır` ile açılan yeni oturum kapanmış görünürdü.
+
 ## Oturum ile görevi eşleme
 
 Bir hook olayı geldiğinde hangi göreve ait olduğu şu sırayla bulunur:

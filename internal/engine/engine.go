@@ -12,6 +12,7 @@ import (
 
 	"kule/internal/collector"
 	"kule/internal/config"
+	"kule/internal/runner"
 	"kule/internal/snapshot"
 	"kule/internal/store"
 )
@@ -28,6 +29,8 @@ type Options struct {
 	OpenFile func(path string) error
 	// Notify shows a system notification.
 	Notify func(Notice)
+	// Runner opens sessions and runs checks.
+	Runner Runner
 }
 
 type Engine struct {
@@ -42,7 +45,9 @@ type Engine struct {
 
 	changed chan struct{}
 
-	events sync.Mutex // held while one hook event is interpreted
+	events     sync.Mutex // held while one hook event is interpreted
+	scheduling sync.Mutex // held during one scheduling round
+	runner     func() (Runner, error)
 
 	mu       sync.Mutex // guards everything below
 	cfg      config.Config
@@ -58,6 +63,9 @@ type Engine struct {
 	notifications string              // what the system allows
 	noticed       map[int64]time.Time // task id -> last notification
 	silent        map[int64]time.Time // task id -> last event before an announced silence
+
+	closed    bool
+	launching map[int64]context.CancelFunc // sessions being opened, by task id
 }
 
 // New opens the database and the last project. Nothing runs until Start.
@@ -81,8 +89,16 @@ func New(opts Options) (*Engine, error) {
 		return nil, err
 	}
 	e := &Engine{opts: opts, paths: opts.Paths, log: opts.Log, store: st, cfg: cfg, changed: make(chan struct{}, 1),
-		notifications: "unknown", noticed: map[int64]time.Time{}, silent: map[int64]time.Time{}}
+		notifications: "unknown", noticed: map[int64]time.Time{}, silent: map[int64]time.Time{},
+		launching: map[int64]context.CancelFunc{}}
 	e.ctx, e.cancel = context.WithCancel(context.Background())
+	// Asking the login shell for PATH takes a moment, so it waits until needed.
+	e.runner = sync.OnceValues(func() (Runner, error) {
+		if opts.Runner != nil {
+			return opts.Runner, nil
+		}
+		return runner.NewLauncher(e.ctx, e.paths)
+	})
 	st.Subscribe(e.touch)
 	if err := e.openLast(); err != nil {
 		return nil, errors.Join(err, e.Close())
@@ -104,6 +120,8 @@ func (e *Engine) Start(onChange func(snapshot.PlanSnapshot)) {
 		e.log.Error("silence check", "error", err)
 	}
 	e.loop(e.watchSilence)
+	e.background(e.resume)
+	e.loop(e.watchSessions)
 	e.touch()
 }
 
@@ -115,10 +133,20 @@ func (e *Engine) loop(fn func()) {
 	}()
 }
 
+// background runs fn unless the engine is closing.
+func (e *Engine) background(fn func()) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.closed {
+		e.loop(fn)
+	}
+}
+
 // Close stops background work and closes the database.
 func (e *Engine) Close() error {
 	e.cancel()
 	e.mu.Lock()
+	e.closed = true
 	server := e.server
 	e.mu.Unlock()
 	var err error

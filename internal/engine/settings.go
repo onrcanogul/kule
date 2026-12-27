@@ -18,7 +18,11 @@ func (e *Engine) SetMaxParallel(n int) error {
 	if err != nil {
 		return err
 	}
-	return e.store.SetMaxParallel(row.ID, n)
+	if err := e.store.SetMaxParallel(row.ID, n); err != nil {
+		return err
+	}
+	e.schedule(row.ID)
+	return nil
 }
 
 func (e *Engine) SetAutoAdvance(on bool) error {
@@ -26,7 +30,11 @@ func (e *Engine) SetAutoAdvance(on bool) error {
 	if err != nil {
 		return err
 	}
-	return e.store.SetAutoAdvance(row.ID, on)
+	if err := e.store.SetAutoAdvance(row.ID, on); err != nil {
+		return err
+	}
+	e.schedule(row.ID)
+	return nil
 }
 
 func (e *Engine) SetRunState(runState string) error {
@@ -37,7 +45,11 @@ func (e *Engine) SetRunState(runState string) error {
 	if err != nil {
 		return err
 	}
-	return e.store.SetRunState(row.ID, runState, e.now())
+	if err := e.store.SetRunState(row.ID, runState, e.now()); err != nil {
+		return err
+	}
+	e.schedule(row.ID)
+	return nil
 }
 
 // TaskEvents returns the newest events of a task, newest first.
@@ -79,8 +91,6 @@ func (e *Engine) Act(key string, action snapshot.ActionID) error {
 	if state.Match(t.State, ev) == nil {
 		return errors.New("bu görevde şu an yapılamaz")
 	}
-	if _, err := e.store.Apply(t.ID, ev, store.EventRow{ReceivedAt: e.now(), Agent: "kule"}); err != nil {
-		return err
-	}
-	return e.store.SettleDeps(t.PlanID, e.now())
+	_, err = e.emit(t.ID, ev)
+	return err
 }

@@ -1,0 +1,356 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"os"
+	"time"
+
+	"kule/internal/config"
+	"kule/internal/runner"
+	"kule/internal/state"
+	"kule/internal/store"
+)
+
+// Runner is what the engine needs from internal/runner. Tests replace it.
+type Runner interface {
+	Launch(ctx context.Context, j runner.Job) (runner.Workspace, error)
+	SendPrompt(ctx context.Context, j runner.Job, text string) (w runner.Workspace, opened bool, err error)
+	Kill(ctx context.Context, j runner.Job) error
+	Sessions(ctx context.Context) (map[string]bool, error)
+	Verify(ctx context.Context, project string, c runner.Check) (runner.CheckResult, error)
+	CancelVerify(taskID int64)
+}
+
+const (
+	sessionStep  = 15 * time.Second // how often tmux is asked which sessions live
+	failureLines = 40               // of verify output sent back to the agent
+)
+
+// schedule starts and queues tasks of a plan as far as its settings allow.
+func (e *Engine) schedule(planID int64) {
+	e.scheduling.Lock()
+	defer e.scheduling.Unlock()
+	if err := e.decide(planID); err != nil {
+		e.log.Error("schedule", "plan", planID, "error", err)
+	}
+}
+
+func (e *Engine) decide(planID int64) error {
+	if e.ctx.Err() != nil {
+		return nil
+	}
+	plan, err := e.store.Plan(planID)
+	if err != nil {
+		return err
+	}
+	tasks, err := e.store.Tasks(planID)
+	if err != nil {
+		return err
+	}
+	for _, d := range runner.Decide(plan, tasks) {
+		ev := state.Event{Kind: state.SlotQueued}
+		switch d.Move {
+		case runner.MoveLaunch:
+			ev = state.Event{Kind: state.UserAction, Action: state.Start}
+		case runner.MoveRelease:
+			ev = state.Event{Kind: state.SlotReleased}
+		}
+		if _, err := e.emit(d.Task.ID, ev); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// job collects what the runner has to know about a task.
+func (e *Engine) job(t store.Task) (runner.Job, error) {
+	plan, err := e.store.Plan(t.PlanID)
+	if err != nil {
+		return runner.Job{}, err
+	}
+	project, err := e.projectByID(plan.ProjectID)
+	if err != nil {
+		return runner.Job{}, err
+	}
+	tasks, err := e.store.Tasks(t.PlanID)
+	if err != nil {
+		return runner.Job{}, err
+	}
+	base := ""
+	branches := map[string]string{}
+	for _, x := range tasks {
+		branches[x.Key] = x.Branch
+	}
+	for _, x := range tasks {
+		if x.ID == t.ID && len(x.Needs) > 0 {
+			base = branches[x.Needs[0]]
+		}
+	}
+	e.mu.Lock()
+	cfg := e.cfg
+	e.mu.Unlock()
+	return runner.Job{
+		Project: project.Path, Plan: plan.Name, PlanID: plan.ID, Key: t.Key, Title: t.Title, Prompt: t.Prompt,
+		Verify: t.VerifyCmd, Agent: t.Agent, Base: base, Command: cfg.Agents[t.Agent].Command, Wait: cfg.PermissionWait,
+	}, nil
+}
+
+// launch opens a session for a task that the state machine already counts as
+// started, and reports back when that does not work.
+func (e *Engine) launch(t store.Task) {
+	e.open(t, func(ctx context.Context, r Runner, j runner.Job) (runner.Workspace, bool, error) {
+		if err := e.store.EndTaskSessions(t.ID, e.now()); err != nil {
+			return runner.Workspace{}, false, err
+		}
+		w, err := r.Launch(ctx, j)
+		return w, true, err
+	})
+}
+
+// sendFailure hands the output of the last check to the agent.
+func (e *Engine) sendFailure(t store.Task) {
+	text := "Kontrol komutu geçmedi. Sorunu bul, düzelt ve işin bitince yeniden bildir: kulectl task done"
+	run, err := e.store.LastVerify(t.ID)
+	if err == nil {
+		if tail, err := runner.Tail(run.LogPath, failureLines); err == nil {
+			text += "\n\nKomut: " + run.Command + "\nÇıktının sonu:\n" + tail
+		}
+	} else if !errors.Is(err, store.ErrNotFound) {
+		e.log.Error("last check", "task", t.Key, "error", err)
+	}
+	e.open(t, func(ctx context.Context, r Runner, j runner.Job) (runner.Workspace, bool, error) {
+		return r.SendPrompt(ctx, j, text)
+	})
+}
+
+// opening marks a task whose session is about to be opened, so that reconcile
+// does not take it for dead.
+func (e *Engine) opening(taskID int64) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.launching[taskID] = func() {}
+}
+
+// open runs one session-opening step and records where the task runs now.
+func (e *Engine) open(t store.Task, step func(context.Context, Runner, runner.Job) (runner.Workspace, bool, error)) {
+	ctx, cancel := context.WithCancel(e.ctx)
+	defer cancel()
+	e.mu.Lock()
+	e.launching[t.ID] = cancel
+	e.mu.Unlock()
+	defer func() {
+		e.mu.Lock()
+		delete(e.launching, t.ID)
+		e.mu.Unlock()
+	}()
+	err := func() error {
+		r, err := e.runner()
+		if err != nil {
+			return err
+		}
+		j, err := e.job(t)
+		if err != nil {
+			return err
+		}
+		w, opened, err := step(ctx, r, j)
+		if err != nil || !opened {
+			return err
+		}
+		return e.store.SetWorkspace(t.ID, w.Branch, w.Base, w.Path, w.Tmux)
+	}()
+	if err == nil {
+		return
+	}
+	e.log.Error("session not opened", "task", t.Key, "error", err)
+	applied, applyErr := e.emit(t.ID, state.Event{Kind: state.LaunchFailed, Summary: state.OneLine(err.Error(), 300)})
+	if applyErr != nil {
+		e.log.Error("failed launch not recorded", "task", t.Key, "error", applyErr)
+		return
+	}
+	if applied.Task.State.Reason == state.ReasonLaunchFailed && applied.Before.Reason != state.ReasonLaunchFailed {
+		e.send(applied.Task, t.Key+" başlatılamadı", or(err.Error(), t.Title), config.NotifyAttention)
+	}
+}
+
+// kill closes whatever the task has running.
+func (e *Engine) kill(t store.Task) {
+	e.mu.Lock()
+	if cancel := e.launching[t.ID]; cancel != nil {
+		cancel() // the launch cleans up after itself
+	}
+	e.mu.Unlock()
+	r, err := e.runner()
+	if err != nil {
+		e.log.Error("session not closed", "task", t.Key, "error", err)
+		return
+	}
+	r.CancelVerify(t.ID)
+	j, err := e.job(t)
+	if err == nil {
+		err = errors.Join(e.store.EndTaskSessions(t.ID, e.now()), r.Kill(e.ctx, j))
+	}
+	if err != nil {
+		e.log.Error("session not closed", "task", t.Key, "error", err)
+	}
+}
+
+// verify runs the task's check and reports the outcome.
+func (e *Engine) verify(t store.Task) {
+	res, err := e.check(t)
+	switch {
+	case errors.Is(err, runner.ErrCheckCancelled):
+		return // stopped by the user, or kule is closing and will run it again
+	case err != nil:
+		e.log.Error("check", "task", t.Key, "error", err)
+	}
+	ev := state.Event{Kind: state.VerifyPassed, Summary: res.Summary}
+	if res.ExitCode != 0 {
+		ev.Kind = state.VerifyFailed
+	}
+	if _, err := e.emit(t.ID, ev); err != nil {
+		e.log.Error("check result not recorded", "task", t.Key, "error", err)
+	}
+}
+
+func (e *Engine) check(t store.Task) (runner.CheckResult, error) {
+	failed := func(err error) (runner.CheckResult, error) {
+		return runner.CheckResult{ExitCode: -1, Summary: state.OneLine("çalıştırılamadı: "+err.Error(), 200)}, err
+	}
+	r, err := e.runner()
+	if err != nil {
+		return failed(err)
+	}
+	j, err := e.job(t)
+	if err != nil {
+		return failed(err)
+	}
+	e.mu.Lock()
+	timeout := e.cfg.VerifyTimeout
+	e.mu.Unlock()
+	now := e.now()
+	c := runner.Check{TaskID: t.ID, Dir: j.Project, Command: t.VerifyCmd, Log: runner.CheckLog(j.Project, t.Key, now), Timeout: timeout}
+	if info, err := os.Stat(t.Worktree); err == nil && info.IsDir() {
+		c.Dir = t.Worktree
+	}
+	id, err := e.store.StartVerify(store.VerifyRun{TaskID: t.ID, Command: c.Command, LogPath: c.Log, StartedAt: now})
+	if err != nil {
+		return failed(err)
+	}
+	if _, err := e.emit(t.ID, state.Event{Kind: state.VerifyStarted, Summary: c.Command}); err != nil {
+		return failed(err)
+	}
+	res, err := r.Verify(e.ctx, j.Project, c)
+	for errors.Is(err, runner.ErrCheckRunning) { // a stopped one is still going down
+		select {
+		case <-e.ctx.Done():
+			return res, runner.ErrCheckCancelled
+		case <-time.After(50 * time.Millisecond):
+		}
+		res, err = r.Verify(e.ctx, j.Project, c)
+	}
+	if errors.Is(err, runner.ErrCheckCancelled) {
+		return res, err
+	}
+	if err != nil {
+		res, _ = failed(err)
+	}
+	return res, errors.Join(err, e.store.FinishVerify(id, res.ExitCode, res.Summary, e.now()))
+}
+
+// resume picks up after a restart: checks that were cut off run again, dead
+// sessions are noticed and free slots are filled.
+func (e *Engine) resume() {
+	plans, err := e.store.Plans()
+	if err != nil {
+		e.log.Error("resume", "error", err)
+		return
+	}
+	for _, p := range plans {
+		tasks, err := e.store.Tasks(p.ID)
+		if err != nil {
+			e.log.Error("resume", "plan", p.Name, "error", err)
+			continue
+		}
+		for _, t := range tasks {
+			if t.State.Status == state.Verifying {
+				e.background(func() { e.verify(t) })
+			}
+		}
+	}
+	e.reconcile()
+	for _, p := range plans {
+		e.schedule(p.ID)
+	}
+}
+
+func (e *Engine) watchSessions() {
+	tick := time.NewTicker(sessionStep)
+	defer tick.Stop()
+	for {
+		select {
+		case <-e.ctx.Done():
+			return
+		case <-tick.C:
+			e.reconcile()
+		}
+	}
+}
+
+// reconcile finds tasks whose tmux session is gone although no hook said so.
+// Sessions opened outside kule have no tmux name and are left alone.
+func (e *Engine) reconcile() {
+	if err := e.findDead(); err != nil && e.ctx.Err() == nil {
+		e.log.Error("sessions", "error", err)
+	}
+}
+
+func (e *Engine) findDead() error {
+	plans, err := e.store.Plans()
+	if err != nil {
+		return err
+	}
+	var open []store.Task
+	for _, p := range plans {
+		tasks, err := e.store.Tasks(p.ID)
+		if err != nil {
+			return err
+		}
+		e.mu.Lock()
+		for _, t := range tasks {
+			launching := t.State.Status == state.Ready && t.State.Reason == state.ReasonLaunching
+			session := t.State.Status == state.Running || t.State.Status == state.Waiting && t.State.Reason != state.ReasonSessionClosed
+			if e.launching[t.ID] == nil && (launching || session && t.TmuxName != "") {
+				open = append(open, t)
+			}
+		}
+		e.mu.Unlock()
+	}
+	if len(open) == 0 {
+		return nil
+	}
+	r, err := e.runner()
+	if err != nil {
+		return err
+	}
+	alive, err := r.Sessions(e.ctx)
+	if err != nil {
+		return err
+	}
+	for _, t := range open {
+		if alive[t.TmuxName] {
+			continue
+		}
+		ev := state.Event{Kind: state.SessionEnded, Summary: "oturum kapanmış"}
+		if t.State.Status == state.Ready {
+			ev = state.Event{Kind: state.LaunchFailed, Summary: "oturum açılırken kapandı"}
+		}
+		if err := e.store.EndTaskSessions(t.ID, e.now()); err != nil {
+			return err
+		}
+		if _, err := e.emit(t.ID, ev); err != nil {
+			return err
+		}
+	}
+	return nil
+}

@@ -61,7 +61,7 @@ Bu faza başlamadan önce `docs/07-kararlar.md` içindeki V-01 (tmux), V-02 (yal
 - **Not:** Koşucu ve özet burada; `verify_runs` satırı ile olaylar 5d'de motora bağlanıyor. Komut bitince arkada bıraktığı süreçler de kapatılır.
 
 ### 5d · Zamanlayıcı
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 5b, 5c, 3e
 - **Dal:** `task/5d-scheduler`
 - **Oku:** `docs/04-durum-makinesi.md` (zamanlayıcı kuralları, geçiş tablosu)
@@ -77,7 +77,7 @@ Bu faza başlamadan önce `docs/07-kararlar.md` içindeki V-01 (tmux), V-02 (yal
   - Bir görev `failed` olduğunda bağlıları başlamaz, başka fazlar devam eder.
   - Yeniden açılış senaryosu test edilmiştir.
 - **Doğrula:** `go test -race ./internal/runner/... ./internal/...`
-- **Not:**
+- **Not:** Zamanlayıcı ve etkiler `internal/engine/run.go` içinde bağlı; testler sahte runner ile. Ölü oturum denetimi yalnızca açılışta değil, 15 saniyede bir de yapılıyor. Görev başlatılamazsa bildirim gider.
 
 ### 5e · Plan kontrollerini bağla
 - **Durum:** bekliyor

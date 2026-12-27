@@ -17,13 +17,14 @@ import (
 
 // Launcher opens agent sessions, each in its own worktree.
 type Launcher struct {
-	Git   Git
-	Tmux  Tmux
-	Exec  Exec
-	Paths config.Paths
-	Home  string // the user's home directory, for user level hooks
-	Path  string // PATH given to agents, without kule's own directory
-	Now   func() time.Time
+	Git    Git
+	Tmux   Tmux
+	Exec   Exec
+	Checks *Verifier
+	Paths  config.Paths
+	Home   string // the user's home directory, for user level hooks
+	Path   string // PATH given to agents, without kule's own directory
+	Now    func() time.Time
 	// Settle is how long a new session must survive to count as opened.
 	Settle time.Duration
 }
@@ -36,7 +37,7 @@ func NewLauncher(ctx context.Context, paths config.Paths) (Launcher, error) {
 	}
 	sys := System{Path: LoginPath(ctx)}
 	return Launcher{
-		Git: Git{Exec: sys}, Tmux: Tmux{Exec: sys, Pause: 300 * time.Millisecond}, Exec: sys,
+		Git: Git{Exec: sys}, Tmux: Tmux{Exec: sys, Pause: 300 * time.Millisecond}, Exec: sys, Checks: &Verifier{Path: sys.Path},
 		Paths: paths, Home: home, Path: sys.Path, Now: time.Now, Settle: 700 * time.Millisecond,
 	}, nil
 }
@@ -51,7 +52,7 @@ type Job struct {
 	Prompt  string
 	Verify  string
 	Agent   string
-	Base    string   // branch to start from; empty means the main branch
+	Base    string   // branch to start from; the main branch when empty or gone
 	Command []string // argument template from config.yaml; empty means the agent's default
 	Wait    time.Duration
 }
@@ -89,6 +90,9 @@ func (l Launcher) launch(ctx context.Context, j Job, note string) (w Workspace, 
 	w.Tmux = j.Session()
 	if err := l.Tmux.Kill(ctx, w.Tmux); err != nil { // left over from an earlier run
 		return w, err
+	}
+	if j.Base != "" && !l.Git.BranchExists(ctx, j.Project, j.Base) {
+		j.Base = "" // merged and deleted
 	}
 	w.Worktree, err = l.Git.Create(ctx, j.Project, j.Key, j.Title, j.Base)
 	if err != nil {
@@ -178,3 +182,20 @@ func (l Launcher) SendPrompt(ctx context.Context, j Job, text string) (w Workspa
 	w, err = l.launch(ctx, j, text)
 	return w, true, err
 }
+
+// Kill ends the job's session.
+func (l Launcher) Kill(ctx context.Context, j Job) error { return l.Tmux.Kill(ctx, j.Session()) }
+
+// Sessions lists the open tmux sessions by name.
+func (l Launcher) Sessions(ctx context.Context) (map[string]bool, error) { return l.Tmux.Sessions(ctx) }
+
+// Verify runs a check of a project. Its log stays out of the project's git.
+func (l Launcher) Verify(ctx context.Context, project string, c Check) (CheckResult, error) {
+	if err := l.Git.Exclude(ctx, project, ".kule/"); err != nil {
+		return CheckResult{}, err
+	}
+	return l.Checks.Run(ctx, c)
+}
+
+// CancelVerify stops a running check.
+func (l Launcher) CancelVerify(taskID int64) { l.Checks.Cancel(taskID) }

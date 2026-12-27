@@ -34,6 +34,7 @@ phases:
 
 type fixture struct {
 	*Engine
+	run  *fakeRunner
 	t    *testing.T
 	repo string
 	opts Options
@@ -73,6 +74,8 @@ func start(t *testing.T, planText string) *fixture {
 	f := &fixture{t: t, repo: repository(t, planText), opts: Options{
 		Paths: config.Paths{Dir: t.TempDir()}, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}}
+	f.run = &fakeRunner{alive: map[string]bool{}}
+	f.opts.Runner = f.run
 	f.reopen()
 	t.Cleanup(func() { f.Close() })
 	if err := f.AddProject(f.repo); err != nil {

@@ -88,6 +88,9 @@ func (e *Engine) load(p store.Project) error {
 	e.mu.Lock()
 	e.project, e.planID, e.planFile, e.problem = p, planID, stamp, problem
 	e.mu.Unlock()
+	if problem == nil {
+		e.schedule(planID)
+	}
 	e.touch()
 	return nil
 }

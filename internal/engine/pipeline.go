@@ -40,7 +40,7 @@ func (e *Engine) interpret(in collector.Incoming) (state.Event, store.Task, erro
 		_, err := e.store.AppendEvent(row)
 		return state.Event{Kind: state.Ignored}, store.Task{}, err
 	}
-	session, task, err := e.attach(in, ev)
+	session, task, err := e.attach(in, &ev)
 	if err != nil {
 		return ev, task, err
 	}
@@ -101,11 +101,19 @@ func (e *Engine) interpretDone(in collector.Incoming, row store.EventRow) (state
 
 // attach finds or creates the session and matches it to a task, in the order
 // given in docs/04-durum-makinesi.md.
-func (e *Engine) attach(in collector.Incoming, ev state.Event) (store.Session, store.Task, error) {
+func (e *Engine) attach(in collector.Incoming, ev *state.Event) (store.Session, store.Task, error) {
 	var none store.Task
 	session, err := e.store.FindSession(in.Agent, ev.AgentSession)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return session, none, err
+	}
+	if ev.Kind == state.SessionEnded && !session.EndedAt.IsZero() {
+		ev.Kind = state.Ignored // kule closed it; this is the agent saying goodbye
+		if session.TaskID == 0 {
+			return session, none, nil
+		}
+		task, err := e.store.Task(session.TaskID)
+		return session, task, err
 	}
 	taskID := session.TaskID
 	if taskID == 0 {
@@ -213,8 +221,18 @@ func (e *Engine) perform(a store.Applied, ev state.Event, at time.Time) {
 			}
 		case state.EffectNotify:
 			e.notify(a.Task, ev.Summary, at)
-		default:
-			e.log.Info("effect not implemented", "effect", effect, "task", a.Task.Key)
+		case state.EffectSchedule:
+			e.schedule(a.Task.PlanID)
+		case state.EffectLaunch:
+			e.opening(a.Task.ID)
+			e.background(func() { e.launch(a.Task) })
+		case state.EffectSendPrompt:
+			e.opening(a.Task.ID)
+			e.background(func() { e.sendFailure(a.Task) })
+		case state.EffectRunVerify:
+			e.background(func() { e.verify(a.Task) })
+		case state.EffectKillSession:
+			e.background(func() { e.kill(a.Task) })
 		}
 	}
 }
