@@ -94,6 +94,15 @@ Bilinenler:
 
 Listede olmayan olaylar (`SubagentStart`, `SubagentStop`, `PreCompact` ...) şimdilik dinlenmez. Ham yük `events.raw` içinde durduğu için sonradan eklemek kolaydır.
 
+### Oturum listesi
+
+Hook'lar yalnızca bağlandıktan sonra hareket eden oturumu bildirir. Boştakiler de görünsün diye kule 5 saniyede bir Claude'un kendi listesini okur (`internal/agents/claude/listing.go`):
+
+- `claude agents --json`: açık oturumlar ve durumları (`busy`, `waiting`, `idle`). Resmi komuttur.
+- `~/Library/Application Support/Claude/claude-code-sessions/*/*/local_*.json`: masaüstü uygulamasının kayıtları. Yalnızca `cliSessionId`, `title`, `cwd`, `isArchived`, `lastActivityAt` okunur. **Belgelenmemiş biçimdir**; değişirse boştaki oturumlar listeden düşer, başka bir şey bozulmaz.
+
+Kule bu dosyalara yazmaz. Yalnızca kule'ye eklenmiş projelerin oturumları alınır.
+
 ### İzin kararı
 
 `PermissionRequest` hook'unun stdout'una yazılacak JSON:

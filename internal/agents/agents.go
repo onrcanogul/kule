@@ -16,6 +16,9 @@ type Adapter interface {
 	// Normalize turns a raw hook payload into a common event. Events kule does
 	// not know become state.Ignored; only unreadable payloads are errors.
 	Normalize(raw []byte) (state.Event, error)
+	// Listing returns the sessions the agent itself knows of. run calls a
+	// program found on the user's PATH. With an error the list may be partial.
+	Listing(home string, run func(args ...string) (string, error)) ([]state.Listed, error)
 	// CanDecide reports whether allow or deny fully answers the request.
 	CanDecide(ev state.Event) bool
 	// PermissionResponse is the hook output that carries a decision.

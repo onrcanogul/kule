@@ -35,6 +35,7 @@ Bir karar değiştiğinde satırı silme; yeni satır ekle ve eskisine "geçersi
 | K-27 | 2026-12-27 | 60 saniye haber vermeyen açılış `no_signal` olarak sıra sende'ye düşer | Klasöre güven sorusunda bekleyen agent yuvayı sessizce tutuyordu |
 | K-28 | 2026-12-27 | Planda `settings.base` ile başlangıç dalı seçilir; yazılmazsa ana dal | Çalışması başka bir dalda duran projede agent'lar boş ya da eski koda düşüyordu |
 | K-29 | 2026-12-27 | Kule'nin açmadığı oturumlar da adı ve durumuyla izlenir; cevap yine kendi penceresinde verilir. Elle göreve bağlanan oturum listede kalır ve ayrılabilir | Kullanıcı bütün oturumlarını tek yerde görmek istiyor; klasör yolu hangisi olduğunu söylemiyordu |
+| K-30 | 2026-12-27 | Oturum listesi Claude'unkiyle eşlenir: açık olanlar `claude agents --json`, boştakiler masaüstü uygulamasının kayıtlarından | Hook'lar boşta duran oturumu bildirmiyor; kullanıcı kule'de Claude'daki listenin aynısını bekliyor. Kayıt biçimi belgesiz, bu yüzden okunamazsa sessizce atlanır |
 
 ## Varsayılanlar (değiştirmek istersen kodlamadan önce söyle)
 

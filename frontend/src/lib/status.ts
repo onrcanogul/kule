@@ -11,7 +11,7 @@ interface Look {
   label: TextKey;
 }
 
-const LOOKS: Record<TaskStatus, Look> = {
+const LOOKS: Record<TaskStatus | 'idle', Look> = {
   done: { shape: 'disc', color: 'var(--ok)', text: 'var(--ok)', label: 'status.done' },
   running: { shape: 'pulse', color: 'var(--run)', text: 'var(--run)', label: 'status.running' },
   verifying: { shape: 'pulse', color: 'var(--run)', text: 'var(--run)', label: 'status.verifying' },
@@ -21,9 +21,12 @@ const LOOKS: Record<TaskStatus, Look> = {
   ready: { shape: 'ring', color: 'var(--text)', text: 'var(--text)', label: 'status.ready' },
   queued: { shape: 'ring', color: 'var(--dim)', text: 'var(--dim)', label: 'status.queued' },
   blocked: { shape: 'ring', color: 'var(--rail)', text: 'var(--dim)', label: 'status.blocked' },
+  idle: { shape: 'ring', color: 'var(--dim)', text: 'var(--dim)', label: 'status.idle' },
 };
 
-export type StatusLike = Pick<TaskView, 'status' | 'statusReason' | 'stale'> & { lastEvent?: Partial<TaskEvent> & { at: string } };
+export type StatusLike = Pick<TaskView, 'statusReason' | 'stale'> & {
+  status: TaskStatus | 'idle'; // idle: a session without a task, at rest
+  lastEvent?: Partial<TaskEvent> & { at: string } };
 
 export function look(task: StatusLike): Look {
   const base = LOOKS[task.status];

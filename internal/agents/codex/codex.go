@@ -16,6 +16,11 @@ type Adapter struct{}
 
 func (Adapter) Name() string { return "codex" }
 
+// Listing is empty: Codex sessions are known from their hooks only.
+func (Adapter) Listing(string, func(...string) (string, error)) ([]state.Listed, error) {
+	return nil, nil
+}
+
 // Normalize translates one hook payload.
 func (Adapter) Normalize(raw []byte) (state.Event, error) {
 	p, err := hookjson.Decode(raw)

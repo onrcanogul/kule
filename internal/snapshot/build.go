@@ -100,7 +100,7 @@ func Build(st *store.Store, planID int64, now time.Time, staleAfter time.Duratio
 	for _, x := range sessions {
 		if x.TaskID == 0 || x.ByHand {
 			quiet := now.Sub(x.SeenAt)
-			if quiet > forgetAfter {
+			if quiet > forgetAfter && !x.Listed {
 				continue
 			}
 			snap.Unmatched = append(snap.Unmatched, UnmatchedSession{
@@ -112,6 +112,12 @@ func Build(st *store.Store, planID int64, now time.Time, staleAfter time.Duratio
 			agents[name].OpenSessions++
 		}
 	}
+	rank := func(x UnmatchedSession) int {
+		return slices.Index([]state.Status{state.Waiting, state.Running, state.Idle}, x.Status)
+	}
+	slices.SortStableFunc(snap.Unmatched, func(a, b UnmatchedSession) int {
+		return cmp.Or(cmp.Compare(rank(a), rank(b)), cmp.Compare(b.LastEventAt, a.LastEventAt))
+	})
 	for _, a := range agents {
 		snap.Agents = append(snap.Agents, *a)
 	}

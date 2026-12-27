@@ -14,6 +14,7 @@ export const tr = {
   'status.ready': 'hazır',
   'status.launching': 'başlatılıyor',
   'status.queued': 'yuva bekliyor',
+  'status.idle': 'boşta',
   'status.blocked': 'sırada',
   'status.stale': '{status} · {duration} sessiz',
 
@@ -91,6 +92,8 @@ export const tr = {
   'agents.title': "agent'lar",
   'agents.open': '{n} açık oturum',
   'agents.others': 'plan dışı oturumlar',
+  'agents.all': 'hepsini göster ({n})',
+  'agents.fewer': 'daha az göster',
   'agents.untitled': '{agent} · {folder}',
   'agents.bindTo': '{key} görevine bağla',
   'agents.boundTo': '{key} görevine bağlı',

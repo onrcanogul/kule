@@ -207,14 +207,14 @@ func TestWatch(t *testing.T) {
 		status Status
 		reason string
 	}
-	running, idle, asks := look{Running, ""}, look{Waiting, ReasonTurnEnded}, look{Waiting, ReasonPermissionTerminal}
+	running, idle, asks := look{Running, ""}, look{Idle, ""}, look{Waiting, ReasonPermissionTerminal}
 	for _, c := range []struct {
 		from look
 		on   Kind
 		want look
 	}{
-		{look{}, SessionStarted, idle},
-		{look{}, Ignored, idle},
+		{idle, SessionStarted, idle},
+		{running, SessionEnded, idle},
 		{running, SessionStarted, running}, // the conversation was compacted in the middle of a turn
 		{idle, PromptSubmitted, running},
 		{idle, ToolUsed, running},

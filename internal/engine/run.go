@@ -24,6 +24,8 @@ type Runner interface {
 	CancelVerify(taskID int64)
 	OpenTerminal(ctx context.Context, j runner.Job, terminal string) error
 	Has(program string) bool
+	// Output runs a program of the user's and returns what it prints.
+	Output(ctx context.Context, args ...string) (string, error)
 	ShellPath() string
 	Diff(ctx context.Context, project, worktree, base, branch string) (string, error)
 }

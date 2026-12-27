@@ -159,7 +159,7 @@ type UnmatchedSession struct {
 	Title        string       `json:"title,omitempty"`
 	Cwd          string       `json:"cwd"`
 	TaskKey      string       `json:"taskKey,omitempty"` // the task the user attached it to
-	Status       state.Status `json:"status"`            // running or waiting
+	Status       state.Status `json:"status"`            // waiting, running or idle
 	StatusReason string       `json:"statusReason,omitempty"`
 	Stale        bool         `json:"stale"`
 	StartedAt    string       `json:"startedAt"`

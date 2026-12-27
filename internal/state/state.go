@@ -257,19 +257,30 @@ func IsStale(t TaskState, now time.Time, after time.Duration) bool {
 	return t.Status == Running && !t.LastEventAt.IsZero() && now.Sub(t.LastEventAt) >= after
 }
 
+// Idle is only for sessions without a task: nothing runs, nothing is asked.
+const Idle Status = "idle"
+
+// Listed is a session as the agent's own session list describes it.
+type Listed struct {
+	AgentSession string
+	Title        string
+	Cwd          string
+	Status       Status // empty when the list does not say
+	Reason       string
+	At           time.Time // last activity
+	Archived     bool
+}
+
 // Watch follows a session that belongs to no task. There is nothing to finish
-// or to schedule: it works, waits for the user, or asks for permission.
+// or to schedule: it works, asks for permission, or rests.
 func Watch(status Status, reason string, on Kind) (Status, string) {
 	switch on {
 	case PromptSubmitted, ToolUsed, DoneReported:
 		return Running, ""
 	case PermissionRequested:
 		return Waiting, ReasonPermissionTerminal
-	case TurnCompleted:
-		return Waiting, ReasonTurnEnded
-	}
-	if status == "" {
-		return Waiting, ReasonTurnEnded
+	case TurnCompleted, SessionEnded:
+		return Idle, ""
 	}
 	return status, reason
 }

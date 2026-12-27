@@ -51,6 +51,11 @@ func (l Launcher) Has(program string) bool {
 	return err == nil
 }
 
+// Output runs a program and returns what it prints.
+func (l Launcher) Output(ctx context.Context, args ...string) (string, error) {
+	return l.Exec.Run(ctx, Command{Dir: l.Home, Args: args})
+}
+
 // Job is everything needed to open a task.
 type Job struct {
 	Project  string // project root

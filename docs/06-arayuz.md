@@ -265,7 +265,7 @@ Sistem izni ilk bildirimde istenir. İzin durumu yardım penceresinde (`?`) yaza
 | Hook'lar kurulu değil | Üst satırın altında şerit: `{agent} bağlı değil` + `bağla` |
 | Hook kurulu, olay gelmedi | Şerit: `{agent} bağlantısı bekleniyor` + `ne yapmalı` |
 | tmux yok | Şerit: `tmux kurulu değil` + `ne yapmalı` |
-| Eşlenmemiş oturum | agent'lar panelinde `plan dışı oturumlar`: işaret, oturumun adı (yoksa `{agent} · {klasör}`), durumu, `{seçili görev} görevine bağla`. Elle bağlanan listede kalır ve `{key} görevinden ayır` ile geri alınır. 24 saat ses çıkmayan oturum gizlenir |
+| Eşlenmemiş oturum | agent'lar panelinde `plan dışı oturumlar`: işaret, oturumun adı (yoksa `{agent} · {klasör}`), durumu, `{seçili görev} görevine bağla`. Elle bağlanan listede kalır ve `{key} görevinden ayır` ile geri alınır. Önce izin bekleyen, sonra çalışan, sonra boşta olanlar; ilk 6'sı görünür, `hepsini göster ({n})` kalanını açar. Claude'da arşivlenen gizlenir. Claude'un listesinde olmayan oturum 24 saat ses çıkmazsa gizlenir |
 | Collector portu dolu | Şerit: `4317 portu kullanımda` + `başka port dene` |
 
 ### Bağlantılar penceresi

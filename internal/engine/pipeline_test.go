@@ -364,7 +364,7 @@ func TestSessionsWithoutATaskAreFollowed(t *testing.T) {
 	at := func() string { return store.FormatTime(c.now) }
 
 	send("session_start", map[string]any{"session_title": "7K entegrasyonu"})
-	expect(snapshot.UnmatchedSession{Title: "7K entegrasyonu", Status: state.Waiting, StatusReason: state.ReasonTurnEnded, LastEventAt: at()})
+	expect(snapshot.UnmatchedSession{Title: "7K entegrasyonu", Status: state.Idle, LastEventAt: at()})
 	c.add(time.Minute)
 	send("post_tool_use", map[string]any{}) // carries no title
 	expect(snapshot.UnmatchedSession{Title: "7K entegrasyonu", Status: state.Running, LastEventAt: at()})
@@ -372,7 +372,7 @@ func TestSessionsWithoutATaskAreFollowed(t *testing.T) {
 	c.add(11 * time.Minute)
 	expect(snapshot.UnmatchedSession{Title: "7K entegrasyonu", Status: state.Running, LastEventAt: last, Stale: true})
 	send("stop", map[string]any{"session_title": "7K bitti"})
-	expect(snapshot.UnmatchedSession{Title: "7K bitti", Status: state.Waiting, StatusReason: state.ReasonTurnEnded, LastEventAt: at()})
+	expect(snapshot.UnmatchedSession{Title: "7K bitti", Status: state.Idle, LastEventAt: at()})
 
 	// Attached to a task it stays in the list, so it can be taken back.
 	id := f.snap().Unmatched[0].ID
@@ -395,5 +395,50 @@ func TestSessionsWithoutATaskAreFollowed(t *testing.T) {
 	send("post_tool_use", map[string]any{})
 	if all := f.snap().Unmatched; len(all) != 1 {
 		t.Errorf("a session that wakes up must return: %+v", all)
+	}
+}
+
+func TestSessionsFollowTheAgentsOwnList(t *testing.T) {
+	f, c, _ := quiet(t, testPlan)
+	sync := func(rows string) []snapshot.UnmatchedSession {
+		t.Helper()
+		f.run.mu.Lock()
+		f.run.prints = strings.ReplaceAll("["+rows+"]", "REPO", f.repo)
+		f.run.mu.Unlock()
+		if err := f.syncListing("claude"); err != nil {
+			t.Fatal(err)
+		}
+		return f.snap().Unmatched
+	}
+	hook := func(name string) {
+		t.Helper()
+		body := sample(t, "claude/"+name, map[string]any{"session_id": "s1", "cwd": f.repo})
+		if err := f.HandleEvent(collector.Incoming{RawID: c.now.UnixNano(), Agent: "claude", At: c.now, Body: body}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const (
+		one   = `{"sessionId":"s1","name":"7G","cwd":"REPO","kind":"interactive","status":"busy","startedAt":1}`
+		two   = `{"sessionId":"s2","name":"7F","cwd":"REPO","kind":"interactive","status":"idle","startedAt":2}`
+		other = `{"sessionId":"s3","cwd":"/elsewhere","kind":"interactive","status":"busy"}`
+		own   = `{"sessionId":"s4","cwd":"REPO/.kule/worktrees/1a","kind":"interactive","status":"busy"}`
+	)
+	got := sync(two + "," + one + "," + other + "," + own)
+	if len(got) != 2 || got[0].Title != "7G" || got[0].Status != state.Running || got[1].Title != "7F" || got[1].Status != state.Idle {
+		t.Fatalf("%+v", got)
+	}
+
+	c.add(time.Minute)
+	hook("notification_permission")
+	c.add(time.Second)
+	if got := sync(one + "," + two); got[0].Status != state.Waiting {
+		t.Errorf("a question must outlive a list that says busy: %+v", got[0])
+	}
+	hook("session_end") // the app closes the process of a session at rest
+	if got := f.snap().Unmatched; len(got) != 2 {
+		t.Errorf("still in the list: %+v", got)
+	}
+	if got := sync(two); len(got) != 1 || got[0].Title != "7F" {
+		t.Errorf("gone from the list: %+v", got)
 	}
 }

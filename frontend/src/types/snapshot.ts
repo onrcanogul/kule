@@ -127,7 +127,7 @@ export interface UnmatchedSession {
   title?: string;
   cwd: string;
   taskKey?: string;
-  status: 'running' | 'waiting';
+  status: 'running' | 'waiting' | 'idle';
   statusReason?: string;
   stale: boolean;
   startedAt: string;

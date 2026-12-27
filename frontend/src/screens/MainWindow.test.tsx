@@ -424,16 +424,30 @@ test('sessions outside the plan show their name and what they are doing', async 
     unmatchedSessions: [
       { ...one, title: '7K entegrasyonu', status: 'running' },
       { ...one, id: 2, title: '8B hazırlığı', status: 'waiting', statusReason: 'permission_terminal' },
-      { ...one, id: 3, taskKey: '1b', status: 'waiting', statusReason: 'turn_ended' },
+      { ...one, id: 3, taskKey: '1b', status: 'idle' },
     ],
   }, { bindSession, unbindSession });
   const rows = [...document.querySelectorAll<HTMLElement>('.other')];
   expect(rows.map((r) => r.querySelector('.cut')!.textContent)).toEqual(['7K entegrasyonu', '8B hazırlığı', 'claude code · shop-api']);
   expect(within(rows[0]).getByText(t('status.running'))).toBeTruthy();
   expect(within(rows[1]).getByText(t('status.permission'))).toBeTruthy();
-  expect(within(rows[2]).getByText(t('status.waiting'))).toBeTruthy();
+  expect(within(rows[2]).getByText(t('status.idle'))).toBeTruthy();
   await user.click(within(rows[1]).getByRole('button'));
   expect(bindSession).toHaveBeenCalledWith(2, expect.any(String));
   await user.click(within(rows[2]).getByRole('button', { name: /1b görevinden ayır/ }));
   expect(unbindSession).toHaveBeenCalledWith(3);
+});
+
+test('a long list of sessions is cut and can be opened', async () => {
+  const at = base.generatedAt;
+  const { user } = await open({
+    ...base,
+    unmatchedSessions: Array.from({ length: 9 }, (_, id) => ({ id, agent: 'claude' as const, title: `oturum ${id}`, cwd: '/x', status: 'idle' as const, stale: false, startedAt: at, lastEventAt: at })),
+  });
+  const rows = () => document.querySelectorAll('.other').length;
+  expect(rows()).toBe(6);
+  await user.click(screen.getByRole('button', { name: t('agents.all', { n: 9 }) }));
+  expect(rows()).toBe(9);
+  await user.click(screen.getByRole('button', { name: t('agents.fewer') }));
+  expect(rows()).toBe(6);
 });

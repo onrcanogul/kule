@@ -70,6 +70,7 @@ type Session struct {
 	Reason       string
 	SeenAt       time.Time // last event
 	ByHand       bool      // attached to its task by the user
+	Listed       bool      // in the agent's own session list
 }
 
 type EventRow struct {
@@ -483,11 +484,11 @@ func (s *Store) UnprocessedRaw() ([]EventRow, error) {
 
 // --- sessions ---
 
-const sessionColumns = `id, COALESCE(task_id, 0), agent, agent_session, cwd, tmux_name, started_at, ended_at, title, status, reason, seen_at, by_hand`
+const sessionColumns = `id, COALESCE(task_id, 0), agent, agent_session, cwd, tmux_name, started_at, ended_at, title, status, reason, seen_at, by_hand, listed = 1`
 
 func scanSession(row interface{ Scan(...any) error }, x *Session) error {
 	return row.Scan(&x.ID, &x.TaskID, &x.Agent, &x.AgentSession, &x.Cwd, &x.TmuxName, stamp{&x.StartedAt}, stamp{&x.EndedAt},
-		&x.Title, &x.Status, &x.Reason, stamp{&x.SeenAt}, &x.ByHand)
+		&x.Title, &x.Status, &x.Reason, stamp{&x.SeenAt}, &x.ByHand, &x.Listed)
 }
 
 // FindSession looks a session up by the agent's own id.
@@ -501,8 +502,8 @@ func (s *Store) FindSession(agent, agentSession string) (Session, error) {
 // of a known one. An event for an ended session reopens it.
 func (s *Store) SaveSession(x Session) (Session, error) {
 	err := s.write(func(tx *sql.Tx) error {
-		return scanSession(tx.QueryRow(`INSERT INTO sessions (task_id, agent, agent_session, cwd, tmux_name, started_at)
-			VALUES (?, ?, ?, ?, ?, ?)
+		return scanSession(tx.QueryRow(`INSERT INTO sessions (task_id, agent, agent_session, cwd, tmux_name, started_at, status, reason)
+			VALUES (?, ?, ?, ?, ?, ?, 'idle', '')
 			ON CONFLICT (agent, agent_session) DO UPDATE SET
 				task_id = COALESCE(excluded.task_id, task_id),
 				cwd = CASE excluded.cwd WHEN '' THEN cwd ELSE excluded.cwd END,
@@ -547,10 +548,82 @@ func (s *Store) LatestSession(taskID int64) (Session, error) {
 	return x, one(scanSession(s.db.QueryRow(`SELECT `+sessionColumns+` FROM sessions WHERE task_id = ? ORDER BY id DESC LIMIT 1`, taskID), &x))
 }
 
-// OpenSessions lists sessions that have not ended.
+// OpenSessions lists sessions that have not ended and those the agent still
+// lists, but none the user archived there.
 func (s *Store) OpenSessions() ([]Session, error) {
 	return query(s.db, func(r *sql.Rows, x *Session) error { return scanSession(r, x) },
-		`SELECT `+sessionColumns+` FROM sessions WHERE ended_at IS NULL ORDER BY id`)
+		`SELECT `+sessionColumns+` FROM sessions WHERE ended_at IS NULL AND listed >= 0 OR listed = 1 ORDER BY id`)
+}
+
+// SyncSessions brings sessions in line with the agent's own list, read at the
+// given time. Sessions kule opened for a task are left alone.
+func (s *Store) SyncSessions(agent string, list []state.Listed, read time.Time) error {
+	rows, err := query(s.db, func(r *sql.Rows, x *Session) error { return scanSession(r, x) },
+		`SELECT `+sessionColumns+` FROM sessions WHERE agent = ?`, agent)
+	if err != nil {
+		return err
+	}
+	known := map[string]Session{}
+	for _, x := range rows {
+		known[x.AgentSession] = x
+	}
+	type change struct {
+		Session
+		listed int
+	}
+	var changes []change
+	for _, l := range list {
+		x, ok := known[l.AgentSession]
+		delete(known, l.AgentSession)
+		if x.TaskID != 0 && !x.ByHand || !ok && l.Archived {
+			continue
+		}
+		if !ok {
+			x = Session{Agent: agent, AgentSession: l.AgentSession, Cwd: l.Cwd, StartedAt: l.At, Status: state.Idle}
+		}
+		was := x
+		x.Listed = !l.Archived
+		if l.Title != "" {
+			x.Title = l.Title
+		}
+		// Hooks are faster than the list, and the list calls a session that
+		// asks for permission busy.
+		asks := x.Status == state.Waiting && l.Status == state.Running
+		if l.Status != "" && !asks && !x.SeenAt.After(read) {
+			x.Status, x.Reason = l.Status, l.Reason
+		}
+		if l.At.After(x.SeenAt) {
+			x.SeenAt = l.At
+		}
+		if ok && x == was {
+			continue
+		}
+		listed := 1
+		if l.Archived {
+			listed = -1
+		}
+		changes = append(changes, change{x, listed})
+	}
+	for _, x := range known { // deleted in the agent
+		if x.Listed {
+			changes = append(changes, change{x, -1})
+		}
+	}
+	if len(changes) == 0 {
+		return nil
+	}
+	return s.write(func(tx *sql.Tx) error {
+		for _, x := range changes {
+			if _, err := tx.Exec(`INSERT INTO sessions (agent, agent_session, cwd, started_at, title, status, reason, seen_at, listed)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+				ON CONFLICT (agent, agent_session) DO UPDATE SET title = excluded.title, status = excluded.status,
+					reason = excluded.reason, seen_at = excluded.seen_at, listed = excluded.listed`,
+				x.Agent, x.AgentSession, x.Cwd, FormatTime(x.StartedAt), x.Title, x.Status, x.Reason, FormatTime(x.SeenAt), x.listed); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // --- permission requests ---

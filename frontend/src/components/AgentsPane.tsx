@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { t } from '../i18n/tr';
 import { agentLabel } from '../lib/status';
 import { findTask } from '../lib/tasks';
@@ -5,9 +6,13 @@ import type { Store, UiState } from '../store';
 import type { PlanSnapshot } from '../types/snapshot';
 import { Button, Marker, Pane, StatusText } from './primitives';
 
+const FEW = 6; // sessions outside the plan before "show all"
+
 export function AgentsPane({ snapshot, store, ui, now }: { snapshot: PlanSnapshot; store: Store; ui: UiState; now: Date }) {
   const { selected } = ui;
+  const [all, setAll] = useState(false);
   const others = snapshot.unmatchedSessions;
+  const shown = all ? others : others.slice(0, FEW);
   return (
     <Pane title={<span className="dim">{t('agents.title')}</span>}>
       {snapshot.agents.map((agent) => (
@@ -32,7 +37,7 @@ export function AgentsPane({ snapshot, store, ui, now }: { snapshot: PlanSnapsho
       {others.length > 0 && (
         <div className="agent">
           <div className="agent-head dim"><span>{t('agents.others')}</span><span>{others.length}</span></div>
-          {others.map((x) => {
+          {shown.map((x) => {
             const status = { ...x, lastEvent: { at: x.lastEventAt } };
             const name = x.title || t('agents.untitled', { agent: agentLabel(x.agent), folder: x.cwd.split('/').pop() || x.cwd });
             return (
@@ -54,6 +59,9 @@ export function AgentsPane({ snapshot, store, ui, now }: { snapshot: PlanSnapsho
               </div>
             );
           })}
+          {others.length > FEW && (
+            <Button variant="quiet" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t('agents.fewer') : t('agents.all', { n: others.length })}</Button>
+          )}
         </div>
       )}
     </Pane>
