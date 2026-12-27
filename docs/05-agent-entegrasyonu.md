@@ -201,7 +201,7 @@ Bir görev başlatılırken sırayla:
    ```
 
 4. **Oturum:** `tmux new-session -d -s kule-<plan>-<no>-<görev> -c <worktree> -e KULE_TASK_ID=<görev> -e KULE_PLAN_ID=<plan> -- <agent komutu>`.
-   tmux 3.2 ya da üstü gerekir (`-e`). Komut kabuktan geçmez. `PATH`, kullanıcının oturum kabuğundan alınır; Finder'dan açılan uygulama Homebrew'u göremez.
+   tmux 3.2 ya da üstü gerekir (`-e`). Komut kabuktan geçmez. `PATH` `-e` ile değil `/usr/bin/env PATH=...` ile verilir; tmux yeni oturumda `PATH` için her zaman çağıranınkini kullanıyor. `PATH`, kullanıcının oturum kabuğundan alınır; Finder'dan açılan uygulama Homebrew'u göremez.
    Oturum bir saniyeye kalmadan kapanırsa başlatma başarısız sayılır; o adıma kadar yapılanlar geri alınır.
 5. İlk `SessionStart` olayı geldiğinde agent'ın oturum kimliği göreve bağlanır.
 

@@ -283,3 +283,26 @@ func TestRestartRepeatsACheckThatWasCutOff(t *testing.T) {
 	f.quietStart()
 	f.expect("1a", state.Done, "")
 }
+
+func TestEditedPlanKeepsRunning(t *testing.T) {
+	f := online(t, testPlan)
+	var opened string
+	f.Engine.opts.OpenFile = func(path string) error { opened = path; return nil }
+	if err := f.EditPlan(); err != nil || opened != f.repo+"/kule.yaml" {
+		t.Fatal(opened, err)
+	}
+	if err := f.SetRunState(store.Running); err != nil {
+		t.Fatal(err)
+	}
+	f.started("1a", "s1")
+	write(t, opened, "phases: [")
+	eventually(t, "the problem", func() bool { return f.snap().Problem != nil })
+
+	// The last good plan carries on while the file is broken.
+	f.fire("1a", state.Event{Kind: state.DoneReported, Verify: true})
+	f.expect("1b", state.Ready, state.ReasonLaunching)
+	write(t, opened, testPlan+"      - {id: 2b, title: Yeni, agent: codex, prompt: yap}\n")
+	eventually(t, "the new task", func() bool { return f.snap().Problem == nil && f.snap().Plan.TotalCount == 4 })
+	f.expect("1a", state.Done, "")
+	f.expect("1b", state.Ready, state.ReasonLaunching)
+}

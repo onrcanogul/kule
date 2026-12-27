@@ -86,7 +86,7 @@ func TestTmuxCheck(t *testing.T) {
 func TestTmuxCommands(t *testing.T) {
 	s := &script{}
 	tm := Tmux{Exec: s}
-	if err := tm.Start(t.Context(), "kule-x-1a", "/w", []string{"A=1"}, []string{"claude", "a b"}); err != nil {
+	if err := tm.Start(t.Context(), "kule-x-1a", "/w", []string{"A=1", "PATH=/x"}, []string{"claude", "a b"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := tm.Start(t.Context(), "n", "/w", nil, []string{"claude"}); err != nil {
@@ -99,7 +99,7 @@ func TestTmuxCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"tmux new-session -d -s kule-x-1a -c /w -x 160 -y 48 -e A=1 -- claude a b",
+		"tmux new-session -d -s kule-x-1a -c /w -x 160 -y 48 -e A=1 -- /usr/bin/env PATH=/x claude a b",
 		"tmux new-session -d -s n -c /w -x 160 -y 48 -- /usr/bin/env claude",
 		"tmux load-buffer -b n -", "tmux paste-buffer -p -d -b n -t =n:", "tmux send-keys -t =n: Enter",
 		"tmux has-session -t =n", "tmux kill-session -t =n",

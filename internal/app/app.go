@@ -2,10 +2,13 @@ package app
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -36,8 +39,12 @@ func Run(assets fs.FS) error {
 	defer logFile.Close()
 	log := slog.New(slog.NewTextHandler(logFile, nil))
 
+	if err := linkKulectl(paths); err != nil {
+		log.Error("kulectl not linked", "error", err)
+	}
+
 	notify := &notifier{log: log}
-	eng, err := engine.New(engine.Options{Paths: paths, Log: log, Notify: notify.enqueue})
+	eng, err := engine.New(engine.Options{Paths: paths, Log: log, Notify: notify.enqueue, OpenFile: openFile})
 	if err != nil {
 		return err
 	}
@@ -58,4 +65,29 @@ func Run(assets fs.FS) error {
 		service.windows.update(s)
 	})
 	return errors.Join(app.Run(), eng.Close())
+}
+
+// linkKulectl points ~/.kule/bin/kulectl at the copy shipped next to this
+// program, so hooks and sessions survive a moved or updated app.
+func linkKulectl(paths config.Paths) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if exe, err = filepath.EvalSymlinks(exe); err != nil {
+		return err
+	}
+	return config.LinkKulectl(paths, filepath.Join(filepath.Dir(exe), "kulectl"))
+}
+
+// openFile shows a file in the user's editor: the app registered for its type,
+// or else the default text editor.
+func openFile(path string) error {
+	if exec.Command("/usr/bin/open", path).Run() == nil {
+		return nil
+	}
+	if out, err := exec.Command("/usr/bin/open", "-t", path).CombinedOutput(); err != nil {
+		return fmt.Errorf("dosya açılamadı: %s", strings.TrimSpace(string(out)))
+	}
+	return nil
 }

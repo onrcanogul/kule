@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // Git manages task worktrees.
@@ -20,6 +21,10 @@ type Worktree struct {
 	Created bool // made by this call, as opposed to found
 	newRef  bool // the branch was made by this call too
 }
+
+// changes is held while a repository's worktrees, branches or exclude file are
+// edited. Several tasks of one project can start at the same moment.
+var changes sync.Mutex
 
 // ErrDirty means a worktree holds work that is not committed.
 var ErrDirty = errors.New("worktree içinde commit edilmemiş iş var")
@@ -37,6 +42,8 @@ func WorktreePath(project, key string) string {
 // Create returns the task's worktree, making it when needed. base may be empty
 // for the project's main branch.
 func (g Git) Create(ctx context.Context, project, key, title, base string) (Worktree, error) {
+	changes.Lock()
+	defer changes.Unlock()
 	w := Worktree{Path: WorktreePath(project, key), Branch: Branch(key, title)}
 	if base == "" {
 		var err error
@@ -56,7 +63,7 @@ func (g Git) Create(ctx context.Context, project, key, title, base string) (Work
 	if _, err := g.run(ctx, project, "rev-parse", "--verify", "--quiet", base+"^{commit}"); err != nil {
 		return w, fmt.Errorf("taban dalında commit yok: %s", base)
 	}
-	if err := g.Exclude(ctx, project, ".kule/"); err != nil {
+	if err := g.exclude(ctx, project, ".kule/"); err != nil {
 		return w, err
 	}
 	// Forget worktrees whose directory was deleted by hand.
@@ -99,6 +106,12 @@ func (g Git) BranchExists(ctx context.Context, dir, branch string) bool {
 
 // Remove deletes a worktree but never uncommitted work. The branch stays.
 func (g Git) Remove(ctx context.Context, project, path string) error {
+	changes.Lock()
+	defer changes.Unlock()
+	return g.remove(ctx, project, path)
+}
+
+func (g Git) remove(ctx context.Context, project, path string) error {
 	status, err := g.run(ctx, path, "status", "--porcelain")
 	if err != nil {
 		return err
@@ -115,7 +128,9 @@ func (g Git) Undo(ctx context.Context, project string, w Worktree) error {
 	if !w.Created {
 		return nil
 	}
-	if err := g.Remove(ctx, project, w.Path); err != nil {
+	changes.Lock()
+	defer changes.Unlock()
+	if err := g.remove(ctx, project, w.Path); err != nil {
 		return err
 	}
 	if !w.newRef {
@@ -147,6 +162,12 @@ func (g Git) MainBranch(ctx context.Context, project string) (string, error) {
 // Exclude makes git ignore a pattern in this clone only. The project's own
 // .gitignore is shared with others and stays untouched.
 func (g Git) Exclude(ctx context.Context, dir, pattern string) error {
+	changes.Lock()
+	defer changes.Unlock()
+	return g.exclude(ctx, dir, pattern)
+}
+
+func (g Git) exclude(ctx context.Context, dir, pattern string) error {
 	common, err := g.run(ctx, dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
 		return err

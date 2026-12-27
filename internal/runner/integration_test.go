@@ -97,6 +97,38 @@ func TestWorktreeLifecycle(t *testing.T) {
 	}
 }
 
+func TestParallelCreate(t *testing.T) {
+	g, dir := repo(t)
+	const n = 6
+	errs := make(chan error, n)
+	for i := range n {
+		go func() {
+			w, err := g.Create(t.Context(), dir, fmt.Sprint(i), "x", "")
+			if err == nil {
+				err = g.Exclude(t.Context(), w.Path, fmt.Sprintf("/file-%d", i))
+			}
+			errs <- err
+		}()
+	}
+	for range n {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, ".git", "info", "exclude"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range n {
+		if !strings.Contains(string(raw), fmt.Sprintf("/file-%d\n", i)) {
+			t.Errorf("pattern %d was lost", i)
+		}
+	}
+	if strings.Count(string(raw), ".kule/\n") != 1 {
+		t.Errorf("%s", raw)
+	}
+}
+
 func tmux(t *testing.T) Tmux {
 	t.Helper()
 	tm := Tmux{Exec: system(t), Socket: fmt.Sprintf("kule-test-%d", os.Getpid()), Pause: 100 * time.Millisecond}
@@ -122,14 +154,14 @@ func TestTmuxSession(t *testing.T) {
 	out := filepath.Join(dir, "out")
 	prompt := "it's \"quoted\"\n$HOME `id` \\ ; # %s ş"
 	// The program writes its argument and environment, then what it reads.
-	program := `printf '%s|%s|%s\n' "$1" "$KULE_TASK_ID" "$PWD" > "$OUT.tmp"; mv "$OUT.tmp" "$OUT"; cat > "$OUT.in"`
-	if err := tm.Start(ctx, "kule-test-1a", dir, []string{"KULE_TASK_ID=1a", "OUT=" + out}, []string{"/bin/sh", "-c", program, "sh", prompt}); err != nil {
+	program := `printf '%s|%s|%s|%s\n' "$1" "$KULE_TASK_ID" "${PATH%%:*}" "$PWD" > "$OUT.tmp"; mv "$OUT.tmp" "$OUT"; cat > "$OUT.in"`
+	if err := tm.Start(ctx, "kule-test-1a", dir, []string{"KULE_TASK_ID=1a", "OUT=" + out, "PATH=/kule/bin:/usr/bin:/bin"}, []string{"/bin/sh", "-c", program, "sh", prompt}); err != nil {
 		t.Fatal(err)
 	}
 	await(t, "the program's output", func() bool { _, err := os.Stat(out); return err == nil })
 	raw, _ := os.ReadFile(out)
 	real, _ := filepath.EvalSymlinks(dir)
-	if got := string(raw); got != prompt+"|1a|"+real+"\n" && got != prompt+"|1a|"+dir+"\n" {
+	if got := string(raw); got != prompt+"|1a|/kule/bin|"+real+"\n" && got != prompt+"|1a|/kule/bin|"+dir+"\n" {
 		t.Errorf("got %q", got)
 	}
 	if !tm.IsAlive(ctx, "kule-test-1a") || tm.IsAlive(ctx, "kule-test-1") {

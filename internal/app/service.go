@@ -40,6 +40,7 @@ func (s *Service) AddProject() error {
 	return s.engine.AddProject(dir)
 }
 
+func (s *Service) EditPlan() error                 { return s.engine.EditPlan() }
 func (s *Service) OpenProject(path string) error   { return s.engine.OpenProject(path) }
 func (s *Service) RemoveProject(path string) error { return s.engine.RemoveProject(path) }
 

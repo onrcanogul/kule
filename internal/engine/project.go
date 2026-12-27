@@ -147,6 +147,21 @@ func (e *Engine) AddProject(dir string) error {
 	return e.load(p)
 }
 
+// EditPlan opens the project's plan file in the user's editor.
+func (e *Engine) EditPlan() error {
+	e.mu.Lock()
+	p := e.project
+	e.mu.Unlock()
+	if p.ID == 0 {
+		return errors.New("açık proje yok")
+	}
+	path := filepath.Join(p.Path, planName)
+	if _, err := os.Stat(path); err != nil {
+		return fmt.Errorf("%s bulunamadı", path)
+	}
+	return e.opts.OpenFile(path)
+}
+
 // OpenProject switches to a known project.
 func (e *Engine) OpenProject(path string) error {
 	p, err := e.projectAt(path)

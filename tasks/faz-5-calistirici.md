@@ -80,7 +80,7 @@ Bu faza başlamadan önce `docs/07-kararlar.md` içindeki V-01 (tmux), V-02 (yal
 - **Not:** Zamanlayıcı ve etkiler `internal/engine/run.go` içinde bağlı; testler sahte runner ile. Ölü oturum denetimi yalnızca açılışta değil, 15 saniyede bir de yapılıyor. Görev başlatılamazsa bildirim gider.
 
 ### 5e · Plan kontrollerini bağla
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 5d, 2d
 - **Dal:** `task/5e-plan-controls`
 - **Oku:** `docs/06-arayuz.md` (plan paneli, kenar durumları)
@@ -94,4 +94,4 @@ Bu faza başlamadan önce `docs/07-kararlar.md` içindeki V-01 (tmux), V-02 (yal
   - Sınır artırıldığında bekleyen görev 1 sn içinde başlar.
   - Hatalı kaydedilen `kule.yaml` çalışan planı bozmaz; hata düzelince kaldığı yerden devam eder.
 - **Doğrula:** `go test ./internal/... && (cd frontend && npm test -- --run && npm run build)`
-- **Not:**
+- **Not:** Gerçek tmux ve worktree'lerle, hook'ları gerçek `kulectl` üzerinden yollayan sahte bir agent'la üç görevlik demo plan baştan sona kendi kendine tamamlandı. Bu denemede bulunan iki hata düzeltildi: tmux `-e PATH` değerini yok sayıyordu, aynı anda başlayan görevler `.git/info/exclude` dosyasında birbirini eziyordu. Biten görevin tmux oturumu açık kalır, yuva tutmaz.

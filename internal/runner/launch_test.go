@@ -101,7 +101,7 @@ func TestLaunch(t *testing.T) {
 		t.Errorf("%q", raw)
 	}
 	i := slices.IndexFunc(w.calls, func(c string) bool { return strings.HasPrefix(c, "tmux new-session") })
-	for _, want := range []string{"KULE_TASK_ID=1a", "KULE_PLAN_ID=7", "KULE_HOME=/kule home", "PATH=/kule home/bin:/usr/bin", "-- /bin/claude " + j.Prompt + "\n\n---\n", "kulectl task done", "commit et", "Kontrol komutu: go test ./..."} {
+	for _, want := range []string{"KULE_TASK_ID=1a", "KULE_PLAN_ID=7", "KULE_HOME=/kule home", "-- /usr/bin/env PATH=/kule home/bin:/usr/bin /bin/claude " + j.Prompt + "\n\n---\n", "kulectl task done", "commit et", "Kontrol komutu: go test ./..."} {
 		if !strings.Contains(w.calls[i], want) {
 			t.Errorf("missing %q in\n%s", want, w.calls[i])
 		}

@@ -61,14 +61,18 @@ func (t Tmux) Check(ctx context.Context) error {
 // Start opens a detached session that runs argv, without a shell in between.
 func (t Tmux) Start(ctx context.Context, name, dir string, env, argv []string) error {
 	args := []string{"new-session", "-d", "-s", name, "-c", dir, "-x", "160", "-y", "48"}
+	// tmux gives new sessions the PATH of whoever calls it, whatever -e says,
+	// so PATH goes through env(1). That also keeps a lone argument from being
+	// read as a shell command.
+	command := []string{"--", "/usr/bin/env"}
 	for _, e := range env {
-		args = append(args, "-e", e)
+		if strings.HasPrefix(e, "PATH=") {
+			command = append(command, e)
+		} else {
+			args = append(args, "-e", e)
+		}
 	}
-	args = append(args, "--")
-	if len(argv) == 1 { // tmux hands a lone argument to a shell
-		args = append(args, "/usr/bin/env")
-	}
-	args = append(args, argv...)
+	args = append(append(args, command...), argv...)
 	size := 0
 	for _, a := range args {
 		size += len(a) + 1

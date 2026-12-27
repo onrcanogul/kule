@@ -87,7 +87,7 @@ func (e *Engine) Act(key string, action snapshot.ActionID) error {
 	if action != snapshot.ActionMarkDone {
 		return errors.New("bu eylem henüz yok")
 	}
-	ev := state.Event{Kind: state.UserAction, Action: state.MarkDone}
+	ev := state.Event{Kind: state.UserAction, Action: state.MarkDone, Summary: string(action)}
 	if state.Match(t.State, ev) == nil {
 		return errors.New("bu görevde şu an yapılamaz")
 	}

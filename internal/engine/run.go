@@ -8,6 +8,7 @@ import (
 
 	"kule/internal/config"
 	"kule/internal/runner"
+	"kule/internal/snapshot"
 	"kule/internal/state"
 	"kule/internal/store"
 )
@@ -52,7 +53,7 @@ func (e *Engine) decide(planID int64) error {
 		ev := state.Event{Kind: state.SlotQueued}
 		switch d.Move {
 		case runner.MoveLaunch:
-			ev = state.Event{Kind: state.UserAction, Action: state.Start}
+			ev = state.Event{Kind: state.UserAction, Action: state.Start, Summary: string(snapshot.ActionStartNow)}
 		case runner.MoveRelease:
 			ev = state.Event{Kind: state.SlotReleased}
 		}
