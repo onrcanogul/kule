@@ -1,4 +1,4 @@
-import type { ActionId, AgentName, HookChange, KulectlLink, PlanSnapshot, RunState, SessionDetail, TaskEvent } from './types/snapshot';
+import type { ActionId, AgentName, ApprovalMode, HookChange, KulectlLink, PlanSnapshot, RunState, SessionDetail, TaskEvent } from './types/snapshot';
 
 // Backend is everything the UI may ask of the Go side. The live one talks to
 // Wails; tests and the gallery use createFakeBackend.
@@ -25,6 +25,9 @@ export interface Backend {
   // shelveSession lists a session with the current or with the old ones.
   shelveSession(id: number, current: boolean): Promise<void>;
   noteSession(id: number, note: string): Promise<void>;
+  // answerSession answers the request with this id, of a session outside the plan.
+  answerSession(permission: number, allow: boolean): Promise<void>;
+  setApproval(mode: ApprovalMode): Promise<void>;
   getSessionDetail(id: number): Promise<SessionDetail>;
   // openSession shows the session in the agent's own app.
   openSession(id: number): Promise<void>;

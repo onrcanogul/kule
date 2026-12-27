@@ -19,57 +19,71 @@ const self = collector.Self // agent name on events kule itself produces
 // HandleEvent interprets one stored hook event: normalize, find the session
 // and its task, run the state machine, perform the effects.
 func (e *Engine) HandleEvent(in collector.Incoming) error {
-	_, _, err := e.interpret(in)
+	_, _, _, err := e.interpret(in, false)
 	return err
 }
 
-// interpret returns the normalized event and the task it belongs to; the task
-// is zero when the session matches none.
-func (e *Engine) interpret(in collector.Incoming) (state.Event, store.Task, error) {
+// interpret returns the normalized event with its session and task; the task is
+// zero when the session matches none. live means the agent waits for an answer:
+// a request the user's rules allow then counts as resolved on arrival.
+func (e *Engine) interpret(in collector.Incoming, live bool) (state.Event, store.Session, store.Task, error) {
 	e.events.Lock() // events of one session must not overtake each other
 	defer e.events.Unlock()
 
 	row := store.EventRow{UID: store.RawUID(in.RawID), ReceivedAt: in.At, Agent: in.Agent}
 	if in.Agent == self {
-		return e.interpretDone(in, row)
+		ev, task, err := e.interpretDone(in, row)
+		return ev, store.Session{}, task, err
 	}
 	ev, err := agents.All[in.Agent].Normalize(in.Body)
 	if err != nil {
 		e.log.Warn("unreadable hook payload", "raw", in.RawID, "agent", in.Agent, "error", err)
 		row.Kind, row.Raw = string(state.Ignored), "{}"
 		_, err := e.store.AppendEvent(row)
-		return state.Event{Kind: state.Ignored}, store.Task{}, err
+		return state.Event{Kind: state.Ignored}, store.Session{}, store.Task{}, err
 	}
 	session, task, err := e.attach(in, &ev)
 	if err != nil {
-		return ev, task, err
+		return ev, session, task, err
 	}
 	row.SessionID = session.ID
+	if live && ev.Kind == state.PermissionRequested {
+		allowed, err := e.allowedByRule(in.Agent, ev, session, task)
+		if err != nil {
+			return ev, session, task, err
+		}
+		if allowed {
+			ev.Kind, ev.Auto = state.PermissionResolved, true
+		}
+	}
 	if ev.Kind == state.SessionEnded && session.ID != 0 {
 		if err := e.store.EndSession(session.ID, in.At); err != nil {
-			return ev, task, err
+			return ev, session, task, err
 		}
 	}
 	if session.ID != 0 {
 		status, reason := state.Watch(session.Status, session.Reason, ev.Kind)
+		if busy := ev.Kind == state.ToolUsed || ev.Kind == state.PermissionResolved; busy && e.stillAsking(0, session.ID) {
+			status, reason = session.Status, session.Reason // parallel work inside the agent
+		}
 		if err := e.store.SeeSession(session.ID, ev.Title, status, reason, in.At); err != nil {
-			return ev, task, err
+			return ev, session, task, err
 		}
 	}
 	if task.ID == 0 {
 		row.Kind, row.Summary, row.Raw = string(ev.Kind), ev.Summary, "{}"
 		_, err := e.store.AppendEvent(row)
-		return ev, task, err
+		return ev, session, task, err
 	}
 	if ev, err = e.refine(ev, session, task); err != nil {
-		return ev, task, err
+		return ev, session, task, err
 	}
 	applied, err := e.store.Apply(task.ID, ev, row)
 	if err != nil {
-		return ev, task, err
+		return ev, session, task, err
 	}
 	e.perform(applied, ev, in.At)
-	return ev, applied.Task, nil
+	return ev, session, applied.Task, nil
 }
 
 // interpretDone handles `kulectl task done`.
@@ -199,10 +213,10 @@ func (e *Engine) refine(ev state.Event, session store.Session, task store.Task) 
 		if session.ID != 0 && latest.ID != session.ID && latest.EndedAt.IsZero() {
 			ev.Kind = state.Ignored
 		}
-	case state.ToolUsed:
+	case state.ToolUsed, state.PermissionResolved:
 		// While a request is open, other tools are parallel work inside the
 		// agent and say nothing about the request.
-		if e.stillAsking(task.ID) {
+		if e.stillAsking(task.ID, 0) {
 			ev.Kind = state.Ignored
 		}
 	case state.PermissionRequested:

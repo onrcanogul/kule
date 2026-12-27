@@ -33,6 +33,8 @@ export function createFakeBackend(initial: PlanSnapshot, log: (...args: unknown[
     removeProject: note('removeProject'),
     shelveSession: note('shelveSession'),
     noteSession: note('noteSession'),
+    answerSession: note('answerSession'),
+    setApproval: note('setApproval'),
     getSessionDetail: async () => ({
       branch: 'main', activity: 'Bash: testleri çalıştır', prompt: 'testleri de ekle', reply: 'ödeme akışını düzelttim, şimdi testleri yazıyorum.',
       steps: [{ text: 'akışı incele', status: 'done' }, { text: 'testleri yaz', status: 'active' }, { text: 'hepsini çalıştır', status: 'pending' }],

@@ -10,9 +10,10 @@ import (
 )
 
 type Project struct {
-	ID   int64
-	Name string
-	Path string
+	ID       int64
+	Name     string
+	Path     string
+	Approval string // what runs there without asking: ask, safe or all
 }
 
 type Plan struct {
@@ -124,23 +125,28 @@ func (s *Store) AddProject(name, path string, now time.Time) (Project, error) {
 	err := s.write(func(tx *sql.Tx) error {
 		return tx.QueryRow(`INSERT INTO projects (name, path, opened_at, created_at) VALUES (?, ?, ?, ?)
 			ON CONFLICT (path) DO UPDATE SET removed = 0, name = excluded.name, opened_at = excluded.opened_at
-			RETURNING id`, name, path, FormatTime(now), FormatTime(now)).Scan(&p.ID)
+			RETURNING id, approval`, name, path, FormatTime(now), FormatTime(now)).Scan(&p.ID, &p.Approval)
 	})
 	return p, err
 }
 
 // Projects lists known projects by name.
 func (s *Store) Projects() ([]Project, error) {
-	return query(s.db, func(r *sql.Rows, p *Project) error { return r.Scan(&p.ID, &p.Name, &p.Path) },
-		`SELECT id, name, path FROM projects WHERE removed = 0 ORDER BY name, path`)
+	return query(s.db, func(r *sql.Rows, p *Project) error { return r.Scan(&p.ID, &p.Name, &p.Path, &p.Approval) },
+		`SELECT id, name, path, approval FROM projects WHERE removed = 0 ORDER BY name, path`)
 }
 
 // LastProject returns the most recently opened project.
 func (s *Store) LastProject() (Project, error) {
 	var p Project
-	err := s.db.QueryRow(`SELECT id, name, path FROM projects WHERE removed = 0
-		ORDER BY opened_at DESC, id DESC LIMIT 1`).Scan(&p.ID, &p.Name, &p.Path)
+	err := s.db.QueryRow(`SELECT id, name, path, approval FROM projects WHERE removed = 0
+		ORDER BY opened_at DESC, id DESC LIMIT 1`).Scan(&p.ID, &p.Name, &p.Path, &p.Approval)
 	return p, one(err)
+}
+
+// SetApproval changes what runs in a project without asking.
+func (s *Store) SetApproval(id int64, mode string) error {
+	return s.exec(`UPDATE projects SET approval = ? WHERE id = ?`, mode, id)
 }
 
 // OpenProject remembers the project as the current one.
@@ -674,6 +680,29 @@ func (s *Store) DecidePermission(id int64, decision string, now time.Time) (bool
 func (s *Store) PendingPermissions() ([]Permission, error) {
 	return query(s.db, func(r *sql.Rows, p *Permission) error { return scanPermission(r, p) },
 		`SELECT `+permissionColumns+` FROM permission_requests WHERE decision IS NULL ORDER BY id`)
+}
+
+// Answered is a settled permission request and who asked.
+type Answered struct {
+	ID       int64
+	PlanID   int64 // of the task that asked
+	TaskKey  string
+	Session  string // title of the session that asked
+	Cwd      string
+	Agent    string
+	Detail   string
+	Decision string
+	At       time.Time
+}
+
+// AnsweredPermissions lists the last settled requests, newest first.
+func (s *Store) AnsweredPermissions(limit int) ([]Answered, error) {
+	return query(s.db, func(r *sql.Rows, a *Answered) error {
+		return r.Scan(&a.ID, &a.PlanID, &a.TaskKey, &a.Session, &a.Cwd, &a.Agent, &a.Detail, &a.Decision, stamp{&a.At})
+	}, `SELECT p.id, COALESCE(t.plan_id, 0), COALESCE(t.key, ''), COALESCE(s.title, ''), COALESCE(s.cwd, ''), COALESCE(s.agent, t.agent, ''),
+			p.detail, p.decision, p.decided_at
+		FROM permission_requests p LEFT JOIN tasks t ON t.id = p.task_id LEFT JOIN sessions s ON s.id = p.session_id
+		WHERE p.decision IS NOT NULL ORDER BY p.id DESC LIMIT ?`, limit)
 }
 
 // ExpirePermissions closes requests left open by an earlier run.

@@ -113,3 +113,8 @@ export function counts(snap: PlanSnapshot) {
   const done = snap.plan.doneCount;
   return { total: tasks.length, done, attention, running, waiting: tasks.length - done - attention - running };
 }
+
+// openRequests lists the ids of permission requests that can be answered here.
+export function openRequests(snapshot: PlanSnapshot): number[] {
+  return [...allTasks(snapshot).map((x) => x.attention?.permissionId), ...snapshot.unmatchedSessions.map((x) => x.request?.id)].filter((x) => x !== undefined);
+}

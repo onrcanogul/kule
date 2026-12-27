@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"kule/internal/approval"
 	"kule/internal/state"
 	"kule/internal/store"
 )
@@ -43,7 +44,7 @@ func Build(st *store.Store, planID int64, now time.Time, staleAfter time.Duratio
 	if err != nil {
 		return snap, err
 	}
-	pending, err := pendingByTask(st)
+	pending, asking, err := openRequests(st)
 	if err != nil {
 		return snap, err
 	}
@@ -111,10 +112,15 @@ func Build(st *store.Store, planID int64, now time.Time, staleAfter time.Duratio
 			if quiet > forgetAfter && !x.Listed {
 				continue
 			}
-			snap.Unmatched = append(snap.Unmatched, UnmatchedSession{
+			view := UnmatchedSession{
 				ID: x.ID, Agent: x.Agent, Title: x.Title, Cwd: x.Cwd, Current: Current(x, now), Note: x.Note, Status: x.Status, StatusReason: x.Reason,
 				Stale: x.Status == state.Running && quiet >= staleAfter, StartedAt: store.FormatTime(x.StartedAt), LastEventAt: store.FormatTime(x.SeenAt),
-			})
+			}
+			if p, ok := asking[x.ID]; ok {
+				view.Status, view.StatusReason = state.Waiting, state.ReasonPermission
+				view.Request = &SessionRequest{ID: p.ID, Tool: p.Tool, Detail: p.Detail, ExpiresAt: store.FormatTime(p.ExpiresAt)}
+			}
+			snap.Unmatched = append(snap.Unmatched, view)
 		} else if name := agentOf[x.TaskID]; name != "" && !counted[x.TaskID] {
 			counted[x.TaskID] = true
 			agents[name].OpenSessions++
@@ -138,20 +144,27 @@ func Empty(now time.Time) PlanSnapshot {
 	return PlanSnapshot{
 		Projects: []Project{}, Phases: []PhaseView{}, Attention: []string{}, Agents: []AgentView{},
 		Environment: Environment{Hooks: map[string]HookStatus{}},
+		Approvals:   Approvals{Mode: string(approval.Ask), Recent: []Answered{}},
 		Unmatched:   []UnmatchedSession{}, Plan: Plan{RunState: store.Idle, MaxParallel: 3, AutoAdvance: true},
 		GeneratedAt: store.FormatTime(now),
 	}
 }
 
-func pendingByTask(st *store.Store) (map[int64]store.Permission, error) {
+// openRequests returns the oldest open request per task and, for sessions
+// outside the plan, per session.
+func openRequests(st *store.Store) (tasks, sessions map[int64]store.Permission, err error) {
 	list, err := st.PendingPermissions()
-	out := map[int64]store.Permission{}
+	tasks, sessions = map[int64]store.Permission{}, map[int64]store.Permission{}
 	for _, p := range list {
-		if _, seen := out[p.TaskID]; !seen { // oldest first
-			out[p.TaskID] = p
+		by, id := tasks, p.TaskID
+		if id == 0 {
+			by, id = sessions, p.SessionID
+		}
+		if _, seen := by[id]; !seen { // oldest first
+			by[id] = p
 		}
 	}
-	return out, err
+	return tasks, sessions, err
 }
 
 func taskView(st *store.Store, t store.Task, status map[string]state.Status, lastEvents map[int64]store.EventRow,

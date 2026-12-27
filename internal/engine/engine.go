@@ -15,6 +15,7 @@ import (
 	"kule/internal/config"
 	"kule/internal/runner"
 	"kule/internal/snapshot"
+	"kule/internal/state"
 	"kule/internal/store"
 )
 
@@ -30,6 +31,8 @@ type Options struct {
 	OpenFile func(path string) error
 	// Notify shows a system notification.
 	Notify func(Notice)
+	// Surface brings the window forward because an agent waits for an answer.
+	Surface func(Request)
 	// Home is where agents keep the user's own settings.
 	Home string
 	// Runner opens sessions and runs checks.
@@ -215,6 +218,23 @@ func (e *Engine) publish() {
 	}
 }
 
+// recentAnswers is how many settled requests the window lists.
+const recentAnswers = 5
+
+// answered lists how the project's last permission requests ended.
+func (e *Engine) answered(snap *snapshot.PlanSnapshot, project store.Project, planID int64) error {
+	rows, err := e.store.AnsweredPermissions(100)
+	for _, a := range rows {
+		mine := a.TaskKey != "" && a.PlanID == planID || a.TaskKey == "" && within(a.Cwd, project.Path)
+		if mine && len(snap.Approvals.Recent) < recentAnswers {
+			snap.Approvals.Recent = append(snap.Approvals.Recent, snapshot.Answered{
+				ID: a.ID, TaskKey: a.TaskKey, Session: a.Session, Agent: a.Agent, Detail: state.OneLine(a.Detail, 200), Decision: a.Decision, At: store.FormatTime(a.At),
+			})
+		}
+	}
+	return err
+}
+
 // Snapshot builds the current view of the open project.
 func (e *Engine) Snapshot() (snapshot.PlanSnapshot, error) {
 	e.mu.Lock()
@@ -238,6 +258,9 @@ func (e *Engine) Snapshot() (snapshot.PlanSnapshot, error) {
 	}
 	for _, p := range projects {
 		snap.Projects = append(snap.Projects, snapshot.Project{Name: p.Name, Path: p.Path})
+		if p.ID == project.ID {
+			snap.Approvals.Mode = p.Approval
+		}
 	}
 	snap.Unmatched = slices.DeleteFunc(snap.Unmatched, func(x snapshot.UnmatchedSession) bool {
 		return !within(x.Cwd, project.Path)
@@ -247,6 +270,9 @@ func (e *Engine) Snapshot() (snapshot.PlanSnapshot, error) {
 		e.progress[snap.Unmatched[i].ID].show(&snap.Unmatched[i])
 	}
 	e.mu.Unlock()
+	if err := e.answered(&snap, project, planID); err != nil {
+		return snap, err
+	}
 	snap.Project = snapshot.Project{Name: project.Name, Path: project.Path}
 	snap.Problem = problem
 	snap.Collector = snapshot.Collector{Online: online, Port: cfg.Port, Error: collectorErr}

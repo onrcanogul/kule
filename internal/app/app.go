@@ -44,12 +44,16 @@ func Run(assets fs.FS) error {
 	}
 
 	notify := &notifier{log: log}
-	eng, err := engine.New(engine.Options{Paths: paths, Log: log, Notify: notify.enqueue, OpenFile: openFile})
+	service := &Service{}
+	eng, err := engine.New(engine.Options{
+		Paths: paths, Log: log, Notify: notify.enqueue, OpenFile: openFile,
+		Surface: func(r engine.Request) { go service.surface(r) }, // the agent's request must not wait for the window
+	})
 	if err != nil {
 		return err
 	}
 
-	service := &Service{engine: eng}
+	service.engine = eng
 	app := application.New(application.Options{
 		Name:        "kule",
 		Description: "coding agent control tower",

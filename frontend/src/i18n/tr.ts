@@ -72,7 +72,7 @@ export const tr = {
   'attention.more': 'isteğin devamı var, izin vermeden önce kaydırıp oku',
   'attention.no_signal': '{agent} açıldı ama haber vermedi. terminalde bir soru bekliyor olabilir',
   'attention.session_closed': '{agent} oturumu kapandı',
-  'attention.session': '{agent} izin istiyor. cevabı kendi penceresinde verilir',
+  'attention.session': '{agent} cevap bekliyor. bu soru yalnızca kendi penceresinde cevaplanır',
   'attention.review': '{agent} işi bitirdi, kontrol etmeni bekliyor',
   'attention.failed': '{agent} bitirdi ama {detail}',
   'attention.failedPlain': 'kontrol kaldı',
@@ -112,6 +112,21 @@ export const tr = {
   'session.open': "claude'da aç",
 
   // agents pane
+  'approval.title': 'izinler',
+  'approval.label': 'sorulmadan çalışacaklar',
+  'approval.ask': 'her zaman sor',
+  'approval.safe': 'riskliyi sor, kalanı onayla',
+  'approval.all': 'hepsini onayla',
+  'approval.ask.note': 'her izin isteği sana sorulur.',
+  'approval.safe.note': 'silen, gönderen ya da yetki isteyen komutlar sorulur. ayrım komutun metnine bakar, gözden kaçan olabilir.',
+  'approval.all.note': 'hiçbir istek sorulmaz. silme ve geri alınamayan komutlar da çalışır.',
+  'approval.recent': 'son istekler',
+  'approval.was.allow': 'izin verdin',
+  'approval.was.deny': 'reddettin',
+  'approval.was.ask': "agent'a bıraktın",
+  'approval.was.expired': 'burada cevaplanmadı',
+  'approval.was.auto': 'kendiliğinden onaylandı',
+
   'agents.title': "agent'lar",
   'agents.open': '{n} açık oturum',
 

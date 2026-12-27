@@ -2,12 +2,13 @@ import { t } from '../i18n/tr';
 import { sessionKey, sessionLook, sessionName } from '../lib/sessions';
 import { agentLabel } from '../lib/status';
 import { findTask } from '../lib/tasks';
+import { visible } from '../lib/text';
 import { duration } from '../lib/time';
 import type { Store, UiState } from '../store';
 import type { PlanSnapshot, TaskView, UnmatchedSession } from '../types/snapshot';
 import { ActionButton } from './ActionButton';
 import { Button, Marker, Pane } from './primitives';
-import { Sentence } from './Sentence';
+import { RequestText, Sentence } from './Sentence';
 
 const COUNTDOWN_SECONDS = 10;
 
@@ -19,7 +20,7 @@ export function AttentionPane({ snapshot, store, ui, now }: { snapshot: PlanSnap
   return (
     <Pane title={<><span className="accent">{t('attention.title')}</span> {count > 0 && count}</>}>
       {tasks.map((task) => <AttentionRow key={task.key} task={task} store={store} ui={ui} now={now} />)}
-      {asking.map((x) => <SessionAttention key={x.id} session={x} store={store} ui={ui} />)}
+      {asking.map((x) => <SessionAttention key={x.id} session={x} store={store} ui={ui} now={now} />)}
       {count === 0 && (
         <p className="pane-note">
           {plan.finishedAt && plan.startedAt
@@ -34,9 +35,9 @@ export function AttentionPane({ snapshot, store, ui, now }: { snapshot: PlanSnap
 function AttentionRow({ task, store, ui, now }: { task: TaskView; store: Store; ui: UiState; now: Date }) {
   const { attention } = task;
   if (!attention) return null;
-  const left = attention.expiresAt ? Math.ceil((new Date(attention.expiresAt).getTime() - now.getTime()) / 1000) : Infinity;
+  const left = attention.expiresAt ? secondsTo(attention.expiresAt, now) : Infinity;
   return (
-    <div className="attention-row" data-selected={ui.selected === task.key}>
+    <div className="attention-row" data-selected={ui.selected === task.key} data-request={attention.permissionId}>
       <button type="button" className="attention-text" data-select={task.key} aria-pressed={ui.selected === task.key} onClick={() => store.select(task.key)}>
         <Marker task={task} />
         <span className="strong">{task.key}</span>
@@ -52,19 +53,29 @@ function AttentionRow({ task, store, ui, now }: { task: TaskView; store: Store; 
   );
 }
 
-// kule cannot answer for a session it did not open; it leads to the question.
-function SessionAttention({ session, store, ui }: { session: UnmatchedSession; store: Store; ui: UiState }) {
+// SessionAttention is a question of a session outside the plan. A permission
+// request is answered here; anything else leads to the session's own window.
+function SessionAttention({ session, store, ui, now }: { session: UnmatchedSession; store: Store; ui: UiState; now: Date }) {
   const selected = ui.session === session.id;
+  const { request } = session;
+  const agent = agentLabel(session.agent);
+  const busy = !!ui.busy[sessionKey(session.id)];
+  const left = request ? secondsTo(request.expiresAt, now) : Infinity;
   return (
-    <div className="attention-row" data-selected={selected}>
+    <div className="attention-row" data-selected={selected} data-request={request?.id}>
       <button type="button" className="attention-text" data-kind="session" data-select={sessionKey(session.id)} aria-pressed={selected} onClick={() => store.selectSession(session.id)}>
         <Marker task={sessionLook(session)} />
         <span className="wrap">
           <span className="line">{sessionName(session)}</span>
-          <span className="dim">{t('attention.session', { agent: agentLabel(session.agent) })}</span>
+          {request ? <RequestText text={t('attention.permission', { agent, detail: visible(request.detail) })} /> : <span className="dim">{t('attention.session', { agent })}</span>}
         </span>
       </button>
-      {session.agent === 'claude' && <Button variant="primary" onClick={() => store.openSession(session.id)}>{t('session.open')}</Button>}
+      {left <= COUNTDOWN_SECONDS && <span className="dim">{t('attention.expires', { n: Math.max(0, left) })}</span>}
+      {request && <Button variant="primary" disabled={busy} onClick={() => void store.answerSession(session.id, true)}>{t('action.allow')}</Button>}
+      {request && <Button variant="outline" disabled={busy} onClick={() => void store.answerSession(session.id, false)}>{t('action.deny')}</Button>}
+      {session.agent === 'claude' && <Button variant={request ? 'quiet' : 'primary'} onClick={() => store.openSession(session.id)}>{t('session.open')}</Button>}
     </div>
   );
 }
+
+const secondsTo = (at: string, now: Date) => Math.ceil((new Date(at).getTime() - now.getTime()) / 1000);

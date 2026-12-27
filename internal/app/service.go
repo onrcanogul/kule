@@ -63,6 +63,14 @@ func (s *Service) ShelveSession(id int64, current bool) error {
 
 func (s *Service) NoteSession(id int64, note string) error { return s.engine.NoteSession(id, note) }
 
+// AnswerSession answers a permission request of a session outside the plan.
+func (s *Service) AnswerSession(permission int64, allow bool) error {
+	return s.engine.AnswerSession(permission, allow)
+}
+
+// SetApproval changes what runs without asking: "ask", "safe" or "all".
+func (s *Service) SetApproval(mode string) error { return s.engine.SetApproval(mode) }
+
 func (s *Service) GetSessionDetail(id int64) (state.SessionDetail, error) {
 	return s.engine.SessionDetail(id)
 }
@@ -91,14 +99,25 @@ func (s *Service) ShowMain(taskKey, action string) {
 // FitMenu is called by the menu bar window with its content height.
 func (s *Service) FitMenu(height int) { s.windows.fitMenu(height) }
 
+// surface puts the window on top because an agent waits for an answer. The
+// keyboard stays where the user is typing.
+func (s *Service) surface(r engine.Request) {
+	s.showProject(r.Project)
+	s.windows.raise(r.Held)
+}
+
 // reveal shows a task in the main window, opening its project if needed.
 func (s *Service) reveal(project, taskKey string) {
+	s.showProject(project)
+	s.windows.open(Selection{TaskKey: taskKey})
+}
+
+func (s *Service) showProject(path string) {
 	snap, err := s.engine.Snapshot()
-	if err == nil && project != "" && snap.Project.Path != project {
-		err = s.engine.OpenProject(project)
+	if err == nil && path != "" && snap.Project.Path != path {
+		err = s.engine.OpenProject(path)
 	}
 	if err != nil {
-		s.windows.app.Logger.Error("project not opened", "project", project, "error", err)
+		s.windows.app.Logger.Error("project not opened", "project", path, "error", err)
 	}
-	s.windows.open(Selection{TaskKey: taskKey})
 }

@@ -105,7 +105,7 @@ func (e *Engine) Act(key string, action snapshot.ActionID, permission int64) err
 		return err
 	}
 	if d, ok := answers[action]; ok {
-		return e.answer(t, d, permission)
+		return e.answer(t.ID, d, permission)
 	}
 	switch action {
 	case snapshot.ActionOpenTerminal:

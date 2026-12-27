@@ -89,7 +89,8 @@ CREATE TABLE projects (
   path        TEXT NOT NULL UNIQUE,
   removed     INTEGER NOT NULL DEFAULT 0,
   opened_at   TEXT,
-  created_at  TEXT NOT NULL
+  created_at  TEXT NOT NULL,
+  approval    TEXT NOT NULL DEFAULT 'ask'          -- sorulmadan çalışan: ask, safe, all
 );
 
 CREATE TABLE plans (
@@ -192,7 +193,7 @@ CREATE TABLE permission_requests (
   tool_name   TEXT NOT NULL,
   detail      TEXT NOT NULL,
   raw         TEXT NOT NULL,
-  decision    TEXT,
+  decision    TEXT,                                -- allow, deny, ask, expired, auto
   created_at  TEXT NOT NULL,
   expires_at  TEXT NOT NULL,
   decided_at  TEXT
@@ -249,6 +250,7 @@ export interface PlanSnapshot {
   attention: string[];
   agents: AgentView[];
   unmatchedSessions: UnmatchedSession[];
+  approvals: Approvals;
   collector: { online: boolean; port: number; error?: string };
   environment: {
     kulectlInPath: boolean;
@@ -350,6 +352,32 @@ export interface UnmatchedSession {
   stepsTotal: number;
   step?: string;
   lastMessage?: string;
+  request?: SessionRequest; // the oldest open one
+}
+
+export interface SessionRequest {
+  id: number; // goes back with the answer
+  tool: string;
+  detail: string; // the whole request, line breaks included
+  expiresAt: string;
+}
+
+export type ApprovalMode = 'ask' | 'safe' | 'all';
+
+// Approvals is what runs without asking, and how the last requests ended.
+export interface Approvals {
+  mode: ApprovalMode;
+  recent: Answered[];
+}
+
+export interface Answered {
+  id: number;
+  taskKey?: string;
+  session?: string; // title, for a session outside the plan
+  agent: AgentName;
+  detail: string;
+  decision: 'allow' | 'deny' | 'ask' | 'expired' | 'auto';
+  at: string;
 }
 
 // SessionDetail is read on demand for the session the user looks at.
@@ -378,6 +406,8 @@ getSnapshot(): Promise<PlanSnapshot>
 act(taskKey: string, action: ActionId): Promise<void>
 setMaxParallel(n: number): Promise<void>
 setAutoAdvance(on: boolean): Promise<void>
+answerSession(permission: number, allow: boolean): Promise<void>   // plan dışı oturumun isteği
+setApproval(mode: ApprovalMode): Promise<void>
 setRunState(state: 'running' | 'paused'): Promise<void>
 getTaskEvents(taskKey: string, limit: number): Promise<TaskEvent[]>
 getTaskText(taskKey: string, kind: 'diff' | 'log'): Promise<string>   // salt okunur görüntüleyici

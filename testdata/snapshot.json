@@ -252,6 +252,10 @@
     }
   ],
   "unmatchedSessions": [],
+  "approvals": {
+    "mode": "ask",
+    "recent": []
+  },
   "collector": {
     "online": true,
     "port": 4317

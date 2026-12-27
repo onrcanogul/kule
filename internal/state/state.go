@@ -79,6 +79,8 @@ type Event struct {
 	Tool         string // tool name, when a tool is involved
 	Summary      string // one line for the UI
 	Question     string // PermissionRequested: everything the user would approve
+	Cut          bool   // Question does not hold all of it
+	Auto         bool   // a permission request the user's own rule allowed
 	Message      string // the agent's last message, when known
 	Verify       bool   // DoneReported: a verify command should start now
 }
@@ -300,7 +302,7 @@ type SessionDetail struct {
 // or to schedule: it works, asks for permission, or rests.
 func Watch(status Status, reason string, on Kind) (Status, string) {
 	switch on {
-	case PromptSubmitted, ToolUsed, DoneReported:
+	case PromptSubmitted, ToolUsed, DoneReported, PermissionResolved:
 		return Running, ""
 	case PermissionRequested:
 		return Waiting, ReasonPermissionTerminal

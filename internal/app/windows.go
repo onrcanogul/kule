@@ -3,11 +3,14 @@ package app
 import (
 	_ "embed"
 	"fmt"
+	"sync/atomic"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"kule/internal/snapshot"
+	"kule/internal/state"
 )
 
 //go:embed tray.png
@@ -20,6 +23,8 @@ const (
 	menuMinHeight = 160
 	menuMaxHeight = 800
 	menuGap       = 6
+
+	raisedFor = 10 * time.Second
 )
 
 // Selection asks the main window to select a task and, optionally, to run an
@@ -40,6 +45,8 @@ type windows struct {
 	menu   *application.WebviewWindow
 	tray   *application.SystemTray
 	labels chan string
+	raised atomic.Bool // the main window stays above the others
+	asking atomic.Bool // the last snapshot had an open request
 }
 
 func newWindows(app *application.App) *windows {
@@ -84,6 +91,7 @@ func newWindows(app *application.App) *windows {
 			e.Cancel()
 		})
 	}
+	w.main.OnWindowEvent(events.Common.WindowLostFocus, func(*application.WindowEvent) { w.lower() })
 	// Wails would bring back every hidden window, the menu bar one included.
 	app.Event.RegisterApplicationEventHook(events.Mac.ApplicationShouldHandleReopen, func(e *application.ApplicationEvent) {
 		e.Cancel()
@@ -104,10 +112,27 @@ func newWindows(app *application.App) *windows {
 	return w
 }
 
-// update shows how many tasks wait for the user next to the icon.
+// update shows how much waits for the user next to the icon, and lets go of
+// the top once no request is open.
 func (w *windows) update(s snapshot.PlanSnapshot) {
-	label := ""
-	if n := len(s.Attention); n > 0 {
+	label, n, open := "", len(s.Attention), false
+	for _, x := range s.Unmatched {
+		if x.Status == state.Waiting {
+			n++
+		}
+		open = open || x.Request != nil
+	}
+	for _, phase := range s.Phases {
+		for _, t := range phase.Tasks {
+			open = open || t.Attention != nil && t.Attention.PermissionID != 0
+		}
+	}
+	if open {
+		w.asking.Store(true)
+	} else if w.asking.Swap(false) {
+		w.lower()
+	}
+	if n > 0 {
 		label = fmt.Sprintf(" %d", n)
 	}
 	select {
@@ -115,6 +140,30 @@ func (w *windows) update(s snapshot.PlanSnapshot) {
 	default:
 	}
 	w.labels <- label
+}
+
+// raise shows the main window above every other one without taking the
+// keyboard, so an enter meant for another app cannot answer a request. It
+// stays there until the request is settled, or for a moment when only the
+// agent's own window can answer.
+func (w *windows) raise(held bool) {
+	w.main.UnMinimise()
+	if !w.main.IsFocused() {
+		w.main.Hide() // coming back moves it to the desktop the user is on
+	}
+	w.main.SetAlwaysOnTop(true)
+	w.main.Show()
+	w.raised.Store(true)
+	if !held {
+		time.AfterFunc(raisedFor, w.lower)
+	}
+}
+
+// lower makes it an ordinary window again.
+func (w *windows) lower() {
+	if w.raised.CompareAndSwap(true, false) {
+		go w.main.SetAlwaysOnTop(false) // waits for the main thread
+	}
 }
 
 func (w *windows) showMain() {

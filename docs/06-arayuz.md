@@ -181,7 +181,7 @@ Faz 3'ten uzun planlar: sütunlar 220px'in altına inmez, panel yatay kayar.
 - **Süren:** çalışan, izin bekleyen ya da son 12 saatte hareket eden oturum. `eskilere kaldır` ve `süren işlere al` bunu değiştirir; eskilere kaldırılan oturum yeniden çalışınca geri gelir.
 - **Eski:** kapalı durur, `hepsini göster` ile açılır. Arama eşleşenleri kendiliğinden gösterir.
 - Sıra: izin bekleyen, çalışan, boşta; kendi içinde en son hareket eden üstte. Sağ başlık: `{çalışan}/{süren} çalışıyor`.
-- Claude'da arşivlenen gizlenir. Claude'un listesinde olmayan oturum 24 saat ses çıkmazsa gizlenir. İzin bekleyen oturum ayrıca sıra sende panelinde `claude'da aç` düğmesiyle çıkar.
+- Claude'da arşivlenen gizlenir. Claude'un listesinde olmayan oturum 24 saat ses çıkmazsa gizlenir. İzin bekleyen oturum ayrıca sıra sende panelinde çıkar: isteğin tamamı, `izin ver`, `reddet`, `claude'da aç`. Kule'nin tutamadığı soruda (süresi dolmuş istek, `AskUserQuestion`) yalnızca `claude'da aç` kalır.
 
 ### 5. Sağ sütun (360px)
 
@@ -209,6 +209,10 @@ Duruma göre düğmeler:
 | `blocked`, `ready`, `queued` | şimdi başlat | agent değiştir |
 
 `blocked` görevde `şimdi başlat` bağımlılığı atlar; bu yüzden tek satırlık onay ister: `{kimlik} henüz bitmedi. yine de başlatılsın mı?`
+
+**İzinler paneli:** agent'lar panelinin altında üç seçenek (radyo düğmesi): `her zaman sor`, `riskliyi sor, kalanı onayla`, `hepsini onayla`. Altında seçili olanın ne yaptığı ve projenin son 5 isteği (komut / karar · saat · oturum ya da görev). Kural açık projeye aittir.
+
+**İzin gelince:** pencere bütün pencerelerin üstüne ve bulunulan masaüstüne gelir, klavye odağını almaz. İstek kapanınca ya da pencere odağını kaybedince olağan sırasına döner; burada cevaplanamayan soruda 10 saniye üstte kalır. Yeni istek görünür alana kaydırılır ve ilk 1 saniye `izin ver` yok sayılır. Kendiliğinden onaylanan istek pencereyi öne getirmez.
 
 **Seçili oturum paneli:** bir oturum kartı seçilince görev panelinin yerini alır: durum hapı, ad, alanlar (`klasör`, `dal`, `son olay`), `notun` alanı (tek satır, `enter` ya da alandan çıkınca kaydedilir), oturumun kendi görev listesi, senin son mesajın, agent'ın son mesajı. Birincil düğme `claude'da aç` (`enter`); altında, oturum boştaysa, `eskilere kaldır` ya da `süren işlere al`.
 

@@ -479,3 +479,38 @@ test('old sessions stay closed until asked for or searched', async () => {
   await user.click(screen.getByRole('button', { name: t('session.unshelve') }));
   expect(shelveSession).toHaveBeenCalledWith(5, true);
 });
+
+const request = (id: number, detail = 'rm -rf build') => ({ id, tool: 'Bash', detail, expiresAt: '2100-01-01T00:00:00Z' });
+
+test('a permission request of a session is answered here', async () => {
+  const answerSession = vi.fn(async () => {});
+  const { user } = await open({ ...base, attention: [], unmatchedSessions: [session(4, { status: 'waiting', request: request(9, 'cd x\nrm -rf build') })] }, { answerSession });
+  const row = document.querySelector<HTMLElement>('[data-request="9"]')!;
+  expect(row.textContent).toContain('cd x\nrm -rf build');
+  await user.click(within(row).getByRole('button', { name: t('action.deny') }));
+  expect(answerSession).toHaveBeenLastCalledWith(9, false);
+  await user.click(within(row).getByRole('button', { name: t('action.allow') }));
+  expect(answerSession).toHaveBeenLastCalledWith(9, true);
+});
+
+test('a click cannot allow a request that has only just appeared', async () => {
+  const answerSession = vi.fn(async () => {});
+  const { user, push } = await open({ ...base, attention: [], unmatchedSessions: [session(4)] }, { answerSession });
+  await push({ ...base, attention: [], unmatchedSessions: [session(4, { status: 'waiting', request: request(9) })] });
+  await user.click(screen.getByRole('button', { name: t('action.allow') }));
+  expect(answerSession).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: t('action.deny') }));
+  expect(answerSession).toHaveBeenCalledWith(9, false);
+});
+
+test('the approval rule is chosen by the user and recent answers are listed', async () => {
+  const setApproval = vi.fn(async () => {});
+  const { user } = await open({ ...base, approvals: { mode: 'ask', recent: [{ id: 1, session: '7K', agent: 'claude', detail: 'go test', decision: 'auto', at: base.generatedAt }] } }, { setApproval });
+  const mode = (name: string) => screen.getByRole('radio', { name });
+  expect(mode(t('approval.ask')).getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByRole('list', { name: t('approval.recent') }).textContent).toContain(t('approval.was.auto'));
+  await user.click(mode(t('approval.ask')));
+  expect(setApproval).not.toHaveBeenCalled();
+  await user.click(mode(t('approval.safe')));
+  expect(setApproval).toHaveBeenCalledWith('safe');
+});

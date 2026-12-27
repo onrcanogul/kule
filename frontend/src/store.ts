@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Backend } from './backend';
 import { t } from './i18n/tr';
-import { findSession } from './lib/sessions';
+import { findSession, sessionKey } from './lib/sessions';
 import { agentLabel } from './lib/status';
 import { actionsFor, allTasks, findTask } from './lib/tasks';
 import type { ActionId, AgentName, HookChange, KulectlLink, PlanSnapshot, TaskView } from './types/snapshot';
@@ -17,7 +17,7 @@ export interface UiState {
   selected?: string;
   session?: number; // a session looked at instead of the selected task
   query: string;
-  busy: Record<string, ActionId>; // task key -> action in flight
+  busy: Record<string, ActionId>; // task or session key -> action in flight
   confirm?: string; // blocked task waiting for a "start anyway" answer
   viewer?: Viewer;
   help: boolean;
@@ -30,7 +30,7 @@ export interface UiState {
 }
 
 const MESSAGE_MS = 6000;
-const UNREAD_MS = 1000; // a click this soon after a question changed was meant for the old one
+const UNREAD_MS = 1000; // a click this soon after a question appeared was meant for something else
 
 export type Store = ReturnType<typeof createStore>;
 
@@ -39,7 +39,7 @@ export type Store = ReturnType<typeof createStore>;
 export function createStore(backend: Backend) {
   let state: UiState = { query: '', busy: {}, help: false, setup: false, hookChanges: {} };
   const listeners = new Set<() => void>();
-  const replacedAt: Record<string, number> = {}; // task key -> when its question was replaced by another
+  const replacedAt: Record<string, number> = {}; // task or session key -> when its question appeared
   let messageTimer: ReturnType<typeof setTimeout> | undefined;
 
   const set = (patch: Partial<UiState>) => {
@@ -50,7 +50,10 @@ export function createStore(backend: Backend) {
   const receive = (snapshot: PlanSnapshot) => {
     for (const { key, attention } of allTasks(snapshot)) {
       const before = state.snapshot && findTask(state.snapshot, key)?.attention?.permissionId;
-      if (before && attention?.permissionId && before !== attention.permissionId) replacedAt[key] = Date.now();
+      if (state.snapshot && attention?.permissionId && before !== attention.permissionId) replacedAt[key] = Date.now();
+    }
+    for (const { id, request } of snapshot.unmatchedSessions) {
+      if (state.snapshot && request && findSession(state.snapshot, id)?.request?.id !== request.id) replacedAt[sessionKey(id)] = Date.now();
     }
     const sameProject = state.snapshot?.project.path === snapshot.project.path;
     const keep = sameProject && findTask(snapshot, state.selected);
@@ -105,6 +108,15 @@ export function createStore(backend: Backend) {
     },
     selectSession: (id: number) => set({ session: id, confirm: undefined, viewer: undefined }),
     openSession: (id: number) => run(backend.openSession(id)),
+    async answerSession(id: number, allow: boolean) {
+      const key = sessionKey(id);
+      const request = findSession(state.snapshot, id)?.request;
+      if (!request || state.busy[key] || (allow && Date.now() - (replacedAt[key] ?? 0) < UNREAD_MS)) return;
+      set({ busy: { ...state.busy, [key]: allow ? 'allow' : 'deny' } });
+      await run(backend.answerSession(request.id, allow));
+      const { [key]: _, ...busy } = state.busy;
+      set({ busy });
+    },
     search: (query: string) => set({ query }),
     toggleHelp: (help = !state.help) => set({ help }),
     toggleSetup: (setup = !state.setup) => set({ setup, hookChanges: setup ? state.hookChanges : {} }),
@@ -200,7 +212,7 @@ export function useStore(store: Store): UiState {
 // second while a permission request is counting down.
 export function useNow(snapshot: PlanSnapshot | undefined, fixed?: Date): Date {
   const [now, setNow] = useState(() => new Date());
-  const counting = !!snapshot && allTasks(snapshot).some((x) => x.attention?.expiresAt);
+  const counting = !!snapshot && (allTasks(snapshot).some((x) => x.attention?.expiresAt) || snapshot.unmatchedSessions.some((x) => x.request));
   useEffect(() => {
     setNow(new Date());
     const timer = setInterval(() => setNow(new Date()), counting ? 1000 : 30_000);

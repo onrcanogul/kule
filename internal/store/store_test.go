@@ -60,7 +60,7 @@ func TestMigrationsRunOnce(t *testing.T) {
 			t.Fatalf("open %d: %v", i, err)
 		}
 		var n int
-		if err := s.db.QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&n); err != nil || n != 7 {
+		if err := s.db.QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&n); err != nil || n != 8 {
 			t.Fatalf("open %d: %d migrations, %v", i, n, err)
 		}
 		s.Close()

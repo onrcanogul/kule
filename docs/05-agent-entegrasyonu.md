@@ -122,7 +122,21 @@ Reddetmek için `"behavior": "deny"` ve isteğe bağlı `"message"`. Bu olayda �
 
 Giriş yükünde `tool_name`, `tool_input` ve isteğe bağlı `permission_suggestions` bulunur. Arayüzde gösterilecek tek satır buradan üretilir: `Bash` için `tool_input.command`, dosya araçları için dosya yolu.
 
-`AskUserQuestion` ve `ExitPlanMode` araçları da `PermissionRequest` üretir ama yalnızca "izin ver" ile yanıtlanamaz (`updatedInput` ister). Köprü bunlarda beklemez, soru terminalde kalır.
+`AskUserQuestion` ve `ExitPlanMode` araçları da `PermissionRequest` üretir ama yalnızca "izin ver" ile yanıtlanamaz (`updatedInput` ister). Köprü bunlarda beklemez, soru terminalde kalır; otomatik onay da bunlara uygulanmaz.
+
+Plan dışı oturumların istekleri de aynı köprüden geçer; oturumun klasörü planı olan bir projenin içinde olmalıdır.
+
+### Otomatik onay
+
+Her projenin bir kuralı vardır (`projects.approval`, `internal/approval`). Yalnızca `--decide` ile gelen, yani o anda cevap bekleyen isteklere uygulanır; spool'dan gelen eski istek onaylanmaz.
+
+| Kural | Sorulmadan onaylanan |
+|---|---|
+| `ask` | hiçbiri (varsayılan) |
+| `safe` | riskli görünmeyenler. Silme, geçmişi değiştirme, dışarı gönderme, yetki alma ve agent ayarlarına yazma sorulur; metni eksik gelen istek de sorulur |
+| `all` | hepsi |
+
+`safe` metne bakar, niyete değil: komut kendini gizleyebilir, zararsız bir komut da sorulabilir. Onaylanan istek `permission_requests` tablosuna `auto` kararıyla yazılır; yazılamazsa onaylanmaz.
 
 ### Başlatma
 

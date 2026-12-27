@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"kule/internal/agents"
+	"kule/internal/agents/hookjson"
 	"kule/internal/collector"
 	"kule/internal/config"
 	"kule/internal/spool"
@@ -152,7 +153,7 @@ func slim(body []byte) []byte {
 		if _, ok := doc[key]; !ok {
 			continue
 		}
-		doc[key] = json.RawMessage(`"(kule: çok büyük, atlandı)"`)
+		doc[key] = json.RawMessage(`"` + hookjson.Dropped + `"`)
 		if out, err := json.Marshal(doc); err == nil && len(out) <= collector.MaxBody {
 			return out
 		}

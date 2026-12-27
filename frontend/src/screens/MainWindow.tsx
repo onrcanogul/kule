@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { AgentsPane } from '../components/AgentsPane';
+import { ApprovalPane } from '../components/ApprovalPane';
 import { AttentionPane } from '../components/AttentionPane';
 import { BoardPane } from '../components/BoardPane';
 import { HelpPane } from '../components/HelpPane';
@@ -18,6 +19,7 @@ import { TrustPane } from '../components/TrustPane';
 import { ViewerPane } from '../components/ViewerPane';
 import { useKeyboard } from '../keyboard';
 import { findSession, sessionKey } from '../lib/sessions';
+import { openRequests } from '../lib/tasks';
 import { selectedTask, useNow, useStore, type Store } from '../store';
 
 export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date }) {
@@ -34,6 +36,15 @@ export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date 
     shown.current = card;
     if (!first) document.querySelector(`[data-card="${CSS.escape(card ?? '')}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [ui.selected, ui.session]);
+
+  const requests = snapshot ? openRequests(snapshot).join() : '';
+  const asked = useRef<string>(undefined);
+  useEffect(() => {
+    // A new request comes with the window; it must not be out of sight there.
+    const id = asked.current !== undefined && requests.split(',').find((x) => x && !asked.current!.split(',').includes(x));
+    if (snapshot) asked.current = requests;
+    if (id) document.querySelector(`[data-request="${id}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [requests, snapshot]);
 
   if (!snapshot) return <main className="window" aria-busy="true" />;
   const { problem } = snapshot;
@@ -67,6 +78,7 @@ export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date 
             {ui.viewer ? <ViewerPane viewer={ui.viewer} onClose={store.closeViewer} /> : (
               <>
                 <AgentsPane {...common} />
+                <ApprovalPane {...common} />
                 {session ? <SessionDetailPane key={session.id} session={session} store={store} now={now} /> : task && <TaskDetailPane {...common} task={task} />}
               </>
             )}

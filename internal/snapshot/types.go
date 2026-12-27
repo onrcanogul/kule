@@ -35,6 +35,7 @@ type PlanSnapshot struct {
 	Attention   []string           `json:"attention"`
 	Agents      []AgentView        `json:"agents"`
 	Unmatched   []UnmatchedSession `json:"unmatchedSessions"`
+	Approvals   Approvals          `json:"approvals"`
 	Collector   Collector          `json:"collector"`
 	Environment Environment        `json:"environment"`
 	GeneratedAt string             `json:"generatedAt"`
@@ -169,6 +170,32 @@ type UnmatchedSession struct {
 	StepsTotal   int          `json:"stepsTotal"`
 	Step         string       `json:"step,omitempty"` // what it is doing now
 	LastMessage  string       `json:"lastMessage,omitempty"`
+	// Request is the oldest open one.
+	Request *SessionRequest `json:"request,omitempty"`
+}
+
+// SessionRequest is a permission request that can be answered from kule.
+type SessionRequest struct {
+	ID        int64  `json:"id"` // goes back with the answer
+	Tool      string `json:"tool"`
+	Detail    string `json:"detail"` // the whole request, line breaks included
+	ExpiresAt string `json:"expiresAt"`
+}
+
+// Approvals is what runs without asking, and how the last requests ended.
+type Approvals struct {
+	Mode   string     `json:"mode"` // ask, safe or all
+	Recent []Answered `json:"recent"`
+}
+
+type Answered struct {
+	ID       int64  `json:"id"`
+	TaskKey  string `json:"taskKey,omitempty"`
+	Session  string `json:"session,omitempty"` // title, for a session outside the plan
+	Agent    string `json:"agent"`
+	Detail   string `json:"detail"`
+	Decision string `json:"decision"` // allow, deny, ask, expired or auto
+	At       string `json:"at"`
 }
 
 type Collector struct {

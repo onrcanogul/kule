@@ -51,6 +51,7 @@ func (p Payload) Make(kind state.Kind, summary string) state.Event {
 	}
 	if kind == state.PermissionRequested {
 		ev.Question = p.Question()
+		ev.Cut = strings.HasSuffix(ev.Question, cutMark) || strings.Contains(ev.Question, Dropped)
 	}
 	return ev
 }
@@ -97,6 +98,11 @@ var leading = []string{"command", "file_path", "notebook_path", "path", "url", "
 
 const maxQuestion = 20_000 // characters
 
+const cutMark = "\n… (devamı terminalde)"
+
+// Dropped stands for a part of a payload that was too large to send.
+const Dropped = "(kule: çok büyük, atlandı)"
+
 // Question is all of a tool's input, line breaks included: what the user reads
 // before allowing it. Detail is its short form.
 func (p Payload) Question() string {
@@ -127,7 +133,7 @@ func (p Payload) Question() string {
 
 func cut(s string) string {
 	if r := []rune(s); len(r) > maxQuestion {
-		return string(r[:maxQuestion]) + "\n… (devamı terminalde)"
+		return string(r[:maxQuestion]) + cutMark
 	}
 	return s
 }

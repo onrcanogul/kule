@@ -24,6 +24,7 @@ export interface PlanSnapshot {
   attention: string[];
   agents: AgentView[];
   unmatchedSessions: UnmatchedSession[];
+  approvals: Approvals;
   collector: { online: boolean; port: number; error?: string };
   environment: {
     kulectlInPath: boolean;
@@ -137,6 +138,32 @@ export interface UnmatchedSession {
   stepsTotal: number;
   step?: string;
   lastMessage?: string;
+  request?: SessionRequest; // the oldest open one
+}
+
+export interface SessionRequest {
+  id: number; // goes back with the answer
+  tool: string;
+  detail: string; // the whole request, line breaks included
+  expiresAt: string;
+}
+
+export type ApprovalMode = 'ask' | 'safe' | 'all';
+
+// Approvals is what runs without asking, and how the last requests ended.
+export interface Approvals {
+  mode: ApprovalMode;
+  recent: Answered[];
+}
+
+export interface Answered {
+  id: number;
+  taskKey?: string;
+  session?: string; // title, for a session outside the plan
+  agent: AgentName;
+  detail: string;
+  decision: 'allow' | 'deny' | 'ask' | 'expired' | 'auto';
+  at: string;
 }
 
 // SessionDetail is read on demand for the session the user looks at.
