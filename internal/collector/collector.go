@@ -32,6 +32,8 @@ const (
 // MaxBody is the largest accepted payload.
 const MaxBody = 1 << 20
 
+var readTimeout = 10 * time.Second // shorter in tests
+
 // RawKind marks events that have not been interpreted.
 const RawKind = "raw"
 
@@ -54,9 +56,26 @@ type Incoming struct {
 	At    time.Time
 }
 
+// Decision answers a permission request.
+type Decision string
+
+const (
+	Allow Decision = "allow"
+	Deny  Decision = "deny"
+	Ask   Decision = "ask" // no answer from kule: the agent asks in its terminal
+)
+
+// Answer is the body of a permission response.
+type Answer struct {
+	Decision Decision `json:"decision"`
+}
+
 // Handler interprets events after they are stored.
 type Handler interface {
 	HandleEvent(Incoming) error
+	// HandlePermission blocks until the user decides, the request expires or
+	// ctx ends because the agent went away.
+	HandlePermission(context.Context, Incoming) Decision
 }
 
 type Options struct {
@@ -84,7 +103,7 @@ func Listen(port int, opts Options) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{opts: opts, ln: ln}
-	s.http = &http.Server{Handler: s.routes(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second}
+	s.http = &http.Server{Handler: s.routes(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: readTimeout}
 	go func() {
 		if err := s.http.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
 			opts.Log.Error("collector stopped", "error", err)
@@ -110,6 +129,7 @@ func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "ok\n") })
 	mux.HandleFunc("POST /v1/events/{agent}", s.event)
+	mux.HandleFunc("POST /v1/permission/{agent}", s.permission)
 	mux.HandleFunc("POST /v1/tasks/done", s.done)
 	return s.authorized(mux)
 }
@@ -153,17 +173,42 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request, agent string) (
 }
 
 func (s *Server) event(w http.ResponseWriter, r *http.Request) {
-	agent := r.PathValue("agent")
-	if !slices.Contains(s.opts.Agents, agent) {
-		http.Error(w, "unknown agent", http.StatusNotFound)
-		return
-	}
-	in, ok := s.receive(w, r, agent)
+	in, ok := s.agentEvent(w, r)
 	if !ok {
 		return
 	}
 	s.handle(in)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) agentEvent(w http.ResponseWriter, r *http.Request) (Incoming, bool) {
+	agent := r.PathValue("agent")
+	if !slices.Contains(s.opts.Agents, agent) {
+		http.Error(w, "unknown agent", http.StatusNotFound)
+		return Incoming{}, false
+	}
+	return s.receive(w, r, agent)
+}
+
+// permission holds the request open until there is an answer.
+func (s *Server) permission(w http.ResponseWriter, r *http.Request) {
+	in, ok := s.agentEvent(w, r)
+	if !ok {
+		return
+	}
+	// The read timeout would otherwise end the wait: the server keeps reading
+	// to notice when the agent hangs up.
+	if err := http.NewResponseController(w).SetReadDeadline(time.Time{}); err != nil {
+		s.opts.Log.Error("permission wait", "error", err)
+	}
+	answer := Answer{Decision: Ask}
+	if in.RawID != 0 {
+		answer.Decision = s.opts.Handler.HandlePermission(r.Context(), in)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(answer); err != nil && r.Context().Err() == nil {
+		s.opts.Log.Error("permission answer", "error", err)
+	}
 }
 
 // done takes `kulectl task done`. Its caller wants to know whether the report

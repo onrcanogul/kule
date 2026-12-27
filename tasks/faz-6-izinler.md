@@ -3,7 +3,7 @@
 Amaç: terminale gitmeden karar verebilmek. Bu faz bittiğinde sürüm 2 tamamdır.
 
 ### 6a · İzin köprüsü (Claude Code)
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 3e, 3d
 - **Dal:** `task/6a-permission-bridge`
 - **Oku:** `docs/05-agent-entegrasyonu.md` (bölüm 1 `--decide` kipi, bölüm 2 izin kararı, bölüm 5), `docs/07-kararlar.md` (açık soru 1)
@@ -20,7 +20,7 @@ Amaç: terminale gitmeden karar verebilmek. Bu faz bittiğinde sürüm 2 tamamd�
   - Uzun bekleme sırasında istemci koparsa (agent kapandı) satır `expired` olur, bellek sızmaz.
   - `deny` kararında agent'a giden mesaj: `kule üzerinden reddedildi`.
 - **Doğrula:** `go test -race ./internal/collector/... ./cmd/kulectl/... ./internal/agents/claude/...`
-- **Not:**
+- **Not:** Gerçek etkileşimli Claude Code oturumunda ret, zaman aşımı ve terminalden vazgeçme denendi. **İzin ver** gerçek Claude Code'da denenmedi (onay kullanıcıya ait), sahte istekle test edildi. Açık bir istek varken gelen `tool_used` olayları yok sayılır: paralel alt agent'ın işi, isteğin cevaplandığı anlamına gelmez.
 
 ### 6b · İzin köprüsü (Codex)
 - **Durum:** bekliyor

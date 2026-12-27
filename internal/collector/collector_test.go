@@ -1,6 +1,8 @@
 package collector
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -20,9 +22,10 @@ import (
 )
 
 type recorder struct {
-	mu   sync.Mutex
-	got  []Incoming
-	fail bool
+	decide func(context.Context, Incoming) Decision
+	mu     sync.Mutex
+	got    []Incoming
+	fail   bool
 }
 
 func (r *recorder) HandleEvent(in Incoming) error {
@@ -33,6 +36,10 @@ func (r *recorder) HandleEvent(in Incoming) error {
 		return errors.New("boom")
 	}
 	return nil
+}
+
+func (r *recorder) HandlePermission(ctx context.Context, in Incoming) Decision {
+	return r.decide(ctx, in)
 }
 
 func setup(t *testing.T) (Options, *recorder) {
@@ -212,5 +219,62 @@ func TestRecoverUninterpreted(t *testing.T) {
 	}
 	if len(rec.got) != 2 || rec.got[1].Task != "2a" || rec.got[1].Plan != "3" || rec.got[1].RawID != rec.got[0].RawID {
 		t.Fatalf("%+v", rec.got)
+	}
+}
+
+func TestPermissionWaitsForTheAnswer(t *testing.T) {
+	defer func(d time.Duration) { readTimeout = d }(readTimeout)
+	readTimeout = 100 * time.Millisecond
+	opts, rec := setup(t)
+	rec.decide = func(ctx context.Context, in Incoming) Decision {
+		if in.RawID == 0 || in.Task != "2b" {
+			t.Errorf("%+v", in)
+		}
+		select {
+		case <-ctx.Done():
+			return Ask
+		case <-time.After(400 * time.Millisecond): // longer than the read timeout
+			return Deny
+		}
+	}
+	s := listen(t, opts)
+	ask := func(ctx context.Context, uid string) (Answer, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+s.Addr()+"/v1/permission/claude", strings.NewReader("{}"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer secret")
+		req.Header.Set(HeaderTask, "2b")
+		req.Header.Set(HeaderEvent, uid)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return Answer{}, err
+		}
+		defer res.Body.Close()
+		var a Answer
+		return a, json.NewDecoder(res.Body).Decode(&a)
+	}
+	if a, err := ask(t.Context(), "u1"); err != nil || a.Decision != Deny {
+		t.Errorf("%+v %v", a, err)
+	}
+	if a, err := ask(t.Context(), "u1"); err != nil || a.Decision != Ask {
+		t.Errorf("a repeated request has no one to ask: %+v %v", a, err)
+	}
+
+	// An agent that hangs up ends the wait.
+	left := make(chan struct{})
+	rec.decide = func(ctx context.Context, _ Incoming) Decision { <-ctx.Done(); close(left); return Ask }
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	if _, err := ask(ctx, "u2"); err == nil {
+		t.Error("the client gave up, there must be an error")
+	}
+	select {
+	case <-left:
+	case <-time.After(3 * time.Second):
+		t.Error("the handler still waits")
+	}
+	if code := send(t, s, "POST", "/v1/permission/other", "secret", "{}"); code != http.StatusNotFound {
+		t.Error(code)
 	}
 }

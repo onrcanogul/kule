@@ -189,6 +189,12 @@ func (e *Engine) refine(ev state.Event, session store.Session, task store.Task) 
 		if session.ID != 0 && latest.ID != session.ID && latest.EndedAt.IsZero() {
 			ev.Kind = state.Ignored
 		}
+	case state.ToolUsed:
+		// While a request is open, other tools are parallel work inside the
+		// agent and say nothing about the request.
+		if e.stillAsking(task.ID) {
+			ev.Kind = state.Ignored
+		}
 	case state.PermissionRequested:
 		// The agent's reminder about a request that is already on screen.
 		waiting := task.State.Reason == state.ReasonPermission || task.State.Reason == state.ReasonPermissionTerminal

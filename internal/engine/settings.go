@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"kule/internal/collector"
 	"kule/internal/plan"
 	"kule/internal/snapshot"
 	"kule/internal/state"
@@ -83,6 +84,14 @@ func (e *Engine) Act(key string, action snapshot.ActionID) error {
 	t, err := e.task(key)
 	if err != nil {
 		return err
+	}
+	switch action {
+	case snapshot.ActionAllow:
+		return e.answer(t, collector.Allow)
+	case snapshot.ActionDeny:
+		return e.answer(t, collector.Deny)
+	case snapshot.ActionAskInTerminal:
+		return e.answer(t, collector.Ask)
 	}
 	if action != snapshot.ActionMarkDone {
 		return errors.New("bu eylem henüz yok")

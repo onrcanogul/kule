@@ -64,6 +64,8 @@ type Engine struct {
 	noticed       map[int64]time.Time // task id -> last notification
 	silent        map[int64]time.Time // task id -> last event before an announced silence
 
+	asked map[int64]*question // open permission requests by row id
+
 	closed    bool
 	launching map[int64]context.CancelFunc // sessions being opened, by task id
 }
@@ -90,7 +92,7 @@ func New(opts Options) (*Engine, error) {
 	}
 	e := &Engine{opts: opts, paths: opts.Paths, log: opts.Log, store: st, cfg: cfg, changed: make(chan struct{}, 1),
 		notifications: "unknown", noticed: map[int64]time.Time{}, silent: map[int64]time.Time{},
-		launching: map[int64]context.CancelFunc{}}
+		launching: map[int64]context.CancelFunc{}, asked: map[int64]*question{}}
 	e.ctx, e.cancel = context.WithCancel(context.Background())
 	// Asking the login shell for PATH takes a moment, so it waits until needed.
 	e.runner = sync.OnceValues(func() (Runner, error) {
@@ -112,6 +114,9 @@ func (e *Engine) Start(onChange func(snapshot.PlanSnapshot)) {
 	e.mu.Lock()
 	e.listener = onChange
 	e.mu.Unlock()
+	if err := e.store.ExpirePermissions(e.now()); err != nil { // nobody holds these any more
+		e.log.Error("old permission requests", "error", err)
+	}
 	e.listen()
 	e.loop(e.publish)
 	e.loop(e.watchPlan)

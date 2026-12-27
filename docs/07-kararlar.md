@@ -26,6 +26,7 @@ Bir karar değiştiğinde satırı silme; yeni satır ekle ve eskisine "geçersi
 | K-18 | 2026-12-27 | `.kule/` ve worktree'deki hook ayarı `.git/info/exclude` ile yok sayılır; projenin `.gitignore` dosyasına dokunulmaz | Soru sormadan çalışır, başkalarıyla paylaşılan bir dosyayı değiştirmez |
 | K-19 | 2026-12-27 | Oturum adı `kule-<plan>-<plan no>-<görev>` | Aynı adlı iki plan aynı tmux oturumuna düşmesin |
 | K-20 | 2026-12-27 | Prompt ekinde agent'tan işini görev dalında commit etmesi istenir | Bağlı görev bu dalın commit'lerinden açılıyor; commit edilmeyen iş ona geçmez |
+| K-21 | 2026-12-27 | İzin köprüsü varsayılan olarak açık | Claude Code hook beklerken soruyu terminalde de gösteriyor, takılmış görünmüyor |
 
 ## Varsayılanlar (değiştirmek istersen kodlamadan önce söyle)
 
@@ -45,7 +46,7 @@ Bunlar dokümanlara yazıldı ama senin onayından geçmedi.
 
 ## Açık sorular
 
-1. **İzin köprüsü beklerken terminal ne gösteriyor?** Hook kararı beklerken agent terminalde soru göstermiyor olabilir. Kullanıcı terminale bakıp "takıldı" sanmasın diye bekleme süresi kısa (60 sn) tutuldu ve arayüze "terminalde sor" seçeneği konacak. Gerçek davranış 6a'da ölçülecek; kötüyse köprü varsayılan olarak kapalı gelir.
+1. ~~İzin köprüsü beklerken terminal ne gösteriyor?~~ Ölçüldü (K-21, `docs/05` bölüm 5).
 2. **Birden fazla bağımlılığı olan görevin tabanı.** `needs: [2a, 1a]` olan görevin worktree'si hangi daldan açılacak? Şimdilik ilki; diğerlerini kullanıcı birleştirir. Otomatik birleştirme çakışma riski taşıyor.
 3. **Biten görevin dalı ne zaman ana dala girer?** Kule birleştirme yapmıyor. `1b`, `1a`'nın dalından açıldığı için zincir kendi içinde tutarlı; ama fazlar arası bağımlılıkta kullanıcı birleştirmeyi unutursa `needs` olan görev eski tabandan başlar.
 4. **Plan düzenleme ekranı.** Tasarımı yok. Sürüm 1'de `kule.yaml` elle yazılıyor. Ekran tasarlanmadan 7d başlamaz.

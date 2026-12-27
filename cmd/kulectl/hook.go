@@ -7,11 +7,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"time"
 
+	"kule/internal/agents"
 	"kule/internal/collector"
 	"kule/internal/config"
 	"kule/internal/spool"
@@ -53,7 +55,11 @@ func forward(paths config.Paths, args []string, stdin io.Reader, stdout io.Write
 		UID: rand.Text(), At: time.Now(), Agent: args[0],
 		Plan: os.Getenv("KULE_PLAN_ID"), Task: os.Getenv("KULE_TASK_ID"), Payload: slim(body),
 	}
-	if err := post(paths, e); err != nil {
+	deliver := func() error { return post(paths, e) }
+	if len(args) > 1 && args[1] == "--decide" {
+		deliver = func() error { return decide(paths, e, stdout) }
+	}
+	if err := deliver(); err != nil {
 		if err := spool.Append(paths.Spool(), e); err != nil {
 			return fmt.Errorf("olay kayboldu: %w", err)
 		}
@@ -82,6 +88,36 @@ func post(paths config.Paths, e spool.Entry) error {
 	return nil
 }
 
+// decide waits for the user's answer to a permission request and prints it in
+// the agent's own format. No output means the agent asks in its terminal.
+func decide(paths config.Paths, e spool.Entry, stdout io.Writer) error {
+	adapter, ok := agents.All[e.Agent]
+	if !ok {
+		return fmt.Errorf("tanınmayan agent: %s", e.Agent)
+	}
+	cfg, _ := config.Load(paths)
+	ctx, cancel := context.WithTimeout(context.Background(), cfg.PermissionWait+10*time.Second)
+	defer cancel()
+	res, err := request(ctx, paths, "/v1/permission/"+e.Agent, e)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("collector: %s", res.Status)
+	}
+	var answer collector.Answer
+	if err := json.NewDecoder(res.Body).Decode(&answer); err != nil {
+		return err
+	}
+	switch answer.Decision {
+	case collector.Allow, collector.Deny:
+		_, err = stdout.Write(adapter.PermissionResponse(answer.Decision == collector.Allow, "kule üzerinden reddedildi"))
+		return err
+	}
+	return nil
+}
+
 func request(ctx context.Context, paths config.Paths, path string, e spool.Entry) (*http.Response, error) {
 	token, err := os.ReadFile(paths.Token())
 	if err != nil {
@@ -96,7 +132,9 @@ func request(ctx context.Context, paths config.Paths, path string, e spool.Entry
 	req.Header.Set(collector.HeaderEvent, e.UID)
 	req.Header.Set(collector.HeaderPlan, e.Plan)
 	req.Header.Set(collector.HeaderTask, e.Task)
-	client := http.Client{Transport: &http.Transport{Proxy: nil}} // never through a proxy
+	client := http.Client{Transport: &http.Transport{ // never through a proxy
+		DialContext: (&net.Dialer{Timeout: postTimeout}).DialContext,
+	}}
 	return client.Do(req)
 }
 

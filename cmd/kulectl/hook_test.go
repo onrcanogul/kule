@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -49,11 +50,17 @@ func spooled(t *testing.T, p config.Paths) []spool.Entry {
 }
 
 type accept struct {
-	got chan collector.Incoming
-	err *error
+	got    chan collector.Incoming
+	err    *error
+	answer *collector.Decision
 }
 
 func (a accept) HandleEvent(in collector.Incoming) error { a.got <- in; return *a.err }
+
+func (a accept) HandlePermission(_ context.Context, in collector.Incoming) collector.Decision {
+	a.got <- in
+	return *a.answer
+}
 
 func serve(t *testing.T, p config.Paths) accept {
 	t.Helper()
@@ -66,7 +73,7 @@ func serve(t *testing.T, p config.Paths) accept {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	a := accept{make(chan collector.Incoming, 10), new(error)}
+	a := accept{make(chan collector.Incoming, 10), new(error), new(collector.Decision)}
 	s, err := collector.Listen(0, collector.Options{Token: token, Agents: []string{"claude", "codex"}, Store: st, Handler: a, Now: time.Now, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
@@ -322,5 +329,31 @@ func TestTaskDoneWithoutTask(t *testing.T) {
 	*a.err = collector.ErrNoTask
 	if code, out, errOut := call(t, "", "task", "done"); code != 1 || out != "" || !strings.Contains(errOut, "hiçbir göreve ait değil") {
 		t.Fatalf("%d %q %q", code, out, errOut)
+	}
+}
+
+func TestHookDecide(t *testing.T) {
+	p := home(t)
+	a := serve(t, p)
+	t.Setenv("KULE_TASK_ID", "2b")
+	for _, agent := range []string{"claude", "codex"} {
+		for decision, want := range map[collector.Decision]string{
+			collector.Allow: `{"hookSpecificOutput":{"decision":{"behavior":"allow"},"hookEventName":"PermissionRequest"}}`,
+			collector.Deny:  `{"hookSpecificOutput":{"decision":{"behavior":"deny","message":"kule üzerinden reddedildi"},"hookEventName":"PermissionRequest"}}`,
+			collector.Ask:   "",
+			"nonsense":      "",
+		} {
+			*a.answer = decision
+			code, out, errOut := call(t, `{"hook_event_name":"PermissionRequest"}`, "hook", agent, "--decide")
+			if code != 0 || strings.TrimSpace(out) != want || errOut != "" {
+				t.Errorf("%s %s: %d %q %q", agent, decision, code, out, errOut)
+			}
+			if in := <-a.got; in.Task != "2b" || in.Agent != agent {
+				t.Errorf("%+v", in)
+			}
+		}
+	}
+	if got := spooled(t, p); len(got) != 0 {
+		t.Errorf("%+v", got)
 	}
 }
