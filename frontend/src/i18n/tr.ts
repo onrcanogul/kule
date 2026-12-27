@@ -136,6 +136,8 @@ export const tr = {
   'busy.markDone': 'işaretleniyor…',
   'busy.rerun': 'başlatılıyor…',
 
+  'notice.agentChanged': '{key} artık {agent} ile başlayacak. kule.yaml değişmedi, seçimi yalnızca kule hatırlar.',
+
   // events
   'event.session_started': 'oturum açıldı',
   'event.prompt_submitted': 'mesaj gönderildi',

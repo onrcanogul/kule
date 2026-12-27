@@ -1,5 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Backend } from './backend';
+import { t } from './i18n/tr';
+import { agentLabel } from './lib/status';
 import { actionsFor, allTasks, findTask } from './lib/tasks';
 import type { ActionId, PlanSnapshot, TaskView } from './types/snapshot';
 
@@ -110,6 +112,10 @@ export function createStore(backend: Backend) {
           set({ selected: key, viewer: { taskKey: key, kind, text } });
         } else {
           await backend.act(key, action);
+          if (action === 'changeAgent') {
+            const agent = task.agent === 'claude' ? 'codex' : 'claude';
+            message({ notice: t('notice.agentChanged', { key, agent: agentLabel(agent) }) });
+          }
         }
       } catch (err) {
         fail(err);

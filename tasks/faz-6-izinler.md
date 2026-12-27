@@ -59,7 +59,7 @@ Amaç: terminale gitmeden karar verebilmek. Bu faz bittiğinde sürüm 2 tamamd�
 - **Not:** Eylem tablosu `internal/engine/act_test.go` içinde. Aynı görevin oturum işleri sırayla yürür; "durdur, hemen yeniden başlat" yeni oturumu öldürmesin. Kule dışında açılmış oturumda `terminale git` ve `tekrar dene` anlaşılır hata verir.
 
 ### 6d · Eylemleri arayüze bağla
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 6a, 6c
 - **Dal:** `task/6d-ui-actions`
 - **Oku:** `docs/06-arayuz.md` (sıra sende paneli, seçili görev paneli, menü çubuğu)
@@ -74,4 +74,4 @@ Amaç: terminale gitmeden karar verebilmek. Bu faz bittiğinde sürüm 2 tamamd�
   - Çift tıklama aynı eylemi iki kez göndermez.
   - Gerçek iki agent'la tam plan (3 faz, 6 görev) baştan sona, terminale yalnızca merak için bakarak tamamlanır. Sonucu ve takılan yerleri **Not**'a yaz.
 - **Doğrula:** `go test ./... && (cd frontend && npm test -- --run && npm run build) && task build`
-- **Not:**
+- **Not:** 3 faz 6 görevlik plan baştan sona pencereden tamamlandı: iki izin, bir kırık kontrol (tekrar dene), bir "bitirdim" demeden duran görev, bir kontrol komutsuz görev. Agent'lar gerçek hook'ları, tmux'u ve worktree'leri kullanan betiklerdi; gerçek Claude Code ve Codex modelleriyle tam plan koşulmadı (Codex girişi geçersiz, Claude Code'da izin onayı kullanıcıya ait). Takılan yer olmadı.

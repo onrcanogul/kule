@@ -2,6 +2,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Backend } from '../backend';
+import { t } from '../i18n/tr';
 import { createFakeBackend } from '../backend.fake';
 import { createStore } from '../store';
 import type { ActionId, PlanSnapshot, TaskStatus, TaskView } from '../types/snapshot';
@@ -214,4 +215,60 @@ test('question mark toggles the shortcut list', async () => {
   expect(backend.act).not.toHaveBeenCalled();
   await user.keyboard('?');
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+// Every action of the acceptance list, by mouse in the detail pane and by key.
+const waiting = (kind: 'turn_ended', status: TaskStatus = 'waiting') => withTask('1c', {
+  status, statusReason: kind, attention: { kind, primary: 'openTerminal', secondary: 'markDone', since: '' },
+});
+const scenarios: [ActionId, string, string, PlanSnapshot][] = [
+  ['allow', '2b', '{Enter}', base],
+  ['deny', '2b', 't', base],
+  ['runVerify', '1b', '{Enter}', base],
+  ['retry', '4a', '{Enter}', base],
+  ['markDone', '1c', 't', waiting('turn_ended')],
+];
+test.each(scenarios)('%s works by mouse and by keyboard', async (action, key, press, snapshot) => {
+  const { user, store, backend } = await open(snapshot);
+  act(() => store.select(key));
+  await user.click(detail().getByText(t(`action.${action}`)));
+  expect(backend.act).toHaveBeenLastCalledWith(key, action);
+  act(() => (document.activeElement as HTMLElement).blur());
+  await user.keyboard(press);
+  expect(backend.act).toHaveBeenCalledTimes(2);
+  expect(backend.act).toHaveBeenLastCalledWith(key, action);
+});
+
+test('a permission can be handed back to the terminal', async () => {
+  const { user, store, backend } = await open();
+  act(() => store.select('2b'));
+  await user.click(detail().getByText('terminalde sor'));
+  expect(backend.act).toHaveBeenCalledExactlyOnceWith('2b', 'askInTerminal');
+});
+
+test('the last ten seconds of a permission request are counted down', async () => {
+  const at = (seconds: number) => {
+    const expiresAt = new Date(new Date(base.generatedAt).getTime() + seconds * 1000).toISOString();
+    return withTask('2b', { attention: { kind: 'permission', primary: 'allow', secondary: 'deny', since: '', expiresAt } });
+  };
+  const { push } = await open(at(11));
+  expect(document.body.textContent).not.toContain(t('attention.expires', { n: 11 }));
+  push(at(9));
+  expect(document.body.textContent).toContain(t('attention.expires', { n: 9 }));
+});
+
+test('the log opens with line numbers and without diff marks', async () => {
+  const { user, store } = await open();
+  act(() => store.select('4a'));
+  await user.keyboard('t');
+  expect(await screen.findByText('--- FAIL: TestDaily')).toBeTruthy();
+  expect(document.querySelector('[data-mark]')).toBeNull();
+  expect(document.querySelector('.viewer-number')!.textContent).toBe('1');
+});
+
+test('changing the agent says that the plan file stays as it is', async () => {
+  const { user, store } = await open();
+  act(() => store.select('1c'));
+  await user.keyboard('t');
+  expect(await screen.findByText(/1c artık codex ile başlayacak/)).toBeTruthy();
 });

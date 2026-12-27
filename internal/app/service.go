@@ -24,6 +24,11 @@ func (s *Service) GetTaskEvents(taskKey string, limit int) ([]snapshot.TaskEvent
 	return s.engine.TaskEvents(taskKey, limit)
 }
 
+// GetTaskText returns what the viewer shows; kind is "diff" or "log".
+func (s *Service) GetTaskText(taskKey, kind string) (string, error) {
+	return s.engine.TaskText(taskKey, kind)
+}
+
 func (s *Service) SetMaxParallel(n int) error     { return s.engine.SetMaxParallel(n) }
 func (s *Service) SetAutoAdvance(on bool) error   { return s.engine.SetAutoAdvance(on) }
 func (s *Service) SetRunState(state string) error { return s.engine.SetRunState(state) }
