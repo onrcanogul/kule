@@ -31,16 +31,18 @@ test('a message goes out only when the user says so', async () => {
   expect(answerRelay).toHaveBeenLastCalledWith(4, 'drop');
 });
 
-test('a session that cannot be reached is opened with the message copied', async () => {
+test('a session that does not listen is opened, the message follows on its own', async () => {
   const [answerRelay, copy, openSession] = [vi.fn(async () => {}), vi.fn(async () => {}), vi.fn(async () => {})];
   const { user } = await open(samples.manager, { answerRelay, copy, openSession });
   const rows = within(screen.getByLabelText('on their way')).getAllByRole('listitem');
   expect(rows[0].textContent).toContain('arrives when the session finishes its turn');
   expect(within(rows[0]).queryByRole('button', { name: /copy/ })).toBeNull();
-  await user.click(within(rows[1]).getByRole('button', { name: 'copy and open the session' }));
+  await user.click(within(rows[1]).getByRole('button', { name: 'open the session' }));
+  expect(openSession).toHaveBeenLastCalledWith(3);
+  expect(answerRelay).not.toHaveBeenCalled(); // delivered once the session asks
+  await user.click(within(rows[1]).getByRole('button', { name: 'copy the message' }));
   expect(copy).toHaveBeenLastCalledWith('Do the same for the audit log.');
   expect(answerRelay).toHaveBeenLastCalledWith(6, 'taken');
-  expect(openSession).toHaveBeenLastCalledWith(3);
   await user.click(within(rows[2]).getByRole('button', { name: 'copy the message' })); // codex has no such link
   expect(copy).toHaveBeenLastCalledWith('Run it again with 200 users.');
   expect(openSession).toHaveBeenCalledTimes(1);

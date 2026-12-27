@@ -336,7 +336,7 @@ export const tr: Record<keyof typeof en, string> = {
   'manager.unnamed': 'codex sohbeti',
   'manager.failed': 'yönetici cevap vermedi: {error}',
   'manager.retry': 'yeniden dene',
-  'manager.deaf': "oturumların henüz mesaj alamıyor. claude code'u bir kez daha bağla.",
+  'manager.deaf': 'oturumların henüz her mesajı kendiliğinden alamıyor. claude code\'u bir kez daha bağla.',
   'manager.reconnect': 'yeniden bağla',
   'manager.auto': 'bana sormadan gönder',
   'manager.auto.off': 'her mesaj onayını bekler.',
@@ -360,10 +360,10 @@ export const tr: Record<keyof typeof en, string> = {
   'manager.was.dropped': 'gönderilmedi',
   'manager.queued': 'yolda olanlar',
   'manager.afterTurn': 'oturum işini bitirince ulaşır.',
-  'manager.notListening': 'bu oturum henüz dinlemiyor. bu seferlik mesajı sen ilet, sonrakiler kendiliğinden ulaşır.',
+  'manager.notListening': 'claude uygulaması bu oturumu kapatmış. oturumu aç, mesajı kule iletir.',
   'manager.codexSession': 'kule codex oturumlarına yazamaz. mesajı sen ilet.',
   'manager.copy': 'mesajı kopyala',
-  'manager.copyOpen': 'kopyala ve oturumu aç',
+  'manager.open': 'oturumu aç',
   'manager.copied': 'mesaj kopyalandı. oturuma yapıştır.',
 
   // trust

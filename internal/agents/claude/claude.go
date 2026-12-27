@@ -95,8 +95,11 @@ func (Adapter) HookConfig(command string, permissionTimeout int) []byte {
 	} {
 		hooks = append(hooks, hookjson.Hook{Event: event})
 	}
-	// Waits next to an idle session for a message from the manager.
-	hooks = append(hooks, hookjson.Hook{Event: "Stop", Args: " " + ListenArg, Timeout: int(ListenFor.Seconds()), Wakes: true})
+	// Waits next to an idle session for a message from the manager: after a
+	// turn, and when the session is opened again.
+	for _, event := range []string{"Stop", "SessionStart"} {
+		hooks = append(hooks, hookjson.Hook{Event: event, Args: " " + ListenArg, Timeout: int(ListenFor.Seconds()), Wakes: true})
+	}
 	return hookjson.Config(command, hooks)
 }
 

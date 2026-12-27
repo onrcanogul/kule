@@ -549,7 +549,7 @@ func (e *Engine) takeAnswer(p store.Project, sessions []store.Session, answer ma
 			return err
 		}
 	}
-	proposed, sent := 0, 0
+	proposed, sent, stuck := 0, 0, ""
 	for _, x := range answer.Messages {
 		text := strings.TrimSpace(x.Text)
 		i := slices.IndexFunc(sessions, func(s store.Session) bool { return sessionMark(s.ID) == strings.TrimSpace(x.Session) })
@@ -584,9 +584,17 @@ func (e *Engine) takeAnswer(p store.Project, sessions []store.Session, answer ma
 		if err := e.deliver(r.SessionID); err != nil {
 			return err
 		}
+		// Not opened here: the user may be writing in the Claude app.
+		if unreached, err := e.unreached(r.SessionID); err != nil {
+			return err
+		} else if unreached {
+			stuck = sessionName(sessions[i])
+		}
 	}
 	e.touch()
 	switch {
+	case stuck != "":
+		e.tell(config.NotifyAttention, Notice{Project: p.Path, Title: i18n.T("a message waits until you open its session"), Body: state.OneLine(stuck, noticeLength)})
 	case proposed > 0:
 		e.tell(config.NotifyAttention, Notice{Project: p.Path, Title: i18n.T("the manager's messages wait for your approval"), Body: state.OneLine(note, 2*noticeLength)})
 	case note != "" && sent == 0:
@@ -649,10 +657,31 @@ func (e *Engine) AnswerRelay(id int64, answer string) error {
 		return i18n.Err("this message is no longer waiting")
 	}
 	e.touch()
-	if answer == "send" {
-		return e.deliver(r.SessionID)
+	if answer != "send" {
+		return nil
+	}
+	if err := e.deliver(r.SessionID); err != nil {
+		return err
+	}
+	if unreached, err := e.unreached(r.SessionID); err != nil || !unreached {
+		return err
+	}
+	// Opening the session starts its process, which then asks for the message.
+	if err := e.OpenSession(r.SessionID); err != nil && !errors.Is(err, errNoLink) {
+		return err
 	}
 	return nil
+}
+
+// unreached tells whether a message waits for a session that rests without
+// listening. The Claude app closes the process of a session left alone.
+func (e *Engine) unreached(sessionID int64) (bool, error) {
+	list, err := e.store.ForSession(sessionID)
+	if err != nil || len(list) == 0 {
+		return false, err
+	}
+	x, err := e.store.Session(sessionID)
+	return err == nil && x.Status == state.Idle, err
 }
 
 // HandleListen holds an idle session's request until there is a message for it.
@@ -691,6 +720,9 @@ func (e *Engine) HandleListen(ctx context.Context, agent string, body []byte) co
 	}
 	if p, err := e.asker(x, store.Task{}); err != nil || x.ID == 0 || x.TaskID != 0 || p.ID == 0 {
 		return over // a plan task, or not a project of the user
+	}
+	if ev.Kind == state.SessionStarted && x.Status != state.Idle {
+		return over // the user started it by writing; the end of the turn listens
 	}
 	e.mu.Lock()
 	box.session = x.ID

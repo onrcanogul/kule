@@ -112,7 +112,12 @@ func TestReinstallReplacesOldCommand(t *testing.T) {
 	if !Runs(a, path, "--listen") || Runs(a, path, "--other") || Runs(agents.All["codex"], path, "--listen") {
 		t.Error("the listening hook is not recognised")
 	}
-	if got := read1(t, path); strings.Contains(got, "My Apps") || strings.Count(got, "hook claude") != 11 || strings.Count(got, "hook claude --listen") != 1 {
+	older := filepath.Join(t.TempDir(), "older.json")
+	os.WriteFile(older, []byte(strings.Replace(read1(t, path), "hook claude --listen", "hook claude", 1)), 0o600)
+	if Runs(a, older, "--listen") {
+		t.Error("one listening hook of two is not enough")
+	}
+	if got := read1(t, path); strings.Contains(got, "My Apps") || strings.Count(got, "hook claude") != 12 || strings.Count(got, "hook claude --listen") != 2 {
 		t.Error(got)
 	}
 }

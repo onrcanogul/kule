@@ -241,7 +241,7 @@ For a `blocked` task, `start now` skips the dependency, so it asks for a one-lin
 
 For a chat on chatgpt.com the pane `ask the manager` appears in the main column when there is news: `copy the question and open the chat`, then `take the copied answer`.
 
-Messages waiting for approval are in the main column below `your turn`: `the manager wants to send` with `send` and `do not send`; `your turn` is left out while it has nothing else to show, and the counts at the bottom and in the menu bar include them. Those on their way are below them; if the session cannot be reached, `copy and open the session` lets the user pass the message on.
+Messages waiting for approval are in the main column below `your turn`: `the manager wants to send` with `send` and `do not send`; `your turn` is left out while it has nothing else to show, and the counts at the bottom and in the menu bar include them. Those on their way are below them; if the session does not listen, `open the session` starts it and the message follows on its own; `copy the message` is for passing it on by hand.
 
 **Permissions pane:** three options (radio buttons) below the agents pane: `always ask`, `ask when risky, approve the rest`, `approve everything`. Below them, what the selected one does, and the last 5 requests, opened with `show recent requests` (command / decision · time · session or task). The rule belongs to the open project. The `auto-approve all` switch in the plan pane is a shortcut for the same rule: turning it on selects `approve everything` and also approves the requests waiting at that moment, turning it off goes back to `always ask`.
 

@@ -257,4 +257,5 @@ End of the output:
 	"no chat on chatgpt.com is connected":                                    "bağlı bir chatgpt.com sohbeti yok",
 	"copy the question first and paste it into the chat":                     "önce soruyu kopyalayıp sohbete yapıştır",
 	"what you copied is not the manager's answer. copy the whole code block": "kopyaladığın şey yöneticinin cevabı değil. kod bloğunun tamamını kopyala",
+	"a message waits until you open its session":                             "bir mesaj oturumunu açmanı bekliyor",
 }

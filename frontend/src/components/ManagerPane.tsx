@@ -80,7 +80,6 @@ function Queued({ relay, session, store }: { relay: Relay; session?: UnmatchedSe
     await store.backend.copy(relay.text);
     await store.backend.answerRelay(relay.id, 'taken');
     store.notify(t('manager.copied'));
-    if (relay.session && reachable) await store.backend.openSession(relay.session);
   };
   return (
     <li>
@@ -88,7 +87,8 @@ function Queued({ relay, session, store }: { relay: Relay; session?: UnmatchedSe
       <p className="message">{visible(relay.text)}</p>
       <p className="dim">{t(!reachable ? 'manager.codexSession' : working ? 'manager.afterTurn' : 'manager.notListening')}</p>
       <div className="trust-buttons">
-        {!working && <Button disabled={busy} onClick={() => run(pass())}>{t(reachable ? 'manager.copyOpen' : 'manager.copy')}</Button>}
+        {!working && reachable && relay.session && <Button variant="primary" disabled={busy} onClick={() => run(store.backend.openSession(relay.session!))}>{t('manager.open')}</Button>}
+        {!working && <Button disabled={busy} onClick={() => run(pass())}>{t('manager.copy')}</Button>}
         <Button variant="outline" disabled={busy} onClick={() => run(store.backend.answerRelay(relay.id, 'drop'))}>{t('manager.drop')}</Button>
       </div>
     </li>

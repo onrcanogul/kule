@@ -337,7 +337,7 @@ export const en = {
   'manager.unnamed': 'codex conversation',
   'manager.failed': 'the manager did not answer: {error}',
   'manager.retry': 'try again',
-  'manager.deaf': 'your sessions cannot take messages yet. connect claude code once more.',
+  'manager.deaf': 'your sessions cannot take every message on their own yet. connect claude code once more.',
   'manager.reconnect': 'connect again',
   'manager.auto': 'send without asking me',
   'manager.auto.off': 'every message waits for your approval.',
@@ -361,10 +361,10 @@ export const en = {
   'manager.was.dropped': 'not sent',
   'manager.queued': 'on their way',
   'manager.afterTurn': 'arrives when the session finishes its turn.',
-  'manager.notListening': 'this session does not listen yet. pass the message on yourself this once, the next ones arrive on their own.',
+  'manager.notListening': 'the claude app has closed this session. open it and kule hands over the message.',
   'manager.codexSession': 'kule cannot write into codex sessions. pass the message on yourself.',
   'manager.copy': 'copy the message',
-  'manager.copyOpen': 'copy and open the session',
+  'manager.open': 'open the session',
   'manager.copied': 'the message is copied. paste it into the session.',
 
   // finished tasks after a plan change

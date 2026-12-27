@@ -102,7 +102,9 @@ func Installed(a agents.Adapter, path string) bool {
 // Runs reports whether the file has the agent call kule's hook with arg.
 func Runs(a agents.Adapter, path, arg string) bool {
 	raw, err := os.ReadFile(path)
-	return err == nil && regexp.MustCompile(`kulectl[\\'"]* hook `+regexp.QuoteMeta(a.Name()+" "+arg)+`\b`).Match(raw)
+	own := regexp.MustCompile(`kulectl[\\'"]* hook ` + regexp.QuoteMeta(a.Name()+" "+arg) + `\b`)
+	want := len(own.FindAll(a.HookConfig("kulectl hook "+a.Name(), 1), -1))
+	return err == nil && want > 0 && len(own.FindAll(raw, -1)) >= want // fewer were written by an older kule
 }
 
 func badFile(path string, err error) error {

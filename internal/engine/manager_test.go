@@ -68,8 +68,14 @@ func (f *fixture) ends(id int64, reply string) {
 }
 
 func (f *fixture) listens(ctx context.Context, id string) chan collector.Mail {
+	f.t.Helper()
+	return f.listensAt(ctx, "claude/stop", id)
+}
+
+func (f *fixture) listensAt(ctx context.Context, event, id string) chan collector.Mail {
+	f.t.Helper()
 	out := make(chan collector.Mail, 1)
-	body := sample(f.t, "claude/stop", map[string]any{"session_id": id, "cwd": f.repo})
+	body := sample(f.t, event, map[string]any{"session_id": id, "cwd": f.repo})
 	go func() { out <- f.HandleListen(ctx, "claude", body) }()
 	return out
 }
@@ -422,5 +428,51 @@ func TestUnansweredQuestionIsAskedAfterARestart(t *testing.T) {
 	f.askAgain()
 	if m := f.snap().Manager; m.AskedAt != "" || len(f.run.argsOfAll()) != asked {
 		t.Errorf("nothing was left to ask: %+v", m)
+	}
+}
+
+func TestSendOpensASessionThatDoesNotListen(t *testing.T) {
+	var f *fixture
+	var x store.Session
+	f, x = managedBy(t, func(string) (string, error) { return message(x.ID, "build the menu"), nil })
+	dir := filepath.Join(f.Engine.opts.Home, "Library/Application Support/Claude/claude-code-sessions/a/b")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "local_1.json"), `{"cliSessionId":"s-one"}`)
+	opened := func() int {
+		f.run.mu.Lock()
+		defer f.run.mu.Unlock()
+		return strings.Count(strings.Join(f.run.printed, ","), "/usr/bin/open claude://")
+	}
+	if err := f.ConnectManager("", "", "a shop", ""); err != nil {
+		t.Fatal(err)
+	}
+	f.settled()
+	first := f.relays(store.RelayMessage, store.RelayProposed)
+	if len(first) != 1 {
+		t.Fatalf("%+v", first)
+	}
+	// While the session works, the end of its turn takes the message.
+	if err := f.AnswerRelay(first[0].ID, "send"); err != nil || opened() != 0 {
+		t.Fatal(err, opened())
+	}
+	if m := answered(t, f.listensAt(t.Context(), "claude/session_start", "s-one")); !m.Over {
+		t.Errorf("the user started it by writing: %+v", m)
+	}
+	f.ends(x.ID, "the lobby works")
+	if m := answered(t, f.listensAt(t.Context(), "claude/session_start", "s-one")); !strings.Contains(m.Text, "build the menu") {
+		t.Errorf("an opened session takes its message: %+v", m)
+	}
+	f.settled()
+	next := f.relays(store.RelayMessage, store.RelayProposed)
+	if len(next) != 1 {
+		t.Fatalf("%+v", next)
+	}
+	if err := f.store.SeeSession(x.ID, "", state.Idle, "", f.now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.AnswerRelay(next[0].ID, "send"); err != nil || opened() != 1 {
+		t.Errorf("%v, opened %d times", err, opened())
 	}
 }

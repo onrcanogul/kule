@@ -62,7 +62,8 @@ By default kule writes to **`.claude/settings.local.json`**: only projects manag
 ```json
 {
   "hooks": {
-    "SessionStart":     [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
+    "SessionStart":     [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] },
+                         { "hooks": [{ "type": "command", "command": "kulectl hook claude --listen", "timeout": 86400, "asyncRewake": true }] }],
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
     "PostToolUse":      [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
     "PostToolUseFailure": [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
@@ -174,7 +175,9 @@ Runs in the project folder with the request on standard input (`internal/agents/
 
 ### Messages to an idle session
 
-A `Stop` hook with `asyncRewake` keeps running after the turn has ended. When it exits with 2, Claude Code shows its stderr to the session as a system reminder and starts a new turn; the end of that turn starts the hook again (tested on 2.1.357 in print mode with streaming input, which the desktop app uses too). A session that ended its last turn before the hook was installed does not listen, so its first message has to be passed on by hand. The wait ends after 24 hours.
+A `Stop` hook with `asyncRewake` keeps running after the turn has ended. When it exits with 2, Claude Code shows its stderr to the session as a system reminder and starts a new turn; the end of that turn starts the hook again (tested on 2.1.357 in print mode with streaming input, which the desktop app uses too). The wait ends after 24 hours.
+
+The Claude app closes the process of a session that is left alone, sometimes after a few minutes, and the listener ends with it. The same hook therefore runs on `SessionStart` too: when the session is opened again, its process starts and takes the message although nobody typed anything (tested on a session resumed without a prompt). If the user sends a message to such a session, kule opens it in the Claude app. With automatic sending it does not, because the user may be writing there; it notifies instead (K-42).
 
 ## 3. Codex
 
