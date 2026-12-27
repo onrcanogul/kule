@@ -5,7 +5,7 @@ Amaç: gerçek agent oturumlarından gelen olayların görev durumuna dönüşme
 Adaptör görevlerine (3b, 3c) başlamadan önce `docs/05` başındaki resmi doküman bağlantılarını yeniden oku; hook sistemleri sık değişiyor.
 
 ### 3a · Collector
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 1b
 - **Dal:** `task/3a-collector`
 - **Oku:** `docs/02-mimari.md` (collector, güvenlik notları), `docs/05-agent-entegrasyonu.md` (bölüm 1)
@@ -22,7 +22,7 @@ Adaptör görevlerine (3b, 3c) başlamadan önce `docs/05` başındaki resmi dok
   - Loopback dışı arayüze bağlanmadığını doğrulayan test vardır.
   - Spool dosyasındaki 1000 olay açılışta sırası korunarak içeri alınır.
 - **Doğrula:** `go test -race ./internal/collector/...`
-- **Not:**
+- **Not:** Aynı olayın iki kez gelmesi `X-Kule-Event` kimliğiyle engellenir. Spool ortak `internal/spool` paketinde (kulectl yazar, collector okur). Yorumlanamadan kalan ham olaylar açılışta yeniden işlenir.
 
 ### 3b · Claude Code adaptörü
 - **Durum:** bekliyor
