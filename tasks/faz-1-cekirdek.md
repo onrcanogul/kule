@@ -3,7 +3,7 @@
 Amaç: arayüz ve agent olmadan test edilebilen iş mantığı. 1a, 1b ve 1c birbirinden bağımsızdır, aynı anda yapılabilir.
 
 ### 1a · Plan okuyucu ve doğrulayıcı
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 0b
 - **Dal:** `task/1a-plan-parser`
 - **Oku:** `docs/03-veri-modeli.md` (bölüm 1)
@@ -19,7 +19,7 @@ Amaç: arayüz ve agent olmadan test edilebilen iş mantığı. 1a, 1b ve 1c bir
   - `needs: []` "bağımlılık yok" olarak yorumlanır; `needs` hiç yazılmamışsa varsayılan uygulanır. İkisi ayrı test edilir.
   - Tırnaksız yazılmış `1`, `0b`, `1e3` gibi kimlikler metin olarak okunur (test edilir).
 - **Doğrula:** `go test ./internal/plan/... && go run ./cmd/kulectl plan validate testdata/plans/ornek.yaml`
-- **Not:**
+- **Not:** Kimliklerde yol karakterleri (`/`, `..`) reddedilir: kimlik dizin, dal ve oturum adına dönüşüyor. En uzun zincir için `LongestChain()` eklendi.
 
 ### 1b · Veritabanı katmanı
 - **Durum:** bekliyor

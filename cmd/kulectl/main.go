@@ -34,7 +34,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, version.Version)
 	case "--help", "-h", "help":
 		fmt.Fprint(stdout, usage)
-	case "hook", "run", "status", "plan", "install-hooks", "task":
+	case "plan":
+		if len(args) < 2 || args[1] != "validate" {
+			fmt.Fprintln(stderr, "kullanım: kulectl plan validate [yol]")
+			return 2
+		}
+		return planValidate(args[2:], stdout, stderr)
+	case "hook", "run", "status", "install-hooks", "task":
 		fmt.Fprintln(stderr, "henüz yok")
 	default:
 		fmt.Fprintf(stderr, "bilinmeyen komut: %s\n\n%s", args[0], usage)
