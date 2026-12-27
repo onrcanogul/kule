@@ -18,13 +18,13 @@ const forgetAfter = 24 * time.Hour
 // currentFor is how long a session at rest counts as work in progress.
 const currentFor = 12 * time.Hour
 
-// Current tells work in progress from old sessions: what moved lately, unless
-// the user said otherwise.
+// Current tells work in progress from old sessions: what moved lately or has
+// an open question, unless the user said otherwise.
 func Current(x store.Session, now time.Time) bool {
 	if x.Status != state.Idle || x.Shelf != 0 {
 		return x.Status != state.Idle || x.Shelf > 0
 	}
-	return now.Sub(x.SeenAt) <= currentFor
+	return x.Outcome.Kind == state.OutcomeAsks || now.Sub(x.SeenAt) <= currentFor
 }
 
 // Build assembles the UI's view of one plan. Fields that do not come from the
@@ -116,6 +116,9 @@ func Build(st *store.Store, planID int64, now time.Time, staleAfter time.Duratio
 				ID: x.ID, Agent: x.Agent, Title: x.Title, Cwd: x.Cwd, Current: Current(x, now), Note: x.Note, Status: x.Status, StatusReason: x.Reason,
 				Stale: x.Status == state.Running && quiet >= staleAfter, StartedAt: store.FormatTime(x.StartedAt), LastEventAt: store.FormatTime(x.SeenAt),
 			}
+			if x.Status == state.Idle && x.Outcome.Kind != "" {
+				view.Outcome = &Outcome{Kind: x.Outcome.Kind, Text: x.Outcome.Text}
+			}
 			if p, ok := asking[x.ID]; ok {
 				view.Status, view.StatusReason = state.Waiting, state.ReasonPermission
 				view.Request = &SessionRequest{ID: p.ID, Tool: p.Tool, Detail: p.Detail, ExpiresAt: store.FormatTime(p.ExpiresAt)}
@@ -127,7 +130,15 @@ func Build(st *store.Store, planID int64, now time.Time, staleAfter time.Duratio
 		}
 	}
 	rank := func(x UnmatchedSession) int {
-		return slices.Index([]state.Status{state.Waiting, state.Running, state.Idle}, x.Status)
+		switch {
+		case x.NeedsUser():
+			return 0
+		case x.Status == state.Running:
+			return 1
+		case x.Outcome != nil && x.Outcome.Kind == state.OutcomeWaits:
+			return 2
+		}
+		return 3
 	}
 	slices.SortStableFunc(snap.Unmatched, func(a, b UnmatchedSession) int {
 		return cmp.Or(cmp.Compare(rank(a), rank(b)), cmp.Compare(b.LastEventAt, a.LastEventAt))

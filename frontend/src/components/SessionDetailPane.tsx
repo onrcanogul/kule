@@ -38,6 +38,12 @@ export function SessionDetailPane({ session, store, now }: { session: UnmatchedS
         {detail?.branch && <Field name={t('detail.branch')}>{detail.branch}</Field>}
         <Field name={t('detail.lastEvent')}><span className="event-time">{clock(lastEventAt, now)}</span>{visible(detail?.activity ?? '')}</Field>
       </dl>
+      {session.outcome && (
+        <div className="block">
+          <h3 className="dim">{t(`session.outcome.${session.outcome.kind}`)}</h3>
+          <p className="message">{session.outcome.kind === 'done' ? (detail?.recap ?? session.outcome.text) : session.outcome.text}</p>
+        </div>
+      )}
       <Note session={session} store={store} />
       {steps.length > 0 && (
         <div className="block">

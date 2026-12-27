@@ -1,5 +1,5 @@
 import { t } from '../i18n/tr';
-import { sessionKey, sessionLook, sessionName } from '../lib/sessions';
+import { needsUser, sessionKey, sessionLook, sessionName } from '../lib/sessions';
 import { agentLabel } from '../lib/status';
 import { findTask } from '../lib/tasks';
 import { visible } from '../lib/text';
@@ -14,7 +14,7 @@ const COUNTDOWN_SECONDS = 10;
 
 export function AttentionPane({ snapshot, store, ui, now }: { snapshot: PlanSnapshot; store: Store; ui: UiState; now: Date }) {
   const tasks = snapshot.attention.map((key) => findTask(snapshot, key)).filter((x) => x !== undefined);
-  const asking = snapshot.unmatchedSessions.filter((x) => x.status === 'waiting');
+  const asking = snapshot.unmatchedSessions.filter(needsUser);
   const count = tasks.length + asking.length;
   const { plan } = snapshot;
   return (
@@ -54,10 +54,12 @@ function AttentionRow({ task, store, ui, now }: { task: TaskView; store: Store; 
 }
 
 // SessionAttention is a question of a session outside the plan. A permission
-// request is answered here; anything else leads to the session's own window.
+// request is answered here; anything else leads to the session's own window. A
+// question read from its last words can be put aside with the old sessions.
 function SessionAttention({ session, store, ui, now }: { session: UnmatchedSession; store: Store; ui: UiState; now: Date }) {
   const selected = ui.session === session.id;
   const { request } = session;
+  const asks = session.status === 'idle' ? session.outcome : undefined;
   const agent = agentLabel(session.agent);
   const busy = !!ui.busy[sessionKey(session.id)];
   const left = request ? secondsTo(request.expiresAt, now) : Infinity;
@@ -67,13 +69,15 @@ function SessionAttention({ session, store, ui, now }: { session: UnmatchedSessi
         <Marker task={sessionLook(session)} />
         <span className="wrap">
           <span className="line">{sessionName(session)}</span>
-          {request ? <RequestText text={t('attention.permission', { agent, detail: visible(request.detail) })} /> : <span className="dim">{t('attention.session', { agent })}</span>}
+          {request ? <RequestText text={t('attention.permission', { agent, detail: visible(request.detail) })} />
+            : <span className="line dim">{asks ? asks.text : t('attention.session', { agent })}</span>}
         </span>
       </button>
       {left <= COUNTDOWN_SECONDS && <span className="dim">{t('attention.expires', { n: Math.max(0, left) })}</span>}
       {request && <Button variant="primary" disabled={busy} onClick={() => void store.answerSession(session.id, true)}>{t('action.allow')}</Button>}
       {request && <Button variant="outline" disabled={busy} onClick={() => void store.answerSession(session.id, false)}>{t('action.deny')}</Button>}
       {session.agent === 'claude' && <Button variant={request ? 'quiet' : 'primary'} onClick={() => store.openSession(session.id)}>{t('session.open')}</Button>}
+      {asks && <Button variant="quiet" onClick={() => void store.run(store.backend.shelveSession(session.id, false))}>{t('session.shelve')}</Button>}
     </div>
   );
 }

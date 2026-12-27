@@ -12,7 +12,7 @@ import (
 type notifier struct {
 	log     *slog.Logger
 	status  func(string)
-	clicked func(project, taskKey string)
+	clicked func(project, taskKey string, session int64)
 }
 
 func (n *notifier) enqueue(notice engine.Notice) {

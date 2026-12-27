@@ -128,6 +128,9 @@ func readLine(d *state.SessionDetail, line []byte) {
 	case "user":
 		if human := l.Origin != nil && l.Origin.Kind == "human"; human && text != "" || l.Origin == nil && !l.Meta && !l.Summary && typed(text) {
 			d.Prompt, d.PromptAt = clip(text, promptRunes), stamp(l.Timestamp)
+			d.Ask, d.Recap = "", ""
+		} else if text != "" && !l.Meta && !l.Summary {
+			d.Recap = "" // a new turn, but nobody answered the question
 		}
 	case "assistant":
 		if text != "" {
@@ -157,6 +160,8 @@ func useTool(d *state.SessionDetail, b block) {
 		Advance     bool   `json:"advance"`
 		Done        []int  `json:"done"`
 		Start       int    `json:"start"`
+		Ask         string `json:"ask"`
+		Recap       string `json:"recap"`
 	}
 	_ = json.Unmarshal(b.Input, &in) // a tool with other fields has nothing to show
 	switch {
@@ -174,6 +179,7 @@ func useTool(d *state.SessionDetail, b block) {
 		}
 		mark(d.Steps, in.Start, state.StepActive)
 	case strings.HasSuffix(b.Name, "__wrap_up"):
+		d.Ask, d.Recap = clip(in.Ask, promptRunes), clip(in.Recap, promptRunes)
 		for i := range d.Steps {
 			d.Steps[i].Status = state.StepDone
 		}

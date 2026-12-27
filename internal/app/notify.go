@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -18,8 +19,8 @@ import (
 // has none to offer, or the user said no, it stays quiet.
 type notifier struct {
 	log     *slog.Logger
-	status  func(string)                  // reports what the system allows
-	clicked func(project, taskKey string) // the user opened a notification
+	status  func(string)                                 // reports what the system allows
+	clicked func(project, taskKey string, session int64) // the user opened a notification
 
 	native *notifications.NotificationService
 	queue  chan engine.Notice
@@ -61,7 +62,9 @@ func (n *notifier) ServiceStartup(ctx context.Context, options application.Servi
 		}
 		project, _ := result.Response.UserInfo["project"].(string)
 		task, _ := result.Response.UserInfo["task"].(string)
-		n.clicked(project, task)
+		text, _ := result.Response.UserInfo["session"].(string)
+		session, _ := strconv.ParseInt(text, 10, 64) // empty for a task
+		n.clicked(project, task, session)
 	})
 	ctx, n.stop = context.WithCancel(ctx)
 	go n.run(ctx)
@@ -108,11 +111,16 @@ func (n *notifier) send(notice engine.Notice) error {
 		return nil
 	}
 	n.status("granted")
+	id, data := fmt.Sprintf("task-%d", notice.TaskID), map[string]any{"project": notice.Project, "task": notice.TaskKey}
+	if notice.Session != 0 {
+		id = fmt.Sprintf("session-%d", notice.Session)
+		data["session"] = strconv.FormatInt(notice.Session, 10)
+	}
 	return n.native.SendNotification(notifications.NotificationOptions{
-		ID:       fmt.Sprintf("task-%d", notice.TaskID), // replaces the task's older one
+		ID:       id, // replaces the older one about the same work
 		Title:    notice.Title,
 		Body:     notice.Body,
 		ThreadID: notice.Project,
-		Data:     map[string]any{"project": notice.Project, "task": notice.TaskKey},
+		Data:     data,
 	})
 }

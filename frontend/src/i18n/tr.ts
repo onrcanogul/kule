@@ -15,6 +15,7 @@ export const tr = {
   'status.launching': 'başlatılıyor',
   'status.queued': 'yuva bekliyor',
   'status.idle': 'boşta',
+  'status.waits': 'beklemede',
   'status.blocked': 'sırada',
   'status.stale': '{status} · {duration} sessiz',
 
@@ -92,7 +93,10 @@ export const tr = {
 
   // sessions opened outside kule
   'session.current': 'süren işler',
-  'session.count': '{running}/{n} çalışıyor',
+  'session.tally.asks': '{n} seni bekliyor',
+  'session.tally.running': '{n} çalışıyor',
+  'session.tally.waits': '{n} beklemede',
+  'session.tally.done': '{n} bitti',
   'session.noCurrent': 'süren iş yok. bir claude oturumu hareket edince burada görünür.',
   'session.old': 'eski oturumlar',
   'session.showOld': 'hepsini göster',
@@ -108,6 +112,9 @@ export const tr = {
   'session.pane': '{agent} oturumu',
   'session.folder': 'klasör',
   'session.steps': 'görev listesi · {done}/{n}',
+  'session.outcome.asks': 'senden istediği',
+  'session.outcome.waits': 'beklediği',
+  'session.outcome.done': 'sonuç',
   'session.prompt': 'senin son mesajın',
   'session.reply': '{agent}: son mesaj',
   'session.open': "claude'da aç",
@@ -237,7 +244,7 @@ export const tr = {
   'help.list': 'bu listeyi aç / kapat',
   'help.escape': 'aramadan ya da pencereden çık',
   'help.close': 'kapat',
-  'help.notifications.granted': 'bildirimler açık.',
+  'help.notifications.granted': "bildirimler açık. bir agent'ın işi bitince ya da cevabını bekleyince haber verir.",
   'help.notifications.denied': 'bildirimler kapalı. sistem ayarları > bildirimler > kule içinden açabilirsin.',
   'help.notifications.unknown': 'bildirim izni ilk bildirimde sorulur.',
 

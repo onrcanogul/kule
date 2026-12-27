@@ -4,7 +4,7 @@ import { Button, Dot, Marker, Pane } from '../components/primitives';
 import { Sentence } from '../components/Sentence';
 import { t } from '../i18n/tr';
 import { planLook } from '../lib/plan';
-import { sessionLook, sessionName } from '../lib/sessions';
+import { needsUser, sessionLook, sessionName } from '../lib/sessions';
 import { agentLabel, look, statusLabel } from '../lib/status';
 import { allTasks, findTask, isRunning } from '../lib/tasks';
 import { duration } from '../lib/time';
@@ -26,7 +26,7 @@ export function MenuBarWindow({ store, fixedNow }: { store: Store; fixedNow?: Da
   if (!snapshot) return <main className="menu" aria-busy="true" />;
   const { plan, problem, project } = snapshot;
   const waiting = snapshot.attention.map((key) => findTask(snapshot, key)).filter((x) => x !== undefined);
-  const asking = snapshot.unmatchedSessions.filter((x) => x.status === 'waiting');
+  const asking = snapshot.unmatchedSessions.filter(needsUser);
   const count = waiting.length + asking.length;
   const running = allTasks(snapshot).filter(isRunning);
   const next = allTasks(snapshot).filter((x) => ['blocked', 'ready', 'queued'].includes(x.status) && !isRunning(x));
@@ -53,9 +53,9 @@ export function MenuBarWindow({ store, fixedNow }: { store: Store; fixedNow?: Da
           ))}
           {asking.map((x) => (
             <div className="menu-row" key={x.id}>
-              <button type="button" className="menu-task" data-kind="session" onClick={() => show('')}>
+              <button type="button" className="menu-task" data-kind="session" onClick={() => void store.run(backend.showSession(x.id))}>
                 <Marker task={sessionLook(x)} />
-                <span className="cut"><span className="line cut">{sessionName(x)}</span><span className="line" style={{ color: look(sessionLook(x)).text }}>{t('menu.permission')}</span></span>
+                <span className="cut"><span className="line cut">{sessionName(x)}</span><span className="line" style={{ color: look(sessionLook(x)).text }}>{x.status === 'waiting' ? t('menu.permission') : t(look(sessionLook(x)).label)}</span></span>
                 <span className="dim">{duration(x.lastEventAt, now)}</span>
               </button>
             </div>

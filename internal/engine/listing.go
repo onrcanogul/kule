@@ -10,6 +10,7 @@ import (
 	"kule/internal/agents"
 	"kule/internal/snapshot"
 	"kule/internal/state"
+	"kule/internal/store"
 )
 
 const listingStep = 5 * time.Second // how often the agents' own session lists are read
@@ -101,6 +102,10 @@ func (e *Engine) readProgress() error {
 		e.mu.Lock()
 		p, known := e.progress[x.ID]
 		e.mu.Unlock()
+		if x.Status == state.Idle && e.now().Sub(x.SeenAt) < recordDelay {
+			fresh[x.ID] = p // its last words may not be on disk yet
+			continue
+		}
 		if !known || !p.seen.Equal(x.SeenAt) {
 			d, err := agents.All[x.Agent].Detail(e.opts.Home, x.AgentSession)
 			if err != nil {
@@ -115,6 +120,9 @@ func (e *Engine) readProgress() error {
 					p.step = s.Text
 				}
 			}
+			if err := e.judge(x, d); err != nil {
+				return err
+			}
 		}
 		fresh[x.ID] = p
 	}
@@ -125,6 +133,23 @@ func (e *Engine) readProgress() error {
 		e.touch()
 	}
 	return nil
+}
+
+// recordDelay is how long after a turn its transcript counts as complete.
+const recordDelay = 2 * time.Second
+
+// judge records how a session's turn ended and tells the user when it is over
+// or needs them.
+func (e *Engine) judge(x store.Session, d state.SessionDetail) error {
+	var o state.Outcome // none while it works or asks for permission
+	if x.Status == state.Idle {
+		o = state.Judge(d)
+	}
+	news, err := e.store.SetOutcome(x.ID, o)
+	if err != nil || !news || e.now().Sub(x.SeenAt) > noticeMaxAge {
+		return err
+	}
+	return e.notifySession(x, o)
 }
 
 // ShelveSession moves a session between the current and the old ones.

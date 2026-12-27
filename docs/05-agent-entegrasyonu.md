@@ -126,6 +126,17 @@ Giriş yükünde `tool_name`, `tool_input` ve isteğe bağlı `permission_sugges
 
 Plan dışı oturumların istekleri de aynı köprüden geçer; oturumun klasörü planı olan bir projenin içinde olmalıdır.
 
+### Plan dışı oturumun turu nasıl bitti
+
+`Stop` yalnızca turun bittiğini söyler; işin bittiğini mi, bir şey sorulduğunu mu söylemez. Tur bittikten 2 sn sonra oturumun kaydı okunur ve `state.Judge` sırayla bakar:
+
+1. `wrap_up` çağrısındaki `ask` ya da son mesajın sonundaki soru: `asks`.
+2. `wrap_up` özeti, yoksa son mesaj: kullanıcıyı bekleyen cümle `asks`, başka bir şeyi bekleyen cümle `waits`.
+3. Özet yoksa ve görev listesinde açık adım varsa: `waits` (arka plandaki iş sürüyor olabilir).
+4. Kalan: `done`.
+
+2. adım Türkçe ve İngilizce kalıplara bakar, yanılabilir; bu yüzden okunduğu cümle hep yanında gösterilir. Model çağrısı yapılmaz. Codex kaydı okunmadığı için sonucu boştur.
+
 ### Otomatik onay
 
 Her projenin bir kuralı vardır (`projects.approval`, `internal/approval`). Yalnızca `--decide` ile gelen, yani o anda cevap bekleyen isteklere uygulanır; spool'dan gelen eski istek onaylanmaz.

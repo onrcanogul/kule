@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { t } from '../i18n/tr';
-import { sessionKey, sessionLook, sessionMatches, sessionName } from '../lib/sessions';
+import { sessionKey, sessionLook, sessionMatches, sessionName, sessionTally } from '../lib/sessions';
 import { duration } from '../lib/time';
 import type { Store, UiState } from '../store';
 import type { UnmatchedSession } from '../types/snapshot';
@@ -14,7 +14,7 @@ export function CurrentSessions(props: Props) {
   const current = props.sessions.filter((x) => x.current);
   if (props.sessions.length === 0) return null;
   return (
-    <Pane title={t('session.current')} side={t('session.count', { running: current.filter((x) => x.status === 'running').length, n: current.length })}>
+    <Pane title={t('session.current')} side={sessionTally(current)}>
       {current.length === 0 && <p className="pane-note">{t('session.noCurrent')}</p>}
       {current.map((x) => <SessionRow key={x.id} session={x} {...props} />)}
     </Pane>
@@ -38,7 +38,7 @@ export function OldSessions(props: Props) {
 
 function SessionRow({ session: x, store, ui, now }: { session: UnmatchedSession } & Props) {
   const selected = ui.session === x.id;
-  const doing = x.status === 'running' && x.step ? x.step : x.lastMessage;
+  const doing = x.status === 'running' && x.step ? x.step : (x.outcome?.text ?? x.lastMessage);
   return (
     <button
       type="button"

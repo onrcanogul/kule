@@ -294,6 +294,8 @@ type SessionDetail struct {
 	PromptAt string `json:"promptAt,omitempty"`
 	Reply    string `json:"reply,omitempty"` // the agent's last message
 	ReplyAt  string `json:"replyAt,omitempty"`
+	Recap    string `json:"recap,omitempty"`    // its own summary of the last turn
+	Ask      string `json:"ask,omitempty"`      // the question it marked as open for the user
 	Activity string `json:"activity,omitempty"` // the last tool it used
 	Steps    []Step `json:"steps"`
 }

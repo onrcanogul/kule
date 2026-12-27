@@ -39,6 +39,7 @@ Bir karar değiştiğinde satırı silme; yeni satır ekle ve eskisine "geçersi
 | K-31 | 2026-12-27 | Kule'nin açmadığı oturumlar görev planı panelinde kart olur, seçilince ayrıntısı Claude'un kaydından okunur | Kullanıcı bütün işini panoda görmek istiyor. Plan görevi sayılmazlar: sıraları, bağımlılıkları ve kontrolleri yok, kule onları başlatıp durduramaz |
 | K-32 | 2026-12-27 | Oturumlar plan panosundan ayrıldı: `süren işler` ve `eski oturumlar` panelleri. Oturumu elle göreve bağlama kaldırıldı (K-29 ve K-31'in bu kısımlarının yerine geçer) | 17 oturum plan görevleriyle aynı panoda yönetilemiyordu; bağlanan oturumların mesajları görevlere karışıyordu. Worktree içinde açılan oturum göreve kendiliğinden bağlanmaya devam eder |
 | K-33 | 2026-12-27 | Plan dışı oturumların izin istekleri de kule'den cevaplanır (K-29'un bu kısmının yerine geçer). Proje başına otomatik onay: `ask` (varsayılan), `safe`, `all`; her biri kayda geçer. İzin gelince pencere öne çıkar ama klavyeyi almaz | Oturumlar arasında izin aramak kule'nin çözmesi gereken sorun. Klavye alınsaydı başka uygulamaya basılan enter izin verebilirdi. Kural kullanıcıya aittir: `kulectl`'de komutu yoktur, agent değiştiremesin |
+| K-34 | 2026-12-27 | Duran oturumun sonucu (sana soruyor, beklemede, bitti) kendi kaydından kurallarla okunur ve bildirilir | `Stop` hepsinde aynı gelir, kullanıcı farkı bakarak anlayamıyordu. Modele sormak ücretli olurdu ve kaydı dışarı gönderirdi; kural yanılabildiği için okunduğu cümle gösterilir |
 
 ## Varsayılanlar (değiştirmek istersen kodlamadan önce söyle)
 

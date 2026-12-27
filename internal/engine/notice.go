@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"path/filepath"
 	"time"
 
 	"kule/internal/config"
@@ -20,6 +21,7 @@ const (
 // Notice is one system notification.
 type Notice struct {
 	TaskID  int64
+	Session int64  // set instead of TaskID for a session outside the plan
 	Project string // path, so a click can open the right project
 	TaskKey string
 	Title   string
@@ -64,6 +66,34 @@ func (e *Engine) notify(t store.Task, detail string, at time.Time) {
 	}
 	title, body := compose(t, detail)
 	e.send(t, title, body, config.NotifyAttention)
+}
+
+// notifySession tells that a session outside the plan finished its turn or
+// has a question. One that waits for something else is only shown.
+func (e *Engine) notifySession(x store.Session, o state.Outcome) error {
+	name := x.Title
+	if name == "" {
+		name = agentNames[x.Agent] + " · " + filepath.Base(x.Cwd)
+	}
+	title, level := name+" bitti", config.NotifyAll
+	switch o.Kind {
+	case state.OutcomeAsks:
+		title, level = name+" cevabını bekliyor", config.NotifyAttention
+	case state.OutcomeDone:
+	default:
+		return nil
+	}
+	project, _, err := e.asker(x, store.Task{})
+	if err != nil {
+		return err
+	}
+	e.mu.Lock()
+	wanted := e.cfg.Notifications == config.NotifyAll || e.cfg.Notifications == level
+	e.mu.Unlock()
+	if wanted && e.opts.Notify != nil {
+		e.opts.Notify(Notice{Session: x.ID, Project: project.Path, Title: title, Body: state.OneLine(o.Text, 2*noticeLength)})
+	}
+	return nil
 }
 
 // send delivers a notification unless the user chose a quieter level or the

@@ -10,7 +10,6 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"kule/internal/snapshot"
-	"kule/internal/state"
 )
 
 //go:embed tray.png
@@ -27,11 +26,12 @@ const (
 	raisedFor = 10 * time.Second
 )
 
-// Selection asks the main window to select a task and, optionally, to run an
+// Selection asks the main window to select a task or a session and, optionally, to run an
 // action that shows something there.
 type Selection struct {
 	TaskKey string `json:"taskKey"`
 	Action  string `json:"action,omitempty"`
+	Session int64  `json:"session,omitempty"` // set instead of TaskKey
 }
 
 func init() {
@@ -117,7 +117,7 @@ func newWindows(app *application.App) *windows {
 func (w *windows) update(s snapshot.PlanSnapshot) {
 	label, n, open := "", len(s.Attention), false
 	for _, x := range s.Unmatched {
-		if x.Status == state.Waiting {
+		if x.NeedsUser() {
 			n++
 		}
 		open = open || x.Request != nil
@@ -176,7 +176,7 @@ func (w *windows) showMain() {
 func (w *windows) open(sel Selection) {
 	w.menu.Hide()
 	w.showMain()
-	if sel.TaskKey != "" {
+	if sel.TaskKey != "" || sel.Session != 0 {
 		w.app.Event.Emit(eventSelect, sel)
 	}
 }

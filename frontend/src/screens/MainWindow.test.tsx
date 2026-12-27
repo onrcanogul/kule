@@ -527,3 +527,25 @@ test('one switch allows everything and takes it back', async () => {
   await user.click(all());
   expect(setApproval).toHaveBeenLastCalledWith('ask');
 });
+
+test('a session at rest says whether it is done or waits, and for whom', async () => {
+  const openSession = vi.fn(async () => {});
+  const shelveSession = vi.fn(async () => {});
+  const { user } = await open({ ...base, attention: [], unmatchedSessions: [
+    session(1, { title: '7G', outcome: { kind: 'asks', text: 'Arayüzü onaylıyor musun?' } }),
+    session(2, { status: 'running' }),
+    session(3, { outcome: { kind: 'waits', text: "7K build'i bekleniyor." } }),
+    session(4, { outcome: { kind: 'done', text: 'Commit edildi.' } }),
+    session(5, { current: false, outcome: { kind: 'asks', text: 'eski soru?' } }), // put aside by the user
+  ] }, { openSession, shelveSession });
+  expect(screen.getByText('1 seni bekliyor · 1 çalışıyor · 1 beklemede · 1 bitti')).toBeTruthy();
+  const row = document.querySelector<HTMLElement>('.attention-row')!;
+  expect(document.querySelectorAll('.attention-row')).toHaveLength(1);
+  expect(row.textContent).toContain('Arayüzü onaylıyor musun?');
+  expect(rows()[2]!.textContent).toContain(t('status.waits'));
+  expect(rows()[3]!.textContent).toContain('Commit edildi.');
+  await user.click(within(row).getByRole('button', { name: t('session.open') }));
+  expect(openSession).toHaveBeenCalledWith(1);
+  await user.click(within(row).getByRole('button', { name: t('session.shelve') }));
+  expect(shelveSession).toHaveBeenCalledWith(1, false);
+});

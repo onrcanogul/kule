@@ -172,6 +172,18 @@ type UnmatchedSession struct {
 	LastMessage  string       `json:"lastMessage,omitempty"`
 	// Request is the oldest open one.
 	Request *SessionRequest `json:"request,omitempty"`
+	// Outcome is how its last turn ended; missing while it works.
+	Outcome *Outcome `json:"outcome,omitempty"`
+}
+
+// NeedsUser reports whether the session cannot go on without the user.
+func (x UnmatchedSession) NeedsUser() bool {
+	return x.Status == state.Waiting || x.Current && x.Outcome != nil && x.Outcome.Kind == state.OutcomeAsks
+}
+
+type Outcome struct {
+	Kind string `json:"kind"` // asks, waits or done
+	Text string `json:"text"` // the agent's words it was read from
 }
 
 // SessionRequest is a permission request that can be answered from kule.

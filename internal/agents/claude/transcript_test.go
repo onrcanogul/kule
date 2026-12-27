@@ -54,6 +54,14 @@ func TestDetail(t *testing.T) {
 	put(prompt, `{"type":"user","message":{"content":"`+strings.Repeat("x", tailBytes)+`"}}`, `{"type":"last-prompt","lastPrompt":"Sonra"}`)
 	check(state.SessionDetail{Prompt: "Sonra", Steps: []state.Step{}})
 
+	wrap := `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__ccd_turn__wrap_up","input":{"recap":"Hazır.","ask":"Push edeyim mi?"}}]}}`
+	put(wrap)
+	check(state.SessionDetail{Recap: "Hazır.", Ask: "Push edeyim mi?", Steps: []state.Step{}})
+	put(wrap, `{"type":"user","origin":{"kind":"task-notification"},"message":{"content":"<task-notification>"}}`)
+	check(state.SessionDetail{Ask: "Push edeyim mi?", Steps: []state.Step{}}) // the user has not answered yet
+	put(wrap, `{"type":"user","origin":{"kind":"human"},"message":{"content":"Evet"}}`)
+	check(state.SessionDetail{Prompt: "Evet", Steps: []state.Step{}})
+
 	for _, unknown := range []string{"22222222-bbbb", "../../../etc/passwd", "*"} {
 		if d, err := (Adapter{}).Detail(home, unknown); err != nil || d.Prompt != "" {
 			t.Errorf("%s: %v %+v", unknown, err, d)

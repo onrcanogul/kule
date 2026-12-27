@@ -179,10 +179,11 @@ Faz 3'ten uzun planlar: sütunlar 220px'in altına inmez, panel yatay kayar.
 **Süren işler paneli** görev planının üstünde, **eski oturumlar paneli** altındadır. Kule'nin açmadığı oturumlar yalnızca buralarda görünür, plan görevleriyle karışmaz.
 
 - **Satır:** işaret · ad (500) · durum · son hareketten beri geçen süre. İkinci satır (`--dim`): adım parçaları ve `{biten}/{hepsi}`, çalışıyorsa şu anki adım, değilse son mesaj. Not varsa üçüncü satır (`--accent`): `not: {not}`.
-- **Süren:** çalışan, izin bekleyen ya da son 12 saatte hareket eden oturum. `eskilere kaldır` ve `süren işlere al` bunu değiştirir; eskilere kaldırılan oturum yeniden çalışınca geri gelir.
+- **Süren:** çalışan, izin bekleyen cevabını bekleyen ya da son 12 saatte hareket eden oturum. `eskilere kaldır` ve `süren işlere al` bunu değiştirir; eskilere kaldırılan oturum yeniden çalışınca geri gelir.
 - **Eski:** kapalı durur, `hepsini göster` ile açılır. Arama eşleşenleri kendiliğinden gösterir.
-- Sıra: izin bekleyen, çalışan, boşta; kendi içinde en son hareket eden üstte. Sağ başlık: `{çalışan}/{süren} çalışıyor`.
-- Claude'da arşivlenen gizlenir. Claude'un listesinde olmayan oturum 24 saat ses çıkmazsa gizlenir. İzin bekleyen oturum ayrıca sıra sende panelinde çıkar: isteğin tamamı, `izin ver`, `reddet`, `claude'da aç`. Kule'nin tutamadığı soruda (süresi dolmuş istek, `AskUserQuestion`) yalnızca `claude'da aç` kalır.
+- Sıra: seni bekleyen, çalışan, beklemede olan, biten; kendi içinde en son hareket eden üstte. Sağ başlık bunların sayısıdır (`2 seni bekliyor · 1 çalışıyor · 3 beklemede · 4 bitti`), sıfır olan yazılmaz.
+- Duran oturumun durumu son turundan okunur (`docs/05`): `cevap bekliyor`, `beklemede`, `bitti`; okunamazsa `boşta`. İkinci satırda bu sonucun okunduğu cümle yazar.
+- Claude'da arşivlenen gizlenir. Claude'un listesinde olmayan oturum 24 saat ses çıkmazsa gizlenir. İzin bekleyen oturum ayrıca sıra sende panelinde çıkar: isteğin tamamı, `izin ver`, `reddet`, `claude'da aç`. Son turu soruyla biten oturum da buradadır: sorunun kendisi, `claude'da aç`, `eskilere kaldır`. Kule'nin tutamadığı soruda (süresi dolmuş istek, `AskUserQuestion`) yalnızca `claude'da aç` kalır.
 
 ### 5. Sağ sütun (360px)
 
@@ -262,7 +263,9 @@ Bir görev "sıra sende" durumlarından birine girdiğinde sistem bildirimi:
 | inceleme | `1b bitti, kontrol sende` | görev başlığı |
 | kaldı | `4a kontrol kaldı` | kontrol özeti |
 
-Bildirime tıklamak pencereyi açar ve görevi seçer. Aynı görev için 60 sn içinde ikinci bildirim gönderilmez. Bir dakikadan eski olaylar (uygulama kapalıyken birikenler) bildirim üretmez; pencere sonucu zaten gösterir.
+Plan dışı oturum turunu bitirince `{oturum} bitti`, cevap isteyince `{oturum} cevabını bekliyor` gider; gövdede sonucun cümlesi yazar. `attention_only` ikincisini gönderir. Beklemede olan oturum bildirim göndermez.
+
+Bildirime tıklamak pencereyi açar ve görevi ya da oturumu seçer. Aynı görev için 60 sn içinde ikinci bildirim gönderilmez. Bir dakikadan eski olaylar (uygulama kapalıyken birikenler) bildirim üretmez; pencere sonucu zaten gösterir.
 
 Sessizlik: çalışan bir görev `stale_after` boyunca olay göndermezse bir kez `3a 12 dakikadır sessiz` bildirimi gider. `config.yaml` içinde `notifications: attention_only` yalnızca yukarıdaki dört türü bırakır, `off` hepsini kapatır.
 

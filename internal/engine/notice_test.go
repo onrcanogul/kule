@@ -1,11 +1,14 @@
 package engine
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"kule/internal/collector"
 	"kule/internal/config"
 	"kule/internal/snapshot"
 	"kule/internal/state"
@@ -60,7 +63,7 @@ func quiet(t *testing.T, planText string) (*fixture, *clock, func() []string) {
 	var got []string
 	f.opts.Now = c.get
 	f.opts.Notify = func(n Notice) {
-		if n.Project != f.repo || n.TaskID == 0 {
+		if n.Project != f.repo || n.TaskID == 0 && n.Session == 0 {
 			t.Errorf("%+v", n)
 		}
 		got = append(got, n.Title)
@@ -192,4 +195,56 @@ func TestLaunchThatNeverReports(t *testing.T) {
 	}
 	f.fire("1a", state.Event{Kind: state.SessionStarted}) // the user answered in the terminal
 	f.expect("1a", state.Running, "")
+}
+
+func TestSessionsTellHowTheyEnded(t *testing.T) {
+	f, c, got := quiet(t, testPlan)
+	const id = "11111111-aaaa"
+	dir := filepath.Join(f.opts.Home, ".claude/projects/-p")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	hook := func(name string) {
+		t.Helper()
+		body := sample(t, "claude/"+name, map[string]any{"session_id": id, "cwd": f.repo})
+		if err := f.HandleEvent(collector.Incoming{RawID: c.now.UnixNano(), Agent: "claude", At: c.get(), Body: body}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func() {
+		t.Helper()
+		if err := f.readProgress(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	name := "claude code · " + filepath.Base(f.repo)
+	for _, x := range []struct{ reply, kind, title string }{
+		{"Lobi bağlandı.", state.OutcomeDone, name + " bitti"},
+		{"Hazır. Push edeyim mi?", state.OutcomeAsks, name + " cevabını bekliyor"},
+		{"7K build'i bekleniyor.", state.OutcomeWaits, ""},
+	} {
+		c.add(time.Minute)
+		hook("post_tool_use")
+		read()
+		if s := f.snap().Unmatched[0]; s.Outcome != nil {
+			t.Errorf("%s: still working: %+v", x.kind, s.Outcome)
+		}
+		write(t, filepath.Join(dir, id+".jsonl"), `{"type":"assistant","message":{"content":[{"type":"text","text":"`+x.reply+`"}]}}`+"\n")
+		c.add(time.Second)
+		hook("stop")
+		read()
+		same(t, "too early", got())
+		c.add(recordDelay)
+		read()
+		read()
+		if x.title == "" {
+			same(t, x.kind, got())
+		} else {
+			same(t, x.kind, got(), x.title)
+		}
+		s := f.snap().Unmatched[0]
+		if s.Outcome == nil || s.Outcome.Kind != x.kind || s.NeedsUser() != (x.kind == state.OutcomeAsks) {
+			t.Errorf("%s: %+v", x.kind, s)
+		}
+	}
 }

@@ -96,6 +96,9 @@ func (s *Service) ShowMain(taskKey, action string) {
 	s.windows.open(Selection{TaskKey: taskKey, Action: action})
 }
 
+// ShowSession opens the main window at a session outside the plan.
+func (s *Service) ShowSession(id int64) { s.windows.open(Selection{Session: id}) }
+
 // FitMenu is called by the menu bar window with its content height.
 func (s *Service) FitMenu(height int) { s.windows.fitMenu(height) }
 
@@ -106,10 +109,10 @@ func (s *Service) surface(r engine.Request) {
 	s.windows.raise(r.Held)
 }
 
-// reveal shows a task in the main window, opening its project if needed.
-func (s *Service) reveal(project, taskKey string) {
+// reveal shows a task or a session in the main window, opening its project if needed.
+func (s *Service) reveal(project, taskKey string, session int64) {
 	s.showProject(project)
-	s.windows.open(Selection{TaskKey: taskKey})
+	s.windows.open(Selection{TaskKey: taskKey, Session: session})
 }
 
 func (s *Service) showProject(path string) {

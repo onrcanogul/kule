@@ -162,6 +162,8 @@ CREATE TABLE sessions (
   listed        INTEGER NOT NULL DEFAULT 0,        -- agent'ın kendi listesinde: 1 var, 0 bilinmiyor, -1 arşivli
   shelf         INTEGER NOT NULL DEFAULT 0,        -- 1 süren, -1 eski, 0 kendiliğinden
   note          TEXT NOT NULL DEFAULT '',          -- kullanıcının notu
+  outcome       TEXT NOT NULL DEFAULT '',          -- son tur nasıl bitti: asks, waits, done; çalışırken boş
+  outcome_text  TEXT NOT NULL DEFAULT '',          -- bunun okunduğu cümle
   UNIQUE (agent, agent_session)
 );
 CREATE INDEX sessions_task ON sessions(task_id, id);
@@ -353,6 +355,12 @@ export interface UnmatchedSession {
   step?: string;
   lastMessage?: string;
   request?: SessionRequest; // the oldest open one
+  outcome?: Outcome; // how its last turn ended; missing while it works
+}
+
+export interface Outcome {
+  kind: 'asks' | 'waits' | 'done'; // the user has to answer, something else has to happen first, finished
+  text: string; // the agent's words it was read from
 }
 
 export interface SessionRequest {
@@ -387,6 +395,8 @@ export interface SessionDetail {
   promptAt?: string;
   reply?: string;
   replyAt?: string;
+  recap?: string; // its own summary of the last turn
+  ask?: string; // the question it marked as open for the user
   activity?: string;
   steps: SessionStep[];
 }
@@ -408,6 +418,7 @@ setMaxParallel(n: number): Promise<void>
 setAutoAdvance(on: boolean): Promise<void>
 answerSession(permission: number, allow: boolean): Promise<void>   // plan dışı oturumun isteği
 setApproval(mode: ApprovalMode): Promise<void>
+showSession(id: number): Promise<void>                           // ana pencerede
 setRunState(state: 'running' | 'paused'): Promise<void>
 getTaskEvents(taskKey: string, limit: number): Promise<TaskEvent[]>
 getTaskText(taskKey: string, kind: 'diff' | 'log'): Promise<string>   // salt okunur görüntüleyici

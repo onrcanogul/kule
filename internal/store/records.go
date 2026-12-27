@@ -69,10 +69,11 @@ type Session struct {
 	Title        string
 	Status       state.Status // see state.Watch
 	Reason       string
-	SeenAt       time.Time // last event
-	Shelf        int       // where the user put it: 1 current, -1 old, 0 undecided
-	Note         string    // the user's own
-	Listed       bool      // in the agent's own session list
+	SeenAt       time.Time     // last event
+	Shelf        int           // where the user put it: 1 current, -1 old, 0 undecided
+	Note         string        // the user's own
+	Outcome      state.Outcome // of the last turn
+	Listed       bool          // in the agent's own session list
 }
 
 type EventRow struct {
@@ -493,11 +494,11 @@ func (s *Store) UnprocessedRaw() ([]EventRow, error) {
 
 // --- sessions ---
 
-const sessionColumns = `id, COALESCE(task_id, 0), agent, agent_session, cwd, tmux_name, started_at, ended_at, title, status, reason, seen_at, shelf, note, listed = 1`
+const sessionColumns = `id, COALESCE(task_id, 0), agent, agent_session, cwd, tmux_name, started_at, ended_at, title, status, reason, seen_at, shelf, note, outcome, outcome_text, listed = 1`
 
 func scanSession(row interface{ Scan(...any) error }, x *Session) error {
 	return row.Scan(&x.ID, &x.TaskID, &x.Agent, &x.AgentSession, &x.Cwd, &x.TmuxName, stamp{&x.StartedAt}, stamp{&x.EndedAt},
-		&x.Title, &x.Status, &x.Reason, stamp{&x.SeenAt}, &x.Shelf, &x.Note, &x.Listed)
+		&x.Title, &x.Status, &x.Reason, stamp{&x.SeenAt}, &x.Shelf, &x.Note, &x.Outcome.Kind, &x.Outcome.Text, &x.Listed)
 }
 
 // FindSession looks a session up by the agent's own id.
@@ -534,6 +535,21 @@ func (s *Store) SaveSession(x Session) (Session, error) {
 // old ones (-1) until it works again.
 func (s *Store) ShelveSession(id int64, shelf int) error {
 	return s.exec(`UPDATE sessions SET shelf = ? WHERE id = ?`, shelf, id)
+}
+
+// SetOutcome records how a session's last turn ended. It reports whether that
+// is news.
+func (s *Store) SetOutcome(id int64, o state.Outcome) (bool, error) {
+	var n int64
+	err := s.write(func(tx *sql.Tx) error {
+		res, err := tx.Exec(`UPDATE sessions SET outcome = ?, outcome_text = ? WHERE id = ? AND (outcome <> ? OR outcome_text <> ?)`,
+			o.Kind, o.Text, id, o.Kind, o.Text)
+		if err == nil {
+			n, err = res.RowsAffected()
+		}
+		return err
+	})
+	return n == 1, err
 }
 
 func (s *Store) NoteSession(id int64, note string) error {

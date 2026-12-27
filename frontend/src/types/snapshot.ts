@@ -139,6 +139,12 @@ export interface UnmatchedSession {
   step?: string;
   lastMessage?: string;
   request?: SessionRequest; // the oldest open one
+  outcome?: Outcome; // how its last turn ended; missing while it works
+}
+
+export interface Outcome {
+  kind: 'asks' | 'waits' | 'done'; // the user has to answer, something else has to happen first, finished
+  text: string; // the agent's words it was read from
 }
 
 export interface SessionRequest {
@@ -173,6 +179,8 @@ export interface SessionDetail {
   promptAt?: string;
   reply?: string;
   replyAt?: string;
+  recap?: string; // its own summary of the last turn
+  ask?: string; // the question it marked as open for the user
   activity?: string;
   steps: SessionStep[];
 }

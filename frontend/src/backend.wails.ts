@@ -8,7 +8,7 @@ const call = <T>(method: string, ...args: unknown[]): Promise<T> => Call.ByName(
 export const wailsBackend: Backend = {
   getSnapshot: () => call('GetSnapshot'),
   onSnapshot: (fn) => Events.On('snapshot:changed', (ev: { data: PlanSnapshot }) => fn(ev.data)),
-  onSelect: (fn) => Events.On('task:selected', (ev: { data: { taskKey: string; action?: ActionId } }) => fn(ev.data.taskKey, ev.data.action)),
+  onSelect: (fn) => Events.On('task:selected', (ev: { data: { taskKey: string; action?: ActionId; session?: number } }) => fn(ev.data.taskKey, ev.data.action, ev.data.session)),
   act: (key, action, permission = 0) => call('Act', key, action, permission),
   getTaskText: (key, kind) => call('GetTaskText', key, kind),
   getTaskEvents: (key, limit) => call('GetTaskEvents', key, limit),
@@ -33,5 +33,6 @@ export const wailsBackend: Backend = {
   linkKulectl: () => call('LinkKulectl'),
   tryNextPort: () => call('TryNextPort'),
   showMain: (key, action) => call('ShowMain', key, action ?? ''),
+  showSession: (id) => call('ShowSession', id),
   fitMenu: (height) => call('FitMenu', height),
 };

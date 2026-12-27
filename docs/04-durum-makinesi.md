@@ -144,7 +144,7 @@ Bir hook olayı geldiğinde hangi göreve ait olduğu şu sırayla bulunur:
 1. Agent oturum kimliği daha önce bir görevle eşlenmişse o görev.
 2. Olaydaki `cwd`, bir görevin worktree yolunun içindeyse o görev.
 3. `X-Kule-Task` başlığı (hook komutu `KULE_TASK_ID` ortam değişkeninden okur). Son sırada, çünkü Codex'in ortak sunucusunda başka bir oturumun değeri görünebilir (`docs/05`).
-4. Hiçbiri tutmazsa olay görevsiz kaydedilir ve arayüzde "plan dışı oturum" olarak adı ve durumuyla görünür (`state.Watch`: çalışıyor, izin bekliyor, boşta).
+4. Hiçbiri tutmazsa olay görevsiz kaydedilir ve arayüzde "plan dışı oturum" olarak adı ve durumuyla görünür (`state.Watch`: çalışıyor, izin bekliyor, boşta). Boştaki oturumun bitip bitmediğini `state.Judge` söyler (`docs/05`).
 
 ## Yeniden oynatma
 
