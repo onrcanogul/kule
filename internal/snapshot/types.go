@@ -33,6 +33,8 @@ type PlanSnapshot struct {
 	Plan        Plan               `json:"plan"`
 	Draft       *Draft             `json:"draft,omitempty"`
 	Manager     *Manager           `json:"manager,omitempty"`
+	Decisions   []Decision         `json:"decisions"` // oldest first
+	WorkSheet   WorkSheet          `json:"workSheet"`
 	Phases      []PhaseView        `json:"phases"`
 	Attention   []string           `json:"attention"`
 	Agents      []AgentView        `json:"agents"`
@@ -107,6 +109,44 @@ type Relay struct {
 	Status      string `json:"status"`
 	Auto        bool   `json:"auto"`
 	At          string `json:"at"`
+}
+
+// Decision was made by the manager or the user. It stays in the list when it no
+// longer holds.
+type Decision struct {
+	ID         int64          `json:"id"`
+	Text       string         `json:"text"`
+	Why        string         `json:"why,omitempty"`
+	By         DecisionBy     `json:"by"`
+	Status     DecisionStatus `json:"status"`
+	At         string         `json:"at"`
+	ReplacedBy int64          `json:"replacedBy,omitempty"` // the id of the one that changed it
+}
+
+type DecisionBy string
+
+const (
+	ByManager DecisionBy = "manager"
+	ByUser    DecisionBy = "user"
+)
+
+type DecisionStatus string
+
+const (
+	DecisionHolds     DecisionStatus = "holds"
+	DecisionChanged   DecisionStatus = "changed"
+	DecisionTakenBack DecisionStatus = "takenBack"
+)
+
+// WorkSheet is the Excel file that says what is done and what is left.
+type WorkSheet struct {
+	Name  string   `json:"name,omitempty"` // empty while none is connected
+	Own   bool     `json:"own"`            // made by kule, which keeps it up to date
+	Open  int      `json:"open"`
+	Total int      `json:"total"`
+	At    string   `json:"at,omitempty"` // when it was last changed
+	Error string   `json:"error,omitempty"`
+	Found []string `json:"found"` // files that could be connected
 }
 
 // Conversation can be chosen as the manager.

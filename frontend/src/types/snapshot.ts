@@ -24,6 +24,8 @@ export interface PlanSnapshot {
   plan: PlanView;
   draft?: PlanDraft;
   manager?: Manager;
+  decisions: Decision[]; // oldest first
+  workSheet: WorkSheet;
   phases: PhaseView[];
   attention: string[];
   agents: AgentView[];
@@ -62,6 +64,28 @@ export interface Relay {
   status: 'proposed' | 'queued' | 'done' | 'dropped' | 'replaced';
   auto: boolean;
   at: string;
+}
+
+// Made by the manager or the user. It stays in the list when it no longer holds.
+export interface Decision {
+  id: number;
+  text: string;
+  why?: string;
+  by: 'manager' | 'user';
+  status: 'holds' | 'changed' | 'takenBack';
+  at: string;
+  replacedBy?: number; // the id of the one that changed it
+}
+
+// The Excel file that says what is done and what is left.
+export interface WorkSheet {
+  name?: string; // empty while none is connected
+  own: boolean; // made by kule, which keeps it up to date
+  open: number;
+  total: number;
+  at?: string; // when it was last changed
+  error?: string;
+  found: string[]; // files that could be connected
 }
 
 // A conversation that can be chosen as the manager.

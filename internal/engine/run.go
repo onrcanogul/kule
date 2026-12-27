@@ -345,6 +345,7 @@ func (e *Engine) reconcile() {
 	if err := e.findDead(); err != nil && e.ctx.Err() == nil {
 		e.log.Error("sessions", "error", err)
 	}
+	e.keepSheets()
 }
 
 func (e *Engine) findDead() error {

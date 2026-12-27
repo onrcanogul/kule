@@ -74,6 +74,16 @@ func (s *Service) ManagerQuestion() (string, error)    { return s.engine.Manager
 func (s *Service) OpenManagerChat() error              { return s.engine.OpenManagerChat() }
 func (s *Service) TakeManagerAnswer(text string) error { return s.engine.TakeManagerAnswer(text) }
 
+// The decisions of the open project, and the Excel file with its work.
+func (s *Service) AddDecision(text string) error { return s.engine.AddDecision(text) }
+func (s *Service) TakeBackDecision(id int64, back bool) error {
+	return s.engine.TakeBackDecision(id, back)
+}
+func (s *Service) DecisionsFile() (string, error) { return s.engine.DecisionsFile() }
+func (s *Service) UseWorkSheet(name string) error { return s.engine.UseWorkSheet(name) }
+func (s *Service) DropWorkSheet() error           { return s.engine.DropWorkSheet() }
+func (s *Service) OpenWorkSheet() error           { return s.engine.OpenWorkSheet() }
+
 // AnswerRelay decides about a message of the manager: "send", "drop" or "taken".
 func (s *Service) AnswerRelay(id int64, answer string) error { return s.engine.AnswerRelay(id, answer) }
 

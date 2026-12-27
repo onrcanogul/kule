@@ -50,6 +50,15 @@ export interface Backend {
   managerQuestion(): Promise<string>;
   openManagerChat(): Promise<void>;
   takeManagerAnswer(text: string): Promise<void>;
+  addDecision(text: string): Promise<void>;
+  // takeBackDecision with back false lets the decision hold again.
+  takeBackDecision(id: number, back: boolean): Promise<void>;
+  decisionsFile(): Promise<string>;
+  // useWorkSheet connects an Excel file of the project; without a name kule
+  // makes one.
+  useWorkSheet(name: string): Promise<void>;
+  dropWorkSheet(): Promise<void>;
+  openWorkSheet(): Promise<void>;
   copy(text: string): Promise<void>;
   paste(): Promise<string>;
   getSessionDetail(id: number): Promise<SessionDetail>;

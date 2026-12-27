@@ -8,6 +8,7 @@ import { ManagerInbox, ManagerPane } from '../components/ManagerPane';
 import { HelpPane } from '../components/HelpPane';
 import { PlanPane } from '../components/PlanPane';
 import { ProblemPane } from '../components/ProblemPane';
+import { DecisionsPane, WorkSheetPane } from '../components/RecordPane';
 import { ProgressPane } from '../components/ProgressPane';
 import { ProjectMenu } from '../components/ProjectMenu';
 import { SessionDetailPane } from '../components/SessionDetailPane';
@@ -85,6 +86,8 @@ export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date 
           </main>
           <div className="column">
             <ManagerPane snapshot={snapshot} store={store} now={now} />
+            {(snapshot.manager || snapshot.workSheet.name) && <WorkSheetPane snapshot={snapshot} store={store} now={now} />}
+            {(snapshot.manager || snapshot.decisions.length > 0) && <DecisionsPane snapshot={snapshot} store={store} now={now} />}
             <ApprovalPane {...common} />
             {session ? <SessionDetailPane key={session.id} session={session} store={store} now={now} /> : snapshot.unmatchedSessions.length > 0 && <p className="pane-note">{t('session.choose')}</p>}
           </div>

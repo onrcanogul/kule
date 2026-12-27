@@ -36,6 +36,8 @@ task build && open bin/kule.app
 
 Optional: let a manager direct your sessions. `connect a manager` picks one of your Codex conversations, starts a new one, or uses a chat on chatgpt.com. When a session finishes, kule asks it what comes next and passes the answer on, after you approve it or on its own. chatgpt.com does not let programs write into a chat, so there you paste the question and copy the answer yourself, one button each. This needs the ChatGPT app or Codex, signed in; the last messages of your sessions go to OpenAI and use your allowance there. Claude Code has to be connected again if you connected it with an older kule.
 
+With a manager, two things keep the project's memory: the **decisions** log, and a **work sheet**, an Excel file in the project with what is done and what is left. Connect one your sessions already keep (kule only reads it) or let kule make one and write into it. The manager gets both before it decides.
+
 To run a plan as well:
 
 5. **Press `new plan` and say what you want done.** Claude looks through the project and splits it into tasks with check commands. You can ask for changes; nothing is written or started until you approve. This uses your Claude account.

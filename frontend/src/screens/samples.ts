@@ -79,6 +79,13 @@ export const samples: Record<string, PlanSnapshot> = {
       { ...session, id: 3, title: 'log cleanup', outcome: { kind: 'done', text: 'Old logs are removed after 14 days.' } },
       { ...session, id: 4, title: 'load test', agent: 'codex', outcome: { kind: 'done', text: 'The run is over.' } },
     ],
+    decisions: [
+      { id: 1, text: 'The invoices come before the stock report.', why: 'The accountant needs them in January.', by: 'manager', status: 'changed', replacedBy: 3, at: '2026-12-26T09:00:00Z' },
+      { id: 2, text: 'No new payment provider this year.', by: 'user', status: 'holds', at: '2026-12-26T10:00:00Z' },
+      { id: 3, text: 'The invoices and the stock report go on at the same time.', why: 'They touch different tables.', by: 'manager', status: 'holds', at: '2026-12-27T10:12:20Z' },
+      { id: 4, text: 'The audit log is kept for a year.', by: 'user', status: 'takenBack', at: '2026-12-27T10:20:00Z' },
+    ],
+    workSheet: { name: 'shop-api_work_sheet.xlsx', own: true, open: 9, total: 31, at: '2026-12-27T10:52:00Z', found: [] },
     manager: {
       name: 'shop roadmap', web: false, unasked: 0, copied: false, auto: false, listening: false, askedAt: '2026-12-27T11:03:00Z',
       relays: [

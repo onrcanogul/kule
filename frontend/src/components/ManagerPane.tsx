@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { t } from '../i18n';
+import { useBusy } from '../lib/busy';
 import { findSession, proposals, toCarry } from '../lib/sessions';
 import { visible } from '../lib/text';
 import { clock, duration } from '../lib/time';
@@ -225,14 +226,4 @@ function Connected({ manager, store, now }: { manager: Manager; store: Store; no
       </form>
     </>
   );
-}
-
-// useBusy runs one thing at a time and shows its error in the status bar.
-function useBusy(store: Store): [boolean, (work: Promise<unknown>) => Promise<void>] {
-  const [busy, setBusy] = useState(false);
-  return [busy, async (work) => {
-    setBusy(true);
-    await store.run(work);
-    setBusy(false);
-  }];
 }

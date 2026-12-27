@@ -86,6 +86,10 @@ Version 2. Scheduler and session manager:
 - For each task, opens a git worktree (`<project>/.kule/worktrees/<task>`), starts a tmux session and runs the agent inside it.
 - Runs the check command and keeps its output.
 
+### work sheet (`internal/worksheet`)
+
+Reads the tables of an Excel file that have an id and a status column, in English or Turkish, and keeps the file kule makes itself (K-44). It finds a row by its id, or by its title for a new one, and leaves every other cell alone. A write goes to a new file that then takes the place of the old one; it is put off while Excel has the file open or when the file changed meanwhile. The engine tries again every 15 seconds.
+
 ### snapshot (`internal/snapshot`)
 
 Produces from the database the single data shape the interface needs: `PlanSnapshot`. The interface queries nothing else.
@@ -135,7 +139,8 @@ kule/
 │   ├── snapshot/
 │   ├── state/
 │   ├── store/
-│   └── version/         # version set by a build flag
+│   ├── version/         # version set by a build flag
+│   └── worksheet/       # the Excel file with the work of a project
 ├── frontend/
 │   ├── embed.go         # embeds the dist/ folder into the binary
 │   ├── src/
@@ -173,7 +178,7 @@ kule/
 
 ## Security notes
 
-- The manager (K-39) sends the last message of the sessions, their names and the user's notes to OpenAI through the user's own Codex. Nothing is sent before a manager is connected; the window says so in that form. Its messages reach a session as instructions, so they wait for the user's approval by default.
+- The manager (K-39) sends the last message of the sessions, their names and the user's notes to OpenAI through the user's own Codex. With a work sheet, its rows go there too, and so do the decisions. Nothing is sent before a manager is connected; the window says so in that form. Its messages reach a session as instructions, so they wait for the user's approval by default.
 - The collector listens on loopback only and requires a token; a page in the browser or another local process must not be able to inject events.
 - Hook payloads contain prompts and commands; the database and the logs stay in the user's home directory with `0600` / `0700` permissions.
 - Kule makes a backup before it changes an agent's settings file, and removes only the entries it added itself.

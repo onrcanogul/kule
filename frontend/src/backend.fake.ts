@@ -51,6 +51,12 @@ export function createFakeBackend(initial: PlanSnapshot, log: (...args: unknown[
     managerQuestion: async () => 'what comes next?',
     openManagerChat: note('openManagerChat'),
     takeManagerAnswer: note('takeManagerAnswer'),
+    addDecision: note('addDecision'),
+    takeBackDecision: note('takeBackDecision'),
+    decisionsFile: async () => '# decisions',
+    useWorkSheet: note('useWorkSheet'),
+    dropWorkSheet: note('dropWorkSheet'),
+    openWorkSheet: note('openWorkSheet'),
     copy: note('copy'),
     paste: async () => '{}',
     getSessionDetail: async () => ({

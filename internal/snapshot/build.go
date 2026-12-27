@@ -177,7 +177,7 @@ func unmatched(sessions []store.Session, asking map[int64]store.Permission, now 
 // Empty is the snapshot shown before any plan is loaded. Lists are never null.
 func Empty(now time.Time) PlanSnapshot {
 	return PlanSnapshot{
-		Projects: []Project{}, Phases: []PhaseView{}, Attention: []string{}, Agents: []AgentView{},
+		Projects: []Project{}, Phases: []PhaseView{}, Attention: []string{}, Decisions: []Decision{}, WorkSheet: WorkSheet{Found: []string{}}, Agents: []AgentView{},
 		Environment: Environment{Hooks: map[string]HookStatus{}},
 		Language:    i18n.Current(),
 		Approvals:   Approvals{Mode: string(approval.Ask), Recent: []Answered{}},

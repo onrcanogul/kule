@@ -15,6 +15,7 @@ type Manager struct {
 	AskedAt   time.Time
 	Link      string    // of a chat the user carries the messages to; else empty
 	CopiedAt  time.Time // when that chat's question was last handed out
+	Told      string    // what it has seen of the work sheet, see ManagerTold
 }
 
 // Kinds of a relay.
@@ -50,8 +51,8 @@ type Relay struct {
 // Manager returns ErrNotFound for a project that has none.
 func (s *Store) Manager(projectID int64) (Manager, error) {
 	var m Manager
-	return m, one(s.db.QueryRow(`SELECT project_id, thread, name, auto, asked_at, link, copied_at FROM managers WHERE project_id = ?`, projectID).
-		Scan(&m.ProjectID, &m.Thread, &m.Name, &m.Auto, stamp{&m.AskedAt}, &m.Link, stamp{&m.CopiedAt}))
+	return m, one(s.db.QueryRow(`SELECT project_id, thread, name, auto, asked_at, link, copied_at, told FROM managers WHERE project_id = ?`, projectID).
+		Scan(&m.ProjectID, &m.Thread, &m.Name, &m.Auto, stamp{&m.AskedAt}, &m.Link, stamp{&m.CopiedAt}, &m.Told))
 }
 
 // SetManager connects a manager. What was said with an earlier one is settled.
@@ -61,7 +62,7 @@ func (s *Store) SetManager(m Manager, now time.Time) error {
 			return err
 		}
 		_, err := tx.Exec(`INSERT INTO managers (project_id, thread, name, link) VALUES (?, ?, ?, ?)
-			ON CONFLICT (project_id) DO UPDATE SET thread = excluded.thread, name = excluded.name, link = excluded.link, auto = 0, asked_at = NULL, copied_at = NULL`, m.ProjectID, m.Thread, m.Name, m.Link)
+			ON CONFLICT (project_id) DO UPDATE SET thread = excluded.thread, name = excluded.name, link = excluded.link, auto = 0, asked_at = NULL, copied_at = NULL, told = ''`, m.ProjectID, m.Thread, m.Name, m.Link)
 		return err
 	})
 }
