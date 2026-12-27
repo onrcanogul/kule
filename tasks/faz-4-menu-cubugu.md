@@ -42,7 +42,7 @@ Karşılaştırma görüntüsü: `design/menu-cubugu.png`. Kaynak: `design/kayna
 - **Not:** Metin ve bastırma kuralı `internal/engine/notice.go` içinde, sahte saatle test edildi. Bildirim servisi paketlenmiş uygulamada hatasız açılıyor; sistem izin sorusu ve bildirime tıklama elle denenmedi (izin kullanıcıya ait).
 
 ### 4c · Sessizlik tespiti
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 3e, 4a
 - **Dal:** `task/4c-stale`
 - **Oku:** `docs/04-durum-makinesi.md` (`stale` bayrağı), `docs/06-arayuz.md` (durum gösterimi)
@@ -57,4 +57,4 @@ Karşılaştırma görüntüsü: `design/menu-cubugu.png`. Kaynak: `design/kayna
   - `waiting`, `review`, `failed` görevler sessiz sayılmaz (zaten senden bekliyorlar).
   - Biçimlendirici sınır değerleriyle test edilmiştir (59 sn, 60 sn, 59 dk, 60 dk, dünden kalan).
 - **Doğrula:** `go test ./internal/... && (cd frontend && npm test -- --run)`
-- **Not:**
+- **Not:** Zamanlayıcı ve tek seferlik bildirim 4b ile aynı commit'te (`checkSilence`); bayrak, halka rengi ve süre biçimlendirici 1d ve 2b'de yapılmıştı, sınır değerleri `lib/time.test.ts` içinde. Açılışta zaten sessiz olan görevler için bildirim gitmez.
