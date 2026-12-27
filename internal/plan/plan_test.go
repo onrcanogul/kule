@@ -149,3 +149,13 @@ func TestFindWalksUp(t *testing.T) {
 		t.Fatalf("Find = %q, %v", got, err)
 	}
 }
+
+func TestExampleIsValid(t *testing.T) {
+	p, err := Parse("kule.yaml", Example)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Phases) != 2 || len(p.Tasks()) != 3 {
+		t.Errorf("%d phases, %d tasks", len(p.Phases), len(p.Tasks()))
+	}
+}

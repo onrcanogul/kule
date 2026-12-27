@@ -2,6 +2,7 @@ package plan
 
 import (
 	"crypto/sha256"
+	_ "embed"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -23,6 +24,11 @@ const MaxParallelLimit = 8
 
 // KnownAgents lists the agents a task may name.
 var KnownAgents = []string{"claude", "codex"}
+
+// Example is the commented plan offered to a project that has none.
+//
+//go:embed example.yaml
+var Example []byte
 
 type Plan struct {
 	Name        string

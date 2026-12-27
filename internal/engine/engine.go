@@ -212,6 +212,9 @@ func (e *Engine) Snapshot() (snapshot.PlanSnapshot, error) {
 		if snap, err = snapshot.Build(e.store, planID, e.now(), cfg.StaleAfter); err != nil {
 			return snap, err
 		}
+		if snap.Plan.PendingCommands, err = e.pendingCommands(planID); err != nil {
+			return snap, err
+		}
 	}
 	projects, err := e.store.Projects()
 	if err != nil {

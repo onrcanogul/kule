@@ -147,6 +147,28 @@ func (e *Engine) AddProject(dir string) error {
 	return e.load(p)
 }
 
+// CreatePlan writes the commented example plan into the open project.
+func (e *Engine) CreatePlan() error {
+	e.mu.Lock()
+	p := e.project
+	e.mu.Unlock()
+	if p.ID == 0 {
+		return errors.New("açık proje yok")
+	}
+	f, err := os.OpenFile(filepath.Join(p.Path, planName), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if errors.Is(err, os.ErrExist) {
+		return e.load(p) // someone was faster; show theirs
+	}
+	if err != nil {
+		return fmt.Errorf("örnek plan yazılamadı: %w", err)
+	}
+	_, err = f.Write(plan.Example)
+	if err := errors.Join(err, f.Close()); err != nil {
+		return fmt.Errorf("örnek plan yazılamadı: %w", err)
+	}
+	return e.load(p)
+}
+
 // EditPlan opens the project's plan file in the user's editor.
 func (e *Engine) EditPlan() error {
 	e.mu.Lock()

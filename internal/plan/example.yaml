@@ -1,0 +1,39 @@
+# kule planı. Fazlar yan yana ilerler; bir fazın içindeki görevler sırayla.
+# Dosyayı kaydettiğinde kule planı kendiliğinden yeniden okur.
+version: 1
+name: ilk plan
+
+settings:
+  max_parallel: 2        # aynı anda çalışan agent sayısı
+  auto_advance: true     # biten görevin ardındakini kendiliğinden başlat
+  auto_verify: true      # agent "bitirdim" deyince kontrolü çalıştır
+
+defaults:
+  agent: claude          # claude ya da codex
+
+phases:
+  - id: 1
+    name: hazırlık
+    tasks:
+      - id: 1a                       # kısa kimlik: ekranda ve dal adında görünür
+        title: Projeyi tanı
+        prompt: |                    # agent'a verilecek görev; ne kadar açıksa o kadar iyi
+          Bu depoyu incele. Kök dizinde NOTLAR.md dosyasına projenin ne yaptığını,
+          nasıl çalıştırıldığını ve testlerin nasıl koşulduğunu yaz.
+        verify: test -s NOTLAR.md    # 0 ile çıkarsa görev biter; yazmazsan kontrolü sen yaparsın
+
+  - id: 2
+    name: ilk değişiklik
+    tasks:
+      - id: 2a
+        title: Eksik bir test yaz
+        needs: [1a]                  # başka fazdaki görevi bekler
+        prompt: |
+          NOTLAR.md dosyasını oku. Testi olmayan küçük bir işlev seç ve ona test yaz.
+          Var olan davranışı değiştirme.
+      - id: 2b                       # needs yazılmazsa aynı fazdaki önceki görevi bekler
+        title: Testi gözden geçir
+        agent: codex                 # bu görevi başka bir agent yapsın
+        prompt: |
+          Bu daldaki son değişikliği gözden geçir. Gereksiz ya da kırılgan bir şey
+          varsa sadeleştir.

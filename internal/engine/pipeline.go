@@ -179,7 +179,11 @@ func (e *Engine) refine(ev state.Event, session store.Session, task store.Task) 
 		if err != nil {
 			return ev, err
 		}
-		ev.Verify = plan.AutoVerify && task.VerifyCmd != ""
+		pending, err := e.pendingCommands(task.PlanID)
+		if err != nil {
+			return ev, err
+		}
+		ev.Verify = plan.AutoVerify && task.VerifyCmd != "" && len(pending) == 0
 	case state.SessionEnded, state.TurnCompleted:
 		// A replaced session says goodbye after its successor has started.
 		latest, err := e.store.LatestSession(task.ID)

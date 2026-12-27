@@ -3,7 +3,7 @@
 Amaç: başkasının da kurup kullanabileceği hale getirmek. 7a ve 7c sürüm 1 ile birlikte de çıkarılabilir.
 
 ### 7a · Proje ekleme
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 2d, 1a
 - **Dal:** `task/7a-projects`
 - **Oku:** `docs/06-arayuz.md` (üst satır, kenar durumları), `docs/03-veri-modeli.md` (bölüm 1)
@@ -17,7 +17,7 @@ Amaç: başkasının da kurup kullanabileceği hale getirmek. 7a ve 7c sürüm 1
   - İki proje arasında geçişte her birinin plan durumu korunur.
   - Proje klasörü taşınmış ya da silinmişse anlaşılır hata ve `kaldır` seçeneği.
 - **Doğrula:** `go test ./internal/... && (cd frontend && npm test -- --run && npm run build)`
-- **Not:**
+- **Not:** Onay plan bazında ve komutların özetiyle tutulur; komut değişince yeniden sorulur. Onaysız planda yalnızca kontroller değil görev başlatma da kapalıdır, çünkü görev metinleri de aynı dosyadan gelir. Klasör seçici penceresi elle denenmedi (sistem penceresi).
 
 ### 7b · İlk kurulum
 - **Durum:** bekliyor

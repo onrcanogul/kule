@@ -40,7 +40,11 @@ export const tr = {
   'top.searchLabel': 'ara',
   'top.online': 'bağlantı açık',
   'top.offline': 'bağlantı yok',
-  'top.projects': 'proje değiştir',
+  'top.projects': 'proje değiştir, açık olan: {name}',
+  'top.noProject': 'proje yok',
+  'projects.add': 'proje ekle',
+  'projects.remove': '{name} projesini kaldır',
+  'projects.removeNote': 'yalnızca listeden çıkar, dosyalara dokunulmaz.',
 
   // plan pane
   'plan.title': 'plan',
@@ -209,6 +213,11 @@ export const tr = {
   'problem.removeProject': 'listeden kaldır',
   'problem.createPlan': 'örnek plan oluştur',
   'problem.openFile': 'dosyayı aç',
+
+  // trust
+  'trust.title': 'komutları onayla',
+  'trust.text': 'bu plan aşağıdaki kontrol komutlarını bilgisayarında çalıştıracak. sen onaylamadan hiçbir görev başlamaz. komutlar değişirse yeniden sorulur.',
+  'trust.approve': 'okudum, onayla',
 
   // viewer
   'viewer.diff': '{key} · diff',

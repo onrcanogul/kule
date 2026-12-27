@@ -272,3 +272,39 @@ test('changing the agent says that the plan file stays as it is', async () => {
   await user.keyboard('t');
   expect(await screen.findByText(/1c artık codex ile başlayacak/)).toBeTruthy();
 });
+
+const twoProjects: PlanSnapshot = { ...base, projects: [{ name: 'blog', path: '/w/blog' }, base.project] };
+
+test('the project menu switches, adds and removes', async () => {
+  const calls = { openProject: vi.fn(async () => {}), addProject: vi.fn(async () => {}), removeProject: vi.fn(async () => {}) };
+  const { user, store } = await open(twoProjects, calls);
+  const trigger = screen.getByRole('button', { name: /proje değiştir/ });
+  await user.click(trigger);
+  await user.click(screen.getByText('blog'));
+  expect(calls.openProject).toHaveBeenCalledExactlyOnceWith('/w/blog');
+  expect(screen.queryByText('proje ekle')).toBeNull();
+  await user.click(trigger);
+  await user.click(screen.getByText('proje ekle'));
+  expect(calls.addProject).toHaveBeenCalledOnce();
+  await user.click(trigger);
+  await user.click(screen.getByText('shop-api projesini kaldır'));
+  expect(calls.removeProject).toHaveBeenCalledExactlyOnceWith(base.project.path);
+  // Keys inside the menu never reach the window's shortcuts.
+  const before = store.getState().selected;
+  await user.click(trigger);
+  await user.keyboard('jt{ArrowDown}');
+  expect(document.activeElement).toBe(screen.getByText('shop-api', { selector: '.menu-item .cut' }).closest('button'));
+  expect(store.getState().selected).toBe(before);
+  await user.keyboard('{Escape}');
+  expect(document.activeElement).toBe(trigger);
+  await user.click(trigger);
+  await user.click(document.body);
+  expect(screen.queryByText('proje ekle')).toBeNull();
+});
+
+test('check commands are shown and approved as shown', async () => {
+  const trustCommands = vi.fn(async () => {});
+  const { user } = await open(samples.untrusted, { trustCommands });
+  await user.click(screen.getByText('okudum, onayla'));
+  expect(trustCommands).toHaveBeenCalledExactlyOnceWith(samples.untrusted.plan.pendingCommands);
+});

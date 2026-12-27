@@ -174,4 +174,4 @@ kule/
 - Collector yalnızca loopback'te dinler ve belirteç ister; tarayıcıdaki bir sayfa ya da başka bir yerel süreç olay enjekte edememeli.
 - Hook yükleri prompt ve komut içerir; veritabanı ve loglar kullanıcının ev dizininde, `0600` / `0700` izinlerle durur.
 - Kule, agent ayar dosyalarını değiştirmeden önce yedek alır ve yalnızca kendi eklediği girdileri kaldırır.
-- Plan dosyasındaki `verify` komutu kabukta çalışır. Plan dosyası kullanıcının kendi deposundan gelir; başka birinin deposu açıldığında ilk çalıştırmadan önce komutları gösterip onay iste.
+- Plan dosyasındaki `verify` komutu kabukta çalışır. Plan dosyası başkasının deposundan gelmiş olabilir: komutlar pencerede gösterilir ve kullanıcı onaylayana kadar o planda hiçbir görev başlamaz, hiçbir kontrol çalışmaz. Komutlardan biri değişirse (örneğin `git pull` sonrası) onay yeniden istenir; onay `plans.trusted_hash` içinde durur.

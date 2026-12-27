@@ -14,7 +14,8 @@ export interface Backend {
   setRunState(state: Exclude<RunState, 'idle'>): Promise<void>;
   editPlan(): Promise<void>;
   createPlan(): Promise<void>;
-  trustCommands(): Promise<void>;
+  // trustCommands approves exactly the commands the user was shown.
+  trustCommands(commands: string[]): Promise<void>;
   addProject(): Promise<void>;
   openProject(path: string): Promise<void>;
   removeProject(path: string): Promise<void>;

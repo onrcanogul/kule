@@ -81,6 +81,11 @@ func start(t *testing.T, planText string) *fixture {
 	if err := f.AddProject(f.repo); err != nil {
 		t.Fatal(err)
 	}
+	if s := f.snap(); s.Problem == nil {
+		if err := f.TrustCommands(s.Plan.PendingCommands); err != nil {
+			t.Fatal(err)
+		}
+	}
 	return f
 }
 

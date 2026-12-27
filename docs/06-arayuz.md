@@ -102,7 +102,7 @@ Yukarıdan aşağı beş bölge:
 
 ### 1. Üst satır
 
-`kule` (700, `--accent`) · `/` · proje adı (düğme: proje değiştirici) · arama girdisi (`/  görev, agent veya dal ara`, `--surface`, `--r-ctl`, yükseklik 40) · sağda bağlantı göstergesi (8px daire + "bağlantı açık" / "bağlantı yok").
+`kule` (700, `--accent`) · `/` · proje adı (düğme: proje listesi, `proje ekle`, `{proje} projesini kaldır`; `esc` ya da dışarı tıklama kapatır) · arama girdisi (`/  görev, agent veya dal ara`, `--surface`, `--r-ctl`, yükseklik 40) · sağda bağlantı göstergesi (8px daire + "bağlantı açık" / "bağlantı yok").
 
 ### 2. Plan paneli
 
@@ -258,6 +258,7 @@ Sistem izni ilk bildirimde istenir. İzin durumu yardım penceresinde (`?`) yaza
 |---|---|
 | Proje yok | Ortada tek panel: `bir proje ekle` düğmesi ve bir cümle açıklama |
 | `kule.yaml` hatalı | Plan paneli yerine hata listesi (dosya:satır + mesaj) ve `dosyayı aç` |
+| Komutlar onaylanmadı | Plan panelinin altında `komutları onayla` paneli: komut listesi, `okudum, onayla`, `dosyayı aç` |
 | Plan başlamadı | Tüm kartlar kesikli; plan panelinde birincil `planı başlat` |
 | Hepsi bitti | Sıra sende paneli: `plan tamamlandı. {n} görev, {süre}.` |
 | Hook'lar kurulu değil | Üst satırın altında şerit: `{agent} bağlı değil` + `bağla` |

@@ -45,9 +45,13 @@ func (s *Service) AddProject() error {
 	return s.engine.AddProject(dir)
 }
 
+func (s *Service) CreatePlan() error               { return s.engine.CreatePlan() }
 func (s *Service) EditPlan() error                 { return s.engine.EditPlan() }
 func (s *Service) OpenProject(path string) error   { return s.engine.OpenProject(path) }
 func (s *Service) RemoveProject(path string) error { return s.engine.RemoveProject(path) }
+
+// TrustCommands approves the check commands the user was shown.
+func (s *Service) TrustCommands(shown []string) error { return s.engine.TrustCommands(shown) }
 
 func (s *Service) BindSession(id int64, taskKey string) error {
 	return s.engine.BindSession(id, taskKey)

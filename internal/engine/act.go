@@ -87,6 +87,11 @@ func (e *Engine) Act(key string, action snapshot.ActionID) error {
 		return err
 	}
 	if to, ok := transitions[action]; ok {
+		if action != snapshot.ActionStop && action != snapshot.ActionMarkDone {
+			if err := e.mustBeTrusted(t.PlanID); err != nil {
+				return err
+			}
+		}
 		applied, err := e.emit(t.ID, state.Event{Kind: state.UserAction, Action: to, Summary: string(action)})
 		if err == nil && applied.Effects == nil {
 			return errNotNow // something else happened to the task in between

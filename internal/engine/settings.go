@@ -44,6 +44,11 @@ func (e *Engine) SetRunState(runState string) error {
 	if err != nil {
 		return err
 	}
+	if runState == store.Running {
+		if err := e.mustBeTrusted(row.ID); err != nil {
+			return err
+		}
+	}
 	if err := e.store.SetRunState(row.ID, runState, e.now()); err != nil {
 		return err
 	}

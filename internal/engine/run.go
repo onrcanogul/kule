@@ -48,6 +48,9 @@ func (e *Engine) decide(planID int64) error {
 	if err != nil {
 		return err
 	}
+	if pending, err := e.pendingCommands(planID); err != nil || len(pending) > 0 {
+		return err
+	}
 	tasks, err := e.store.Tasks(planID)
 	if err != nil {
 		return err
@@ -245,6 +248,9 @@ func (e *Engine) verify(t store.Task) {
 func (e *Engine) check(t store.Task) (runner.CheckResult, error) {
 	failed := func(err error) (runner.CheckResult, error) {
 		return runner.CheckResult{ExitCode: -1, Summary: state.OneLine("çalıştırılamadı: "+err.Error(), 200)}, err
+	}
+	if err := e.mustBeTrusted(t.PlanID); err != nil {
+		return failed(err)
 	}
 	r, err := e.runner()
 	if err != nil {

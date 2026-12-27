@@ -5,9 +5,11 @@ import { BoardPane } from '../components/BoardPane';
 import { HelpPane } from '../components/HelpPane';
 import { PlanPane } from '../components/PlanPane';
 import { ProblemPane } from '../components/ProblemPane';
+import { ProjectMenu } from '../components/ProjectMenu';
 import { StatusBar } from '../components/StatusBar';
 import { TaskDetailPane } from '../components/TaskDetailPane';
 import { TopBar } from '../components/TopBar';
+import { TrustPane } from '../components/TrustPane';
 import { ViewerPane } from '../components/ViewerPane';
 import { useKeyboard } from '../keyboard';
 import { selectedTask, useNow, useStore, type Store } from '../store';
@@ -18,8 +20,12 @@ export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date 
   const now = useNow(snapshot, fixedNow);
   const search = useRef<HTMLInputElement>(null);
   useKeyboard(store, search);
+  const shown = useRef<string>(undefined);
   useEffect(() => {
-    document.querySelector(`[data-card="${CSS.escape(ui.selected ?? '')}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // The first selection is kule's own; the window should open at its top.
+    const first = shown.current === undefined;
+    shown.current = ui.selected;
+    if (!first) document.querySelector(`[data-card="${CSS.escape(ui.selected ?? '')}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [ui.selected]);
 
   if (!snapshot) return <main className="window" aria-busy="true" />;
@@ -34,9 +40,10 @@ export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date 
         query={ui.query}
         onSearch={store.search}
         searchRef={search}
-        project={<span className="project-name">{snapshot.project.name}</span>}
+        project={<ProjectMenu snapshot={snapshot} store={store} />}
       />
       {problem ? <ProblemPane snapshot={snapshot} problem={problem} store={store} /> : <PlanPane snapshot={snapshot} store={store} />}
+      {!problem && snapshot.plan.pendingCommands && <TrustPane commands={snapshot.plan.pendingCommands} store={store} />}
       {hasPlan && (
         <div className="columns">
           <main className="column">
