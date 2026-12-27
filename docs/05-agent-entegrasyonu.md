@@ -199,14 +199,15 @@ Bir görev başlatılırken sırayla:
    Kontrol komutu: go test ./internal/stock/...
    ```
 
-4. **Oturum:** `tmux new-session -d -s kule-<plan>-<görev> -c <worktree> -e KULE_TASK_ID=<görev> -e KULE_PLAN_ID=<plan> -- <agent komutu>`.
+4. **Oturum:** `tmux new-session -d -s kule-<plan>-<no>-<görev> -c <worktree> -e KULE_TASK_ID=<görev> -e KULE_PLAN_ID=<plan> -- <agent komutu>`.
+   tmux 3.2 ya da üstü gerekir (`-e`). Komut kabuktan geçmez. `PATH`, kullanıcının oturum kabuğundan alınır; Finder'dan açılan uygulama Homebrew'u göremez.
 5. İlk `SessionStart` olayı geldiğinde agent'ın oturum kimliği göreve bağlanır.
 
 Eylemler:
 
 | Eylem | Ne yapar |
 |---|---|
-| terminale git | Terminal uygulamasında `tmux attach -t kule-<plan>-<görev>` açar |
+| terminale git | Terminal uygulamasında `tmux attach -t kule-<plan>-<no>-<görev>` açar |
 | durdur | `tmux kill-session`; worktree ve dal kalır |
 | tekrar dene | Aynı oturuma `tmux send-keys` ile "kontrol kaldı, çıktı şu: ..." mesajını yollar; oturum kapanmışsa yenisini açar |
 | diff'i aç | `git diff <taban>...<dal>` çıktısını uygulama içinde gösterir |

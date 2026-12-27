@@ -5,7 +5,7 @@ Amaç: kule'nin planı kendisinin yürütmesi. Sürüm 2'nin ilk yarısı.
 Bu faza başlamadan önce `docs/07-kararlar.md` içindeki V-01 (tmux), V-02 (yalnızca macOS) ve V-04 (worktree) varsayılanlarının onaylandığından emin ol.
 
 ### 5a · Worktree ve oturum yöneticisi
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 1b
 - **Dal:** `task/5a-sessions`
 - **Oku:** `docs/05-agent-entegrasyonu.md` (bölüm 4), `docs/02-mimari.md` (yerel dosyalar)
@@ -20,7 +20,7 @@ Bu faza başlamadan önce `docs/07-kararlar.md` içindeki V-01 (tmux), V-02 (yal
   - Kirli bir worktree `Remove` ile silinmez; hata döner.
   - Oturum adı ve dal adı için girdi temizliği test edilmiştir (boşluk, Türkçe karakter, uzun başlık).
 - **Doğrula:** `go test ./internal/runner/... && go test -tags=integration ./internal/runner/...`
-- **Not:**
+- **Not:** Yarıda kalan başlatmayı geri alma (`Undo`) da burada. Oturum mesajı `send-keys` yerine tmux tamponundan yapıştırılır; satır sonu mesajı erken göndermesin. tmux tek komutu 16 KB ile sınırladığı için çok uzun prompt anlaşılır hata verir.
 
 ### 5b · Agent başlatıcılar ve "bitti" bildirimi
 - **Durum:** bekliyor

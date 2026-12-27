@@ -164,7 +164,7 @@ kule/
 └── logs/
 <proje>/
 ├── kule.yaml            # plan (depoya commit edilir)
-└── .kule/               # .gitignore'a eklenir
+└── .kule/               # .git/info/exclude ile yok sayılır
     ├── worktrees/<görev>/
     └── verify/<görev>-<zaman>.log
 ```
