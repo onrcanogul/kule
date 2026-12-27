@@ -5,7 +5,7 @@ Amaç: tasarımın birebir uygulanması. 2a–2c arka uç olmadan, `testdata/sna
 Her görevde ekran görüntüsüyle karşılaştır: `design/ana-pencere.png`. Ölçü ya da renkten emin değilsen `design/kaynak/ana-pencere.dc.html` içindeki satır içi stile bak.
 
 ### 2a · Token'lar ve temel bileşenler
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 0b
 - **Dal:** `task/2a-primitives`
 - **Oku:** `docs/06-arayuz.md` (yön, token'lar, durum gösterimi, panel)
@@ -20,7 +20,7 @@ Her görevde ekran görüntüsüyle karşılaştır: `design/ana-pencere.png`. �
   - Bileşenlerde sabit renk kodu yok, yalnızca token.
   - Tüm düğmeler klavyeyle odaklanır ve odak halkası görünür.
 - **Doğrula:** `cd frontend && npm test -- --run && npm run build`
-- **Not:**
+- **Not:** `Button` dört görünüm taşır: `primary`, `plain`, `outline` (sıra sende satırı), `quiet`.
 
 ### 2b · Ana pencere, örnek veriyle
 - **Durum:** bekliyor

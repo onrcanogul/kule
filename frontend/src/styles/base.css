@@ -1,0 +1,89 @@
+* { box-sizing: border-box; }
+html { background: var(--bg); color-scheme: dark; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--fs);
+  line-height: var(--lh);
+  font-variant-ligatures: none;
+  -webkit-font-smoothing: antialiased;
+  cursor: default;
+}
+h1, h2, h3, p, dl, dd { margin: 0; font-size: inherit; font-weight: inherit; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input::placeholder { color: var(--dim); opacity: 1; }
+.cut { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dim { color: var(--dim); }
+.strong { font-weight: 700; }
+
+.kbd {
+  font: inherit;
+  padding: 1px 7px;
+  border-radius: var(--r-kbd);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+/* Pane: the title sits on the border line. */
+.pane { border: 1px solid var(--border); border-radius: var(--r-pane); padding: 0 8px 8px; min-width: 0; }
+.pane-head { display: flex; justify-content: space-between; margin: -11px 0 2px; }
+.pane-title, .pane-side { margin: 0 6px; padding: 0 8px; background: var(--bg); font-weight: 500; }
+.pane-side { font-weight: 400; color: var(--dim); }
+
+/* Marker: square = the user is expected to act, circle = not. */
+.marker { flex: none; display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--rail); }
+.marker[data-shape='square'] { border: 0; border-radius: var(--r-mark); background: var(--mark); }
+.marker[data-shape='disc'] { border: 0; background: var(--mark); }
+.marker[data-shape='ring'] { border: 2px solid var(--mark); }
+.marker[data-shape='pulse'] { border: 3px solid var(--mark); animation: beat 0.9s ease-in-out infinite alternate; }
+@keyframes beat { from { opacity: 1; } to { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) {
+  .marker[data-shape='pulse'] { animation: none; }
+}
+
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.with-dot { display: inline-flex; align-items: center; gap: 8px; }
+
+.btn {
+  min-height: 40px;
+  padding: 0 16px;
+  background: var(--surface);
+  border: 0;
+  border-radius: var(--r-ctl);
+  white-space: nowrap;
+}
+.btn[data-variant='primary'] { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.btn[data-variant='outline'] { border: 1px solid var(--border); }
+.btn[data-variant='quiet'] { background: none; color: var(--dim); }
+.btn:hover:not(:disabled) { filter: brightness(1.08); }
+.btn:disabled { opacity: 0.6; }
+.btn[data-block='true'] { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; padding: 0 14px; text-align: left; }
+.btn-hint { font-weight: 400; color: var(--dim); }
+.btn[data-variant='primary'] .btn-hint { color: inherit; }
+
+.switch { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 4px; background: none; border: 0; }
+.switch-rail { width: 36px; height: 20px; padding: 2px; border-radius: 10px; background: var(--border-dashed); display: flex; }
+.switch-knob { width: 16px; height: 16px; border-radius: 50%; background: var(--bg); }
+.switch[aria-checked='true'] .switch-rail { background: var(--ok); }
+.switch[aria-checked='true'] .switch-knob { margin-left: 16px; }
+
+.stepper { display: inline-flex; align-items: center; gap: 8px; color: var(--dim); }
+.stepper button { width: 36px; min-height: 36px; padding: 0; background: var(--surface); border: 0; border-radius: var(--r-row); color: var(--text); }
+.stepper button:disabled { color: var(--rail); }
+.stepper-value { min-width: 10px; text-align: center; font-weight: 700; color: var(--text); }
+
+.progress { width: 150px; height: 8px; border-radius: 4px; background: var(--border); display: flex; }
+.progress > span { border-radius: 4px; background: var(--ok); }
+.segments { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.segments > span { width: 14px; height: 6px; border-radius: 3px; background: var(--border); }
+.segments > span[data-done='true'] { background: var(--ok); }
+
+.gallery { padding: 24px; display: grid; gap: 32px; }
+.gallery-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.gallery-frame { border: 1px dashed var(--border-dashed); overflow: auto; }
