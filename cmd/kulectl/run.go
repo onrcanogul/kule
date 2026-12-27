@@ -81,7 +81,7 @@ func prepare(args []string) (launchSpec, error) {
 		if err != nil {
 			return spec, err
 		}
-		spec.argv = agents.Command(agents.All[task.Agent], cfg.Agents[task.Agent].Command, runner.Prompt(task.Key, task.Prompt, task.Verify))
+		spec.argv = agents.Command(agents.All[task.Agent], cfg.Agents[task.Agent].Command, runner.Prompt(task.Key, task.Prompt, task.Verify, ""))
 	}
 	planID, err := planID(paths, filepath.Dir(file))
 	if err != nil {

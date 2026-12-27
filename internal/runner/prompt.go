@@ -4,11 +4,16 @@ package runner
 
 import "strings"
 
-// Prompt appends kule's standing instructions to a task prompt.
-func Prompt(key, prompt, verify string) string {
+// Prompt appends kule's standing instructions to a task prompt. branch is set
+// when the agent has a worktree of its own; the next tasks start from what is
+// committed there.
+func Prompt(key, prompt, verify, branch string) string {
 	var b strings.Builder
 	b.WriteString(strings.TrimRight(prompt, "\n"))
 	b.WriteString("\n\n---\nBu görev kule tarafından yönetiliyor (görev: " + key + ").\n")
+	if branch != "" {
+		b.WriteString("Bu dizin göreve ait ayrı bir git worktree, dal: " + branch + ". Bitirmeden önce işini bu dalda commit et.\n")
+	}
 	if verify == "" {
 		b.WriteString("İş tamamen bittiğinde şunu tek başına çalıştır: kulectl task done\n")
 	} else {

@@ -35,6 +35,12 @@ const MaxBody = 1 << 20
 // RawKind marks events that have not been interpreted.
 const RawKind = "raw"
 
+// Self is the agent name on events that come from kule's own commands.
+const Self = "kule"
+
+// ErrNoTask is returned by a handler when an event belongs to no task.
+var ErrNoTask = errors.New("event matches no task")
+
 // ErrPortBusy means another process listens on the configured port.
 var ErrPortBusy = errors.New("port dolu")
 
@@ -104,6 +110,7 @@ func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "ok\n") })
 	mux.HandleFunc("POST /v1/events/{agent}", s.event)
+	mux.HandleFunc("POST /v1/tasks/done", s.done)
 	return s.authorized(mux)
 }
 
@@ -120,12 +127,7 @@ func (s *Server) authorized(next http.Handler) http.Handler {
 
 // receive reads, checks and stores the body of a request. It reports false
 // after writing an error response.
-func (s *Server) receive(w http.ResponseWriter, r *http.Request) (Incoming, bool) {
-	agent := r.PathValue("agent")
-	if !slices.Contains(s.opts.Agents, agent) {
-		http.Error(w, "unknown agent", http.StatusNotFound)
-		return Incoming{}, false
-	}
+func (s *Server) receive(w http.ResponseWriter, r *http.Request, agent string) (Incoming, bool) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxBody))
 	var tooBig *http.MaxBytesError
 	switch {
@@ -151,11 +153,30 @@ func (s *Server) receive(w http.ResponseWriter, r *http.Request) (Incoming, bool
 }
 
 func (s *Server) event(w http.ResponseWriter, r *http.Request) {
-	in, ok := s.receive(w, r)
+	agent := r.PathValue("agent")
+	if !slices.Contains(s.opts.Agents, agent) {
+		http.Error(w, "unknown agent", http.StatusNotFound)
+		return
+	}
+	in, ok := s.receive(w, r, agent)
 	if !ok {
 		return
 	}
 	s.handle(in)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// done takes `kulectl task done`. Its caller wants to know whether the report
+// reached a task.
+func (s *Server) done(w http.ResponseWriter, r *http.Request) {
+	in, ok := s.receive(w, r, Self)
+	if !ok {
+		return
+	}
+	if err := s.handle(in); errors.Is(err, ErrNoTask) {
+		http.Error(w, "no such task", http.StatusNotFound)
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -168,13 +189,15 @@ func (s *Server) save(uid string, in Incoming) (int64, error) {
 
 // handle passes a stored event on. The event is safe on disk by now, so a
 // failure here is logged and picked up again by Recover.
-func (s *Server) handle(in Incoming) {
+func (s *Server) handle(in Incoming) error {
 	if in.RawID == 0 {
-		return
+		return nil
 	}
-	if err := s.opts.Handler.HandleEvent(in); err != nil {
+	err := s.opts.Handler.HandleEvent(in)
+	if err != nil {
 		s.opts.Log.Error("event not interpreted", "raw", in.RawID, "agent", in.Agent, "error", err)
 	}
+	return err
 }
 
 // Recover brings the database up to date before live events arrive: first the
@@ -196,7 +219,7 @@ func Recover(spoolPath string, opts Options) error {
 func DrainSpool(spoolPath string, opts Options) error {
 	s := &Server{opts: opts}
 	return spool.Drain(spoolPath, func(e spool.Entry) error {
-		if !slices.Contains(opts.Agents, e.Agent) || len(e.Payload) == 0 {
+		if e.Agent != Self && !slices.Contains(opts.Agents, e.Agent) || len(e.Payload) == 0 {
 			opts.Log.Warn("spool entry skipped", "agent", e.Agent)
 			return nil
 		}

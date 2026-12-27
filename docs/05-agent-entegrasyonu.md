@@ -188,12 +188,13 @@ codex --no-daemon "<prompt>"
 Bir görev başlatılırken sırayla:
 
 1. **Worktree:** `git worktree add <proje>/.kule/worktrees/<görev> -b task/<görev>-<kısa-ad> <taban>`. Taban, bağlı olunan görevin dalıdır; bağımlılık yoksa projenin ana dalı. Birden fazla bağımlılık varsa ilki taban alınır ve arayüzde "diğer bağımlılıkları kendin birleştir" uyarısı gösterilir.
-2. **Hook ayarı:** Claude Code için worktree içine `.claude/settings.local.json` yazılır.
+2. **Hook ayarı:** Claude Code için worktree içine `.claude/settings.local.json` yazılır; projede aynı dosya varsa önce o kopyalanır, izin kuralların worktree'de de geçerli olsun. Codex'in hook'u kullanıcı düzeyindedir; kurulu değilse görev başlatılmaz ve nasıl kurulacağı söylenir.
 3. **Prompt:** görevin prompt'una sabit bir son ek eklenir:
 
    ```
    ---
    Bu görev kule tarafından yönetiliyor (görev: 2b).
+   Bu dizin göreve ait ayrı bir git worktree, dal: task/2b-stok. Bitirmeden önce işini bu dalda commit et.
    İş tamamen bittiğinde ve kontrol komutu sende geçtiğinde şunu çalıştır: kulectl task done
    Bir şeye takılırsan dur ve soruyu yaz; "kulectl task done" çalıştırma.
    Kontrol komutu: go test ./internal/stock/...
@@ -201,7 +202,10 @@ Bir görev başlatılırken sırayla:
 
 4. **Oturum:** `tmux new-session -d -s kule-<plan>-<no>-<görev> -c <worktree> -e KULE_TASK_ID=<görev> -e KULE_PLAN_ID=<plan> -- <agent komutu>`.
    tmux 3.2 ya da üstü gerekir (`-e`). Komut kabuktan geçmez. `PATH`, kullanıcının oturum kabuğundan alınır; Finder'dan açılan uygulama Homebrew'u göremez.
+   Oturum bir saniyeye kalmadan kapanırsa başlatma başarısız sayılır; o adıma kadar yapılanlar geri alınır.
 5. İlk `SessionStart` olayı geldiğinde agent'ın oturum kimliği göreve bağlanır.
+
+`kulectl task done`, `POST /v1/tasks/done` isteği yollar. Görev önce çalışma dizininden, sonra `KULE_TASK_ID`'den bulunur; bulunamazsa komut 1 ile çıkar. Kule kapalıysa bildirim spool'da bekler.
 
 Eylemler:
 

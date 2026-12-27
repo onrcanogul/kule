@@ -3,6 +3,7 @@ package engine
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -303,4 +304,38 @@ func TestBusyPort(t *testing.T) {
 	if f.TryNextPort() == nil {
 		t.Error("a working collector must not move")
 	}
+}
+
+func TestTaskDoneCommand(t *testing.T) {
+	f := online(t, testPlan)
+	f.claude("session_start", "s1")
+	f.expect("1a", state.Running, "")
+	done := func(task, cwd string) error {
+		raw, _ := json.Marshal(map[string]string{"cwd": cwd})
+		id, err := f.store.AppendEvent(store.EventRow{UID: task + cwd, ReceivedAt: f.now(), Agent: collector.Self, Kind: collector.RawKind, Raw: string(raw)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f.HandleEvent(collector.Incoming{RawID: id, Agent: collector.Self, Task: task, Body: raw, At: f.now()})
+	}
+	if err := done("", "/baska/yer"); !errors.Is(err, collector.ErrNoTask) {
+		t.Errorf("got %v", err)
+	}
+	if err := done("1a", "/baska/yer"); err != nil {
+		t.Fatal(err)
+	}
+	f.expect("1a", state.Verifying, "")
+
+	// Without the environment variable the worktree tells the task.
+	task := mustTask(t, f, "1b")
+	if err := f.store.SetWorkspace(task.ID, "b", "main", f.repo, "x"); err != nil {
+		t.Fatal(err)
+	}
+	f.post(delivery{"claude", "s2", "", sample(t, "claude/session_start", map[string]any{"cwd": f.repo, "session_id": "other"})})
+	f.expect("1b", state.Running, "")
+	if err := done("", f.repo); err != nil {
+		t.Fatal(err)
+	}
+	f.expect("1b", state.Review, "")
+	f.replayMatches()
 }

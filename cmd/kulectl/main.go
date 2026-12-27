@@ -53,7 +53,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	case "replay":
 		return replay(args[1:], stdout, stderr)
 	case "task":
-		fmt.Fprintln(stderr, "henüz yok")
+		if len(args) != 2 || args[1] != "done" {
+			fmt.Fprintln(stderr, "kullanım: kulectl task done")
+			return 2
+		}
+		return taskDone(stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "bilinmeyen komut: %s\n\n%s", args[0], usage)
 		return 2

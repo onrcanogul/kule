@@ -1,0 +1,180 @@
+package runner
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	"kule/internal/agents"
+	"kule/internal/config"
+	"kule/internal/hooks"
+)
+
+// Launcher opens agent sessions, each in its own worktree.
+type Launcher struct {
+	Git   Git
+	Tmux  Tmux
+	Exec  Exec
+	Paths config.Paths
+	Home  string // the user's home directory, for user level hooks
+	Path  string // PATH given to agents, without kule's own directory
+	Now   func() time.Time
+	// Settle is how long a new session must survive to count as opened.
+	Settle time.Duration
+}
+
+// NewLauncher returns a launcher for real programs.
+func NewLauncher(ctx context.Context, paths config.Paths) (Launcher, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return Launcher{}, err
+	}
+	sys := System{Path: LoginPath(ctx)}
+	return Launcher{
+		Git: Git{Exec: sys}, Tmux: Tmux{Exec: sys, Pause: 300 * time.Millisecond}, Exec: sys,
+		Paths: paths, Home: home, Path: sys.Path, Now: time.Now, Settle: 700 * time.Millisecond,
+	}, nil
+}
+
+// Job is everything needed to open a task.
+type Job struct {
+	Project string // project root
+	Plan    string // plan name
+	PlanID  int64
+	Key     string
+	Title   string
+	Prompt  string
+	Verify  string
+	Agent   string
+	Base    string   // branch to start from; empty means the main branch
+	Command []string // argument template from config.yaml; empty means the agent's default
+	Wait    time.Duration
+}
+
+// Session names the job's tmux session.
+func (j Job) Session() string { return SessionName(j.Plan+" "+strconv.FormatInt(j.PlanID, 10), j.Key) }
+
+// Workspace is where a job runs.
+type Workspace struct {
+	Worktree
+	Tmux string
+}
+
+// Launch opens the job's agent. When any step fails, what the earlier steps
+// made is taken back.
+func (l Launcher) Launch(ctx context.Context, j Job) (Workspace, error) { return l.launch(ctx, j, "") }
+
+func (l Launcher) launch(ctx context.Context, j Job, note string) (w Workspace, err error) {
+	adapter, ok := agents.All[j.Agent]
+	if !ok {
+		return w, fmt.Errorf("tanınmayan agent: %s", j.Agent)
+	}
+	if err := l.Tmux.Check(ctx); err != nil {
+		return w, err
+	}
+	argv := agents.Command(adapter, j.Command, "")
+	program, err := l.Exec.LookPath(argv[0])
+	if err != nil {
+		return w, err
+	}
+	if hooks.UserScope(adapter) && !hooks.Installed(adapter, adapter.SettingsPath(l.Home, j.Project, true)) {
+		return w, fmt.Errorf("%s hook'u kurulu değil. kurmak için: kulectl install-hooks %s", j.Agent, j.Agent)
+	}
+
+	w.Tmux = j.Session()
+	if err := l.Tmux.Kill(ctx, w.Tmux); err != nil { // left over from an earlier run
+		return w, err
+	}
+	w.Worktree, err = l.Git.Create(ctx, j.Project, j.Key, j.Title, j.Base)
+	if err != nil {
+		return w, err
+	}
+	defer func() {
+		if err != nil {
+			// The launch may have failed because ctx ended.
+			clean, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			defer cancel()
+			err = errors.Join(err, l.Tmux.Kill(clean, w.Tmux), l.Git.Undo(clean, j.Project, w.Worktree))
+		}
+	}()
+	if !hooks.UserScope(adapter) {
+		if err := l.installHooks(ctx, adapter, j, w.Path); err != nil {
+			return w, err
+		}
+	}
+	if !w.Created && note == "" {
+		note = resumeNote
+	}
+	argv = agents.Command(adapter, j.Command, Prompt(j.Key, joinNote(j.Prompt, note), j.Verify, w.Branch))
+	argv[0] = program
+	env := []string{
+		"KULE_TASK_ID=" + j.Key, "KULE_PLAN_ID=" + strconv.FormatInt(j.PlanID, 10), "KULE_HOME=" + l.Paths.Dir,
+		"PATH=" + l.Paths.Bin() + string(os.PathListSeparator) + l.Path,
+	}
+	if err := l.Tmux.Start(ctx, w.Tmux, w.Path, env, argv); err != nil {
+		return w, err
+	}
+	select {
+	case <-ctx.Done():
+		return w, ctx.Err()
+	case <-time.After(l.Settle):
+	}
+	if !l.Tmux.IsAlive(ctx, w.Tmux) {
+		return w, fmt.Errorf("%s açılır açılmaz kapandı. nedenini görmek için terminalde çalıştır: %s", j.Agent, filepath.Base(program))
+	}
+	return w, nil
+}
+
+const resumeNote = "Bu görev daha önce başlatıldı. Önce bu dizindeki değişikliklere ve git geçmişine bak, kaldığı yerden devam et."
+
+func joinNote(prompt, note string) string {
+	if note == "" {
+		return prompt
+	}
+	return prompt + "\n\n" + note
+}
+
+// installHooks writes the agent's hook settings into the worktree. The
+// project's own local settings come along, because git does not carry them.
+func (l Launcher) installHooks(ctx context.Context, a agents.Adapter, j Job, worktree string) error {
+	path := a.SettingsPath(l.Home, worktree, false)
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		raw, err := os.ReadFile(a.SettingsPath(l.Home, j.Project, false))
+		if err == nil {
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(path, raw, 0o600); err != nil {
+				return err
+			}
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	rel, err := filepath.Rel(worktree, path)
+	if err != nil {
+		return err
+	}
+	for _, pattern := range []string{"/" + rel, "/" + rel + ".kule-yedek-*"} {
+		if err := l.Git.Exclude(ctx, worktree, pattern); err != nil {
+			return err
+		}
+	}
+	_, err = hooks.Install(a, path, config.HookCommand(l.Paths, a.Name()), hooks.PermissionTimeout(j.Wait), l.Now())
+	return err
+}
+
+// SendPrompt passes text to the job's agent. A closed session is reopened with
+// the text added to the original prompt; opened reports that this happened.
+func (l Launcher) SendPrompt(ctx context.Context, j Job, text string) (w Workspace, opened bool, err error) {
+	if name := j.Session(); l.Tmux.IsAlive(ctx, name) {
+		return w, false, l.Tmux.Send(ctx, name, text)
+	}
+	w, err = l.launch(ctx, j, text)
+	return w, true, err
+}

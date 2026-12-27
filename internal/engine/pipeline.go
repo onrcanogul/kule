@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strconv"
@@ -13,7 +14,7 @@ import (
 	"kule/internal/store"
 )
 
-const self = "kule" // agent name on events kule itself produces
+const self = collector.Self // agent name on events kule itself produces
 
 // HandleEvent interprets one stored hook event: normalize, find the session
 // and its task, run the state machine, perform the effects.
@@ -29,6 +30,9 @@ func (e *Engine) interpret(in collector.Incoming) (state.Event, store.Task, erro
 	defer e.events.Unlock()
 
 	row := store.EventRow{UID: store.RawUID(in.RawID), ReceivedAt: in.At, Agent: in.Agent}
+	if in.Agent == self {
+		return e.interpretDone(in, row)
+	}
 	ev, err := agents.All[in.Agent].Normalize(in.Body)
 	if err != nil {
 		e.log.Warn("unreadable hook payload", "raw", in.RawID, "agent", in.Agent, "error", err)
@@ -55,6 +59,39 @@ func (e *Engine) interpret(in collector.Incoming) (state.Event, store.Task, erro
 		return ev, task, err
 	}
 	applied, err := e.store.Apply(task.ID, ev, row)
+	if err != nil {
+		return ev, task, err
+	}
+	e.perform(applied, ev, in.At)
+	return ev, applied.Task, nil
+}
+
+// interpretDone handles `kulectl task done`.
+func (e *Engine) interpretDone(in collector.Incoming, row store.EventRow) (state.Event, store.Task, error) {
+	ev := state.Event{Kind: state.DoneReported}
+	var body struct {
+		Cwd string `json:"cwd"`
+	}
+	if err := json.Unmarshal(in.Body, &body); err != nil {
+		return ev, store.Task{}, err
+	}
+	id, err := e.matchTask(in, body.Cwd)
+	if err != nil {
+		return ev, store.Task{}, err
+	}
+	if id == 0 {
+		row.Kind, row.Raw = string(state.Ignored), "{}"
+		_, err := e.store.AppendEvent(row)
+		return ev, store.Task{}, errors.Join(collector.ErrNoTask, err)
+	}
+	task, err := e.store.Task(id)
+	if err != nil {
+		return ev, task, err
+	}
+	if ev, err = e.refine(ev, store.Session{}, task); err != nil {
+		return ev, task, err
+	}
+	applied, err := e.store.Apply(id, ev, row)
 	if err != nil {
 		return ev, task, err
 	}

@@ -25,6 +25,7 @@ Bir karar değiştiğinde satırı silme; yeni satır ekle ve eskisine "geçersi
 | K-17 | 2026-12-27 | V-01 (tmux), V-02 (yalnızca macOS) ve V-04 (worktree) varsayılanları geçerli sayıldı | Kullanıcı bütün fazların sorulmadan yürütülmesini istedi |
 | K-18 | 2026-12-27 | `.kule/` ve worktree'deki hook ayarı `.git/info/exclude` ile yok sayılır; projenin `.gitignore` dosyasına dokunulmaz | Soru sormadan çalışır, başkalarıyla paylaşılan bir dosyayı değiştirmez |
 | K-19 | 2026-12-27 | Oturum adı `kule-<plan>-<plan no>-<görev>` | Aynı adlı iki plan aynı tmux oturumuna düşmesin |
+| K-20 | 2026-12-27 | Prompt ekinde agent'tan işini görev dalında commit etmesi istenir | Bağlı görev bu dalın commit'lerinden açılıyor; commit edilmeyen iş ona geçmez |
 
 ## Varsayılanlar (değiştirmek istersen kodlamadan önce söyle)
 

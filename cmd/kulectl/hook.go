@@ -64,11 +64,18 @@ func forward(paths config.Paths, args []string, stdin io.Reader, stdout io.Write
 func post(paths config.Paths, e spool.Entry) error {
 	ctx, cancel := context.WithTimeout(context.Background(), postTimeout)
 	defer cancel()
-	res, err := request(ctx, paths, "/v1/events/"+e.Agent, e)
+	path := "/v1/events/" + e.Agent
+	if e.Agent == collector.Self {
+		path = "/v1/tasks/done"
+	}
+	res, err := request(ctx, paths, path, e)
 	if err != nil {
 		return err
 	}
 	defer res.Body.Close()
+	if res.StatusCode == http.StatusNotFound {
+		return errUnmatched
+	}
 	if res.StatusCode >= 300 {
 		return fmt.Errorf("collector: %s", res.Status)
 	}

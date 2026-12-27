@@ -48,9 +48,12 @@ func spooled(t *testing.T, p config.Paths) []spool.Entry {
 	return got
 }
 
-type accept struct{ got chan collector.Incoming }
+type accept struct {
+	got chan collector.Incoming
+	err *error
+}
 
-func (a accept) HandleEvent(in collector.Incoming) error { a.got <- in; return nil }
+func (a accept) HandleEvent(in collector.Incoming) error { a.got <- in; return *a.err }
 
 func serve(t *testing.T, p config.Paths) accept {
 	t.Helper()
@@ -63,7 +66,7 @@ func serve(t *testing.T, p config.Paths) accept {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	a := accept{make(chan collector.Incoming, 10)}
+	a := accept{make(chan collector.Incoming, 10), new(error)}
 	s, err := collector.Listen(0, collector.Options{Token: token, Agents: []string{"claude", "codex"}, Store: st, Handler: a, Now: time.Now, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
@@ -286,5 +289,38 @@ func TestInstallHooksCommand(t *testing.T) {
 		if code, _, _ := call(t, "", append([]string{"install-hooks"}, args...)...); code != 2 {
 			t.Errorf("%q: %d", args, code)
 		}
+	}
+}
+
+func TestTaskDone(t *testing.T) {
+	p := home(t)
+	dir := chdir(t, nil)
+	t.Setenv("KULE_TASK_ID", "2b")
+	if code, out, errOut := call(t, "", "task", "done"); code != 0 || !strings.Contains(out, "sonra işlenecek") || errOut != "" {
+		t.Fatalf("closed app: %d %q %q", code, out, errOut)
+	}
+	if got := spooled(t, p); len(got) != 1 || got[0].Agent != "kule" || got[0].Task != "2b" || !strings.Contains(string(got[0].Payload), filepath.Base(dir)) {
+		t.Errorf("%+v", got)
+	}
+	if code, _, errOut := call(t, "", "task"); code != 2 || errOut == "" {
+		t.Error("usage expected")
+	}
+	a := serve(t, p)
+	if code, out, errOut := call(t, "", "task", "done"); code != 0 || out != "bildirildi\n" || errOut != "" {
+		t.Fatalf("%d %q %q", code, out, errOut)
+	}
+	if in := <-a.got; in.Task != "2b" || in.Agent != "kule" {
+		t.Errorf("%+v", in)
+	}
+}
+
+func TestTaskDoneWithoutTask(t *testing.T) {
+	p := home(t)
+	chdir(t, nil)
+	t.Setenv("KULE_TASK_ID", "")
+	a := serve(t, p)
+	*a.err = collector.ErrNoTask
+	if code, out, errOut := call(t, "", "task", "done"); code != 1 || out != "" || !strings.Contains(errOut, "hiçbir göreve ait değil") {
+		t.Fatalf("%d %q %q", code, out, errOut)
 	}
 }

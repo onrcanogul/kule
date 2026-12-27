@@ -23,7 +23,7 @@ Bu faza başlamadan önce `docs/07-kararlar.md` içindeki V-01 (tmux), V-02 (yal
 - **Not:** Yarıda kalan başlatmayı geri alma (`Undo`) da burada. Oturum mesajı `send-keys` yerine tmux tamponundan yapıştırılır; satır sonu mesajı erken göndermesin. tmux tek komutu 16 KB ile sınırladığı için çok uzun prompt anlaşılır hata verir.
 
 ### 5b · Agent başlatıcılar ve "bitti" bildirimi
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 5a, 3b, 3c
 - **Dal:** `task/5b-launchers`
 - **Oku:** `docs/05-agent-entegrasyonu.md` (bölüm 2 ve 3 "başlatma", bölüm 4), `docs/04-durum-makinesi.md` (neden `turn_completed` tek başına bitti değil)
@@ -39,7 +39,7 @@ Bu faza başlamadan önce `docs/07-kararlar.md` içindeki V-01 (tmux), V-02 (yal
   - Başlatma herhangi bir adımda başarısız olursa yarım kalan worktree ve oturum temizlenir ve görev `ready` durumuna döner.
   - Sahte `Exec` ile tüm adımların sırası test edilmiştir.
 - **Doğrula:** `go test ./internal/runner/... ./internal/agents/... ./cmd/kulectl/...`
-- **Not:**
+- **Not:** `LaunchCommand` yerine var olan `agents.Command` kullanıldı. Uç nokta `/v1/tasks/done`; kimlik başlıkta gider, çünkü görev çoğu zaman dizinden bulunuyor. Etkilerin çalıştırılması 5d'de.
 
 ### 5c · Kontrol koşucusu
 - **Durum:** bekliyor
