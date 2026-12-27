@@ -9,7 +9,7 @@ export function ProblemPane({ snapshot, problem, store }: { snapshot: PlanSnapsh
   const button = {
     no_project: { label: 'problem.addProject', act: () => backend.addProject() },
     project_missing: { label: 'problem.removeProject', act: () => backend.removeProject(path) },
-    plan_missing: { label: 'problem.createPlan', act: () => backend.createPlan() },
+    plan_missing: { label: 'draft.new', act: async () => store.openDraft() },
     plan_invalid: { label: 'problem.openFile', act: () => backend.editPlan() },
   } as const;
   const { label, act } = button[problem.kind];
@@ -25,6 +25,7 @@ export function ProblemPane({ snapshot, problem, store }: { snapshot: PlanSnapsh
       <p className="dim">{t(`problem.${problem.kind}.text`, { path })}</p>
       <div className="trust-buttons">
         <Button variant="primary" onClick={() => run(act())}>{t(label)}</Button>
+        {problem.kind === 'plan_missing' && <Button onClick={() => run(backend.createPlan())}>{t('problem.createPlan')}</Button>}
         {problem.kind === 'no_project' && <Button onClick={() => store.toggleSetup(true)}>{t('problem.setup')}</Button>}
       </div>
     </Pane>

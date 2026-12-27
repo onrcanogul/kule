@@ -23,6 +23,7 @@ export interface UiState {
   busy: Record<string, ActionId>; // task or session key -> action in flight
   confirm?: string; // blocked task waiting for a "start anyway" answer
   viewer?: Viewer;
+  drafting: boolean; // the empty form for a new plan is open
   help: boolean;
   setup: boolean;
   connecting?: AgentName;
@@ -46,7 +47,7 @@ export type Store = ReturnType<typeof createStore>;
 // createStore is the single source of UI state: the latest snapshot plus what
 // the user is looking at.
 export function createStore(backend: Backend) {
-  let state: UiState = { query: '', busy: {}, help: false, setup: false, hookChanges: {} };
+  let state: UiState = { query: '', busy: {}, drafting: false, help: false, setup: false, hookChanges: {} };
   const listeners = new Set<() => void>();
   const replacedAt: Record<string, number> = {}; // task or session key -> when its question appeared
   let messageTimer: ReturnType<typeof setTimeout> | undefined;
@@ -71,7 +72,9 @@ export function createStore(backend: Backend) {
     const viewer = state.viewer && sameProject && findTask(snapshot, state.viewer.taskKey) ? state.viewer : undefined;
     const confirm = state.confirm && findTask(snapshot, state.confirm)?.status === 'blocked' ? state.confirm : undefined;
     const session = sameProject && findSession(snapshot, state.session) ? state.session : undefined;
-    set({ snapshot, selected, session, viewer, confirm });
+    // Once there is a proposal the form belongs to it, and goes away with it.
+    const drafting = state.drafting && sameProject && !snapshot.draft;
+    set({ snapshot, selected, session, viewer, confirm, drafting });
   };
 
   const message = (patch: Pick<UiState, 'error' | 'notice'>) => {
@@ -104,6 +107,7 @@ export function createStore(backend: Backend) {
         backend.onSnapshot(receive),
         backend.onSelect((key, action, session) => {
           if (session) return store.selectSession(session);
+          if (!key && state.snapshot?.draft) return store.setView('plan');
           store.select(key);
           if (action) void store.act(key, action);
         }),
@@ -118,6 +122,12 @@ export function createStore(backend: Backend) {
       set({ view: 'plan', selected: key, session: undefined, confirm: undefined, viewer: key === state.selected ? state.viewer : undefined });
     },
     setView: (view: View) => set({ view, session: undefined, confirm: undefined, viewer: undefined }),
+    openDraft: () => set({ view: 'plan', session: undefined, confirm: undefined, viewer: undefined, drafting: true }),
+    closeDraft() {
+      set({ drafting: false });
+      const id = state.snapshot?.draft?.id;
+      return id === undefined ? undefined : run(backend.dropDraft(id));
+    },
     selectSession: (id: number) => set({ view: 'sessions', session: id, confirm: undefined, viewer: undefined }),
     openSession: (id: number) => run(backend.openSession(id)),
     async answerSession(id: number, allow: boolean) {

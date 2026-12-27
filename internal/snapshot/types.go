@@ -31,6 +31,7 @@ type PlanSnapshot struct {
 	Projects    []Project          `json:"projects"`
 	Problem     *Problem           `json:"problem,omitempty"`
 	Plan        Plan               `json:"plan"`
+	Draft       *Draft             `json:"draft,omitempty"`
 	Phases      []PhaseView        `json:"phases"`
 	Attention   []string           `json:"attention"`
 	Agents      []AgentView        `json:"agents"`
@@ -45,6 +46,39 @@ type PlanSnapshot struct {
 type Project struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
+}
+
+// Draft is a request for new tasks and what came of it. Nothing of it is in the
+// plan before the user accepts it.
+type Draft struct {
+	ID        int64        `json:"id"` // goes back with the answer
+	Status    DraftStatus  `json:"status"`
+	Request   string       `json:"request"`
+	StartedAt string       `json:"startedAt"`
+	Error     string       `json:"error,omitempty"`
+	Phases    []DraftPhase `json:"phases"`
+}
+
+type DraftStatus string
+
+const (
+	DraftWorking DraftStatus = "working"
+	DraftReady   DraftStatus = "ready"
+	DraftFailed  DraftStatus = "failed"
+)
+
+type DraftPhase struct {
+	Key   string      `json:"key"`
+	Name  string      `json:"name"`
+	Tasks []DraftTask `json:"tasks"`
+}
+
+type DraftTask struct {
+	Key       string   `json:"key"`
+	Title     string   `json:"title"`
+	Prompt    string   `json:"prompt"`
+	VerifyCmd string   `json:"verifyCmd,omitempty"`
+	Needs     []string `json:"needs"`
 }
 
 // Problem explains why a plan cannot be shown or reloaded. Running tasks are

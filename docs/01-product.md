@@ -55,10 +55,11 @@ Kule does two things:
 - Scheduler: parallel limit, automatic advance, pausing
 - Running the check command automatically
 - Permission bridge: allowing / denying from the app
+- New plan: describing the work in the window and having Claude split it into tasks (K-38)
 
 ### Later
 
-- Plan editing screen
+- Editing single tasks in the window; for now you ask for a change to a proposal, or edit `kule.yaml`
 - Agent-based view (row = agent)
 - Windows and Linux
 - Automatic updates, signed builds
@@ -69,7 +70,7 @@ In version 1 you start the agent yourself: the `kulectl run 1b` command puts the
 
 ## Out of scope
 
-- Writing code or producing prompts in place of the agent. You write the prompts.
+- Writing code in place of the agent. Prompts can be proposed by Claude from your description, but you approve them (K-38).
 - Agents running on a remote machine. Everything is on this computer.
 - Team features, accounts, cloud sync.
 - Merging and opening PRs. Kule prepares the branch and the worktree; merging is up to you.

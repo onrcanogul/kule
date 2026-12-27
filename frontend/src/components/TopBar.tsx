@@ -3,11 +3,11 @@ import { t } from '../i18n';
 import { planLook } from '../lib/plan';
 import type { View } from '../store';
 import type { PlanSnapshot } from '../types/snapshot';
-import { Dot } from './primitives';
+import { Button, Dot } from './primitives';
 
 const VIEWS: View[] = ['sessions', 'plan'];
 
-export function TopBar({ snapshot, query, onSearch, searchRef, project, view, onView, onSetup }: {
+export function TopBar({ snapshot, query, onSearch, searchRef, project, view, onView, onSetup, onDraft }: {
   snapshot: PlanSnapshot;
   query: string;
   onSearch: (query: string) => void;
@@ -16,6 +16,7 @@ export function TopBar({ snapshot, query, onSearch, searchRef, project, view, on
   view: View;
   onView: (view: View) => void;
   onSetup: () => void;
+  onDraft?: () => void; // missing when no plan can be written now
 }) {
   const online = snapshot.collector.online;
   return (
@@ -26,6 +27,7 @@ export function TopBar({ snapshot, query, onSearch, searchRef, project, view, on
       <nav className="tabs" aria-label={t('top.views')}>
         {VIEWS.map((v) => <button key={v} type="button" className="tab" aria-current={v === view ? 'page' : undefined} onClick={() => onView(v)}>{t(`view.${v}`)}</button>)}
       </nav>
+      {onDraft && <Button onClick={onDraft}>{t('draft.new')}</Button>}
       <input
         ref={searchRef}
         className="search"

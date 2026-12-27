@@ -584,3 +584,54 @@ test('the language is switched in the status bar', async () => {
   await user.click(screen.getByRole('button', { name: 'en' }));
   expect(screen.getByRole('button', { name: 'edit plan' })).toBeTruthy();
 });
+
+test('a new plan is written in the window and split on request', async () => {
+  const { user, backend, push, store } = await open(base, { draftPlan: vi.fn(async () => {}), dropDraft: vi.fn(async () => {}), acceptDraft: vi.fn(async () => {}) });
+  act(() => store.setView('sessions'));
+  await user.click(screen.getByRole('button', { name: 'new plan' }));
+  const send = screen.getByRole('button', { name: 'split into tasks' });
+  expect(send).toHaveProperty('disabled', true);
+  await user.type(screen.getByLabelText('what should be done'), ' add a login ');
+  await user.click(send);
+  expect(backend.draftPlan).toHaveBeenCalledWith('add a login');
+
+  const working = { id: 3, status: 'working' as const, request: 'add a login', startedAt: '2026-12-27T11:02:00Z', phases: [] };
+  push({ ...base, draft: working });
+  expect(screen.getByRole('status').textContent).toContain('2 min');
+  await user.click(screen.getByRole('button', { name: 'stop' }));
+  expect(backend.dropDraft).toHaveBeenCalledWith(3);
+
+  // A failure keeps the words.
+  push({ ...base, draft: { ...working, status: 'failed', error: 'not logged in' } });
+  expect(screen.getByRole('alert').textContent).toContain('not logged in');
+  expect(screen.getByLabelText('what should be done')).toHaveProperty('value', 'add a login');
+  await user.click(within(screen.getByLabelText('new plan')).getByRole('button', { name: 'try again' }));
+  expect(backend.draftPlan).toHaveBeenCalledTimes(2);
+  push(base);
+  expect(screen.queryByLabelText('new plan')).toBeNull();
+});
+
+test('a proposal shows everything it would run before it is approved', async () => {
+  const idle = { ...samples.draft, plan: { ...base.plan, runState: 'idle' as const }, phases: withTask('1c', { status: 'ready' }).phases };
+  const { user, backend, push } = await open(idle, { draftPlan: vi.fn(async () => {}), acceptDraft: vi.fn(async () => {}) });
+  const pane = within(screen.getByLabelText('new plan'));
+  const text = () => screen.getByLabelText('new plan').textContent!;
+  for (const want of ['phase 5 · password reset', '$ go test ./internal/auth/...', 'after 5a', 'after 6a, 5a', 'starts right away', 'no check command', 'start too: 1c']) expect(text()).toContain(want);
+  await user.click(pane.getByRole('button', { name: '5a: show prompt' }));
+  expect(text()).toContain('valid for 30 minutes');
+  await user.click(pane.getByRole('button', { name: 'only add to the plan' }));
+  expect(backend.acceptDraft).toHaveBeenLastCalledWith(1, false);
+  await user.click(pane.getByRole('button', { name: 'approve and start' }));
+  expect(backend.acceptDraft).toHaveBeenLastCalledWith(1, true);
+  await user.type(pane.getByLabelText('something to change'), 'no mail{Meta>}{Enter}{/Meta}');
+  expect(backend.draftPlan).toHaveBeenCalledWith('no mail');
+
+  // A plan that runs picks new tasks up at once, so there is nothing to choose.
+  push(samples.draft);
+  expect(pane.queryByRole('button', { name: 'only add to the plan' })).toBeNull();
+
+  // Nor can a plan start that still has a question of its own.
+  push({ ...idle, plan: { ...idle.plan, changed: true } });
+  expect(pane.queryByRole('button', { name: 'approve and start' })).toBeNull();
+  expect(text()).toContain('answer it first');
+});

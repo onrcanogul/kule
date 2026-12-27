@@ -66,6 +66,10 @@ phases:
 - If `agent` or `verify` is not given, `defaults` is used. If there is no `verify` at all, the task finishes without a check and always asks for a review.
 - `prompt` is required.
 
+### Tasks added by kule
+
+An approved proposal (K-38) is written to the end of `phases`; the rest of the file, comments included, does not change. New phases get the number after the highest one in use, tasks the letters `a`, `b`, ... Ids of tasks that were once deleted from the file count as in use, because the database still knows their state. Without a `kule.yaml` a new one is created, with `base` set to the branch that is checked out. The result is parsed before it is written; if `phases` is written as `[...]`, kule does not touch the file and says so.
+
 ### Validation errors
 
 `kulectl plan validate` reports these errors with file and line number:
@@ -248,6 +252,7 @@ export interface PlanSnapshot {
   projects: Project[];
   problem?: Problem;
   plan: PlanView;
+  draft?: PlanDraft;
   phases: PhaseView[];
   attention: string[];
   agents: AgentView[];
@@ -265,6 +270,30 @@ export interface PlanSnapshot {
 }
 
 export type HookStatus = 'missing' | 'waiting' | 'ok';
+
+// A request for new tasks and what came of it (K-38). Kept in memory, not in the database.
+export interface PlanDraft {
+  id: number; // goes back with the answer
+  status: 'working' | 'ready' | 'failed';
+  request: string;
+  startedAt: string;
+  error?: string; // with ready: the last change did not work, the proposal still stands
+  phases: DraftPhase[];
+}
+
+export interface DraftPhase {
+  key: string;
+  name: string;
+  tasks: DraftTask[];
+}
+
+export interface DraftTask {
+  key: string;
+  title: string;
+  prompt: string;
+  verifyCmd?: string;
+  needs: string[]; // empty: the task before it in the phase
+}
 
 export interface Project {
   name: string;

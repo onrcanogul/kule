@@ -27,6 +27,8 @@ type Runner interface {
 	Has(program string) bool
 	// Output runs a program of the user's and returns what it prints.
 	Output(ctx context.Context, args ...string) (string, error)
+	// Ask does the same in a folder, with text on the standard input.
+	Ask(ctx context.Context, dir, text string, args ...string) (string, error)
 	ShellPath() string
 	Diff(ctx context.Context, project, worktree, base, branch string) (string, error)
 }

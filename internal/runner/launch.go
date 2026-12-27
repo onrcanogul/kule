@@ -56,6 +56,12 @@ func (l Launcher) Output(ctx context.Context, args ...string) (string, error) {
 	return l.Exec.Run(ctx, Command{Dir: l.Home, Args: args})
 }
 
+// Ask runs a program of the user's in dir, with text on its standard input. What
+// it printed comes back even when it failed.
+func (l Launcher) Ask(ctx context.Context, dir, text string, args ...string) (string, error) {
+	return l.Exec.Run(ctx, Command{Dir: dir, Stdin: text, Args: args})
+}
+
 // Job is everything needed to open a task.
 type Job struct {
 	Project  string // project root

@@ -47,8 +47,17 @@ func (s *Service) AddProject() error {
 	return s.engine.AddProject(dir)
 }
 
-func (s *Service) CreatePlan() error               { return s.engine.CreatePlan() }
-func (s *Service) EditPlan() error                 { return s.engine.EditPlan() }
+func (s *Service) CreatePlan() error { return s.engine.CreatePlan() }
+func (s *Service) EditPlan() error   { return s.engine.EditPlan() }
+
+// DraftPlan has a request split into tasks. While a proposal is on screen the
+// text says what to change about it.
+func (s *Service) DraftPlan(text string) error { return s.engine.DraftPlan(text) }
+
+// AcceptDraft writes the proposal with this id into the plan.
+func (s *Service) AcceptDraft(id int64, start bool) error { return s.engine.AcceptDraft(id, start) }
+func (s *Service) DropDraft(id int64) error               { return s.engine.DropDraft(id) }
+
 func (s *Service) OpenProject(path string) error   { return s.engine.OpenProject(path) }
 func (s *Service) RemoveProject(path string) error { return s.engine.RemoveProject(path) }
 

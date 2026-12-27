@@ -70,4 +70,21 @@ export const samples: Record<string, PlanSnapshot> = {
       { ...session, id: 7, title: 'log cleanup', lastEventAt: '2026-12-26T15:00:00Z', current: false, outcome: { kind: 'done', text: 'Old logs are removed after 14 days.' } },
     ],
   },
+  draft: {
+    ...base,
+    draft: {
+      id: 1, status: 'ready', startedAt: '2026-12-27T11:01:00Z',
+      request: 'add a password reset. the mail for it can be written at the same time.',
+      phases: [
+        { key: '5', name: 'password reset', tasks: [
+          { key: '5a', title: 'Reset token and endpoint', prompt: 'Add POST /password/reset to internal/auth.\nThe token is valid for 30 minutes and works once.', verifyCmd: 'go test ./internal/auth/...', needs: [] },
+          { key: '5b', title: 'Reset page', prompt: 'Add the page that takes the token and the new password.', needs: [] },
+        ] },
+        { key: '6', name: 'mail', tasks: [
+          { key: '6a', title: 'Reset mail', prompt: 'Write the mail template in English and Turkish.', verifyCmd: 'go test ./internal/mail/...', needs: [] },
+          { key: '6b', title: 'Send it', prompt: 'Send the mail from the endpoint.', verifyCmd: 'go test ./...', needs: ['6a', '5a'] },
+        ] },
+      ],
+    },
+  },
 };

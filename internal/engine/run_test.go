@@ -18,7 +18,9 @@ import (
 
 // fakeRunner opens no sessions; it remembers what it was asked to do.
 type fakeRunner struct {
-	lacks    map[string]bool // programs the shell does not find
+	asked    []string                               // texts given to Ask
+	answers  func(dir, text string) (string, error) // nil waits until it is cancelled
+	lacks    map[string]bool                        // programs the shell does not find
 	mu       sync.Mutex
 	calls    []string
 	jobs     []runner.Job
@@ -359,4 +361,16 @@ func (r *fakeRunner) Output(_ context.Context, args ...string) (string, error) {
 		return "", errors.New("not installed")
 	}
 	return r.prints, nil
+}
+
+func (r *fakeRunner) Ask(ctx context.Context, dir, text string, args ...string) (string, error) {
+	r.mu.Lock()
+	r.asked = append(r.asked, text)
+	answer := r.answers
+	r.mu.Unlock()
+	if answer == nil {
+		<-ctx.Done()
+		return "", ctx.Err()
+	}
+	return answer(dir, text)
 }

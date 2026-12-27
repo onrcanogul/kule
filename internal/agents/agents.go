@@ -45,6 +45,9 @@ var All = map[string]Adapter{
 	codex.Adapter{}.Name():  codex.Adapter{},
 }
 
+// Planner is the agent that splits a request into tasks (K-38).
+var Planner = claude.Adapter{}
+
 // Names lists the agent names in order.
 func Names() []string {
 	names := make([]string, 0, len(All))

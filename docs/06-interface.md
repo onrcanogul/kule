@@ -129,6 +129,17 @@ Controls on the right:
 | `pause` / `resume` | Plan status. If the plan has not started, the label is `start plan` and the button uses the primary style. |
 | `edit plan` | In version 1 it opens `kule.yaml` in the default editor. |
 
+**New plan pane:** the `new plan` button in the top bar opens it above the plan pane (K-38). It has four states:
+
+| State | Content |
+|---|---|
+| empty | What happens and that it uses the Claude account; a text area; `split into tasks` (⌘↵), `cancel` |
+| working | The request, how long it has been running, `stop`. The user can leave the screen; a notification arrives at the end |
+| ready | Phases and tasks: id, title, what it waits for, `show prompt`, the check command. Below, which waiting tasks would start too. `approve and start`, `only add to the plan`, `cancel`; a text area to ask for a change. While the plan is running there is only `approve and start`, because new tasks start at once; while the plan has an unanswered question (finished tasks, commands) there is only `only add to the plan` |
+| failed | The reason; the request is still in the text area; `try again` |
+
+If a change fails, the earlier proposal stays, with the reason above it.
+
 ### 3. Your turn pane
 
 The title is in `--accent`, with the count next to it. Each row:
@@ -276,6 +287,8 @@ When a task enters one of the "your turn" statuses, a system notification is sen
 
 When a session outside the plan finishes its turn, `{session} is done` is sent; when it wants an answer, `{session} waits for your answer`. The body holds the sentence of the result. `attention_only` sends the second one. A session on hold sends no notification.
 
+When a proposal for a new plan is ready, `the new plan waits for your approval` is sent; when it failed, `the new plan could not be prepared` with the reason. Both levels except `off` send them.
+
 Clicking a notification opens the window and selects the task or session. No second notification is sent for the same task within 60 s. Events older than a minute (those that piled up while the app was closed) produce no notification; the window already shows the result.
 
 Silence: if a working task sends no event for `stale_after`, a `3a has been silent for 12 minutes` notification is sent once. In `config.yaml`, `notifications: attention_only` keeps only the four types above, and `off` turns all of them off.
@@ -288,6 +301,7 @@ System permission is requested at the first notification. The permission status 
 |---|---|
 | No project | A single pane in the middle: an `add a project` button and one sentence of explanation |
 | `kule.yaml` has errors | A list of errors (file:line + message) and `open the file` in place of the plan pane |
+| No `kule.yaml` | `new plan` (primary) and `create an example plan` in place of the plan pane |
 | Commands not approved | An `approve the commands` pane below the plan pane: list of commands, `i have read them, approve`, `open the file` |
 | Plan not started | All cards are dashed; primary `start plan` in the plan pane |
 | Everything done | Your turn pane: `plan finished. {n} tasks, {duration}.` |

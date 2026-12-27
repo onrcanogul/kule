@@ -78,6 +78,9 @@ type Engine struct {
 
 	asked map[int64]*question // open permission requests by row id
 
+	drafts  map[int64]*draft // proposals for new tasks, by project id
+	draftID int64            // of the newest one
+
 	closed    bool
 	launching map[int64]context.CancelFunc // sessions being opened, by task id
 	opened    map[int64]time.Time          // when a task's session was opened
@@ -117,7 +120,7 @@ func New(opts Options) (*Engine, error) {
 	}
 	e := &Engine{opts: opts, paths: opts.Paths, log: opts.Log, store: st, cfg: cfg, changed: make(chan struct{}, 1),
 		notifications: "unknown", tools: tools{tmux: true, kulectl: true}, noticed: map[int64]time.Time{}, silent: map[int64]time.Time{},
-		launching: map[int64]context.CancelFunc{}, asked: map[int64]*question{}, progress: map[int64]progress{}, last: map[int64]chan struct{}{}, opened: map[int64]time.Time{}}
+		drafts: map[int64]*draft{}, launching: map[int64]context.CancelFunc{}, asked: map[int64]*question{}, progress: map[int64]progress{}, last: map[int64]chan struct{}{}, opened: map[int64]time.Time{}}
 	e.ctx, e.cancel = context.WithCancel(context.Background())
 	// Asking the login shell for PATH takes a moment, so it waits until needed.
 	e.runner = sync.OnceValues(func() (Runner, error) {
@@ -288,6 +291,7 @@ func (e *Engine) Snapshot() (snapshot.PlanSnapshot, error) {
 	}
 	snap.Project = snapshot.Project{Name: project.Name, Path: project.Path}
 	snap.Problem = problem
+	snap.Draft = e.draftView(project.ID)
 	snap.Collector = snapshot.Collector{Online: online, Port: cfg.Port, Error: collectorErr}
 	statuses, err := e.hookStatuses(project.Path, e.now())
 	if err != nil {

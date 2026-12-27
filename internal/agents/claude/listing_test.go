@@ -34,6 +34,7 @@ func TestListing(t *testing.T) {
 
 	answer, fail := `[{"sessionId":"busy","name":"x","cwd":"/p","kind":"interactive","status":"busy"},
 		{"sessionId":"term","name":"Terminal","cwd":"/q","kind":"interactive","status":"waiting","startedAt":3000},
+		{"sessionId":"plan","name":"kule-planner","cwd":"/p","kind":"interactive","status":"busy"},
 		{"sessionId":"job","kind":"background","status":"busy"}]`, error(nil)
 	check := func(want map[string]state.Listed) {
 		t.Helper()

@@ -45,7 +45,7 @@ func (Adapter) Listing(home string, run func(args ...string) (string, error)) ([
 	for _, o := range open {
 		x, known := list[o.SessionID]
 		if !known {
-			if o.SessionID == "" || o.Kind != "interactive" {
+			if o.SessionID == "" || o.Kind != "interactive" || o.Name == plannerName {
 				continue
 			}
 			x = state.Listed{AgentSession: o.SessionID, Title: state.OneLine(o.Name, 200), Cwd: o.Cwd, At: time.UnixMilli(o.StartedAt)}

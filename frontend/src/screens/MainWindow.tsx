@@ -3,6 +3,7 @@ import { AgentsPane } from '../components/AgentsPane';
 import { ApprovalPane } from '../components/ApprovalPane';
 import { AttentionPane } from '../components/AttentionPane';
 import { BoardPane } from '../components/BoardPane';
+import { DraftPane } from '../components/DraftPane';
 import { HelpPane } from '../components/HelpPane';
 import { PlanPane } from '../components/PlanPane';
 import { ProblemPane } from '../components/ProblemPane';
@@ -67,9 +68,11 @@ export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date 
         view={view}
         onView={store.setView}
         onSetup={() => store.toggleSetup(true)}
+        onDraft={stuck || problem?.kind === 'plan_invalid' ? undefined : store.openDraft}
       />
       <Strips snapshot={snapshot} store={store} ui={ui} />
-      {problem && (stuck || view === 'plan') && <ProblemPane snapshot={snapshot} problem={problem} store={store} />}
+      {view === 'plan' && !stuck && (ui.drafting || snapshot.draft) && <DraftPane snapshot={snapshot} store={store} now={now} />}
+      {problem && (stuck || view === 'plan') && !(problem.kind === 'plan_missing' && (ui.drafting || snapshot.draft)) && <ProblemPane snapshot={snapshot} problem={problem} store={store} />}
       {view === 'sessions' && !stuck && (
         <div className="columns">
           <main className="column">

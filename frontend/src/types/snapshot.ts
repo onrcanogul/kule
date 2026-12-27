@@ -22,6 +22,7 @@ export interface PlanSnapshot {
   projects: Project[];
   problem?: Problem;
   plan: PlanView;
+  draft?: PlanDraft;
   phases: PhaseView[];
   attention: string[];
   agents: AgentView[];
@@ -36,6 +37,31 @@ export interface PlanSnapshot {
     hooks: Record<AgentName, HookStatus>;
   };
   generatedAt: string;
+}
+
+// A request for new tasks and what came of it. Nothing of it is in the plan
+// before the user accepts it.
+export interface PlanDraft {
+  id: number; // goes back with the answer
+  status: 'working' | 'ready' | 'failed';
+  request: string;
+  startedAt: string;
+  error?: string; // with ready: the last change did not work, the proposal still stands
+  phases: DraftPhase[];
+}
+
+export interface DraftPhase {
+  key: string;
+  name: string;
+  tasks: DraftTask[];
+}
+
+export interface DraftTask {
+  key: string;
+  title: string;
+  prompt: string;
+  verifyCmd?: string;
+  needs: string[]; // empty: the task before it in the phase
 }
 
 export type HookStatus = 'missing' | 'waiting' | 'ok';

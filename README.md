@@ -13,11 +13,11 @@ kule shows which agent is working, which one is done and which one needs somethi
 - **Follows your sessions.** Every Claude Code session of the project is listed, including the ones you opened yourself, with its current step, its last message and whether it is working, done, on hold or asking you something.
 - **Tells you when it is your turn.** The menu bar icon shows the count, and a notification arrives when an agent finishes or has a question.
 - **Answers permission requests.** Allow or deny in the window, or choose per project what runs without asking: nothing, everything that does not look risky, or everything.
-- **Runs a plan.** Tasks start on their own, up to a limit you set. A task is done when its check command passes, not when the agent says so.
+- **Runs a plan.** Describe the work and Claude proposes the tasks, or write them yourself. Tasks start on their own, up to a limit you set. A task is done when its check command passes, not when the agent says so.
 
 How a session ended is read from its last message by rules, without calling a model. A rule can be wrong, so the sentence it was read from is always shown. "Risky" is judged by the text of a command and can miss some; it is a convenience, not a safety boundary.
 
-Everything stays on your computer: kule listens on the loopback address only, keeps its data in `~/.kule`, and sends nothing anywhere.
+Everything stays on your computer: kule listens on the loopback address only, keeps its data in `~/.kule`, and sends nothing anywhere itself. The agents it opens, and Claude when it splits a plan, use your own accounts.
 
 ![The task plan: phases as rows, steps as columns](docs/images/task-plan.png)
 
@@ -35,8 +35,12 @@ task build && open bin/kule.app
 
 To run a plan as well:
 
-4. **Write `kule.yaml`.** kule can create a commented example; the format is in [docs/03-data-model.md](docs/03-data-model.md). There is a small one to try in [testdata/demo](testdata/demo).
-5. **Approve the commands and start.** The check commands of a plan do not run until you approve them. From then on kule opens each task in its own worktree and tmux session and starts the next one when it is done. A failed check can be sent back to the agent together with its output, and `go to terminal` opens the session of a task.
+4. **Press `new plan` and say what you want done.** Claude looks through the project and splits it into tasks with check commands. You can ask for changes; nothing is written or started until you approve. This uses your Claude account.
+
+   You can also write `kule.yaml` yourself. kule can create a commented example; the format is in [docs/03-data-model.md](docs/03-data-model.md). There is a small one to try in [testdata/demo](testdata/demo).
+   ![A proposal: tasks with their order and check commands](docs/images/new-plan.png)
+
+5. **Start.** The check commands of a plan do not run until you approve them; approving a proposal covers the commands in it. From then on kule opens each task in its own worktree and tmux session and starts the next one when it is done. A failed check can be sent back to the agent together with its output, and `go to terminal` opens the session of a task.
 
 Every task ends on its own branch (`task/<id>-<name>`); merging is up to you.
 

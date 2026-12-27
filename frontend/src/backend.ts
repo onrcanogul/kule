@@ -18,6 +18,10 @@ export interface Backend {
   setRunState(state: Exclude<RunState, 'idle'>): Promise<void>;
   editPlan(): Promise<void>;
   createPlan(): Promise<void>;
+  // draftPlan has a request split into tasks, or changes the proposal on screen.
+  draftPlan(text: string): Promise<void>;
+  acceptDraft(id: number, start: boolean): Promise<void>;
+  dropDraft(id: number): Promise<void>;
   // trustCommands approves exactly the commands the user was shown.
   trustCommands(commands: string[]): Promise<void>;
   // progress decides what becomes of finished tasks.

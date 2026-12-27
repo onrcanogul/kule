@@ -38,6 +38,14 @@
 .trust { display: flex; flex-direction: column; gap: 10px; padding: 4px 8px 6px; }
 .trust-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 
+.draft-text { width: 100%; padding: 8px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-ctl); resize: vertical; }
+.trust > .pane-note { margin: 0; }
+.trust-buttons .btn-hint { margin-left: 1ch; }
+.draft-request { padding-left: 12px; border-left: 2px solid var(--border); color: var(--dim); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 8em; overflow-y: auto; }
+.draft-tasks { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.draft-tasks > li { display: flex; flex-direction: column; gap: 4px; }
+.draft-task { display: grid; grid-template-columns: minmax(26px, auto) minmax(0, 1fr) auto auto; align-items: center; column-gap: 10px; }
+
 /* columns */
 .columns { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--gap-pane) var(--gap-col); }
 .column { min-width: 0; display: flex; flex-direction: column; gap: var(--gap-pane); }

@@ -157,6 +157,14 @@ claude "<prompt>"
 
 This opens an interactive session with the first prompt. Verify it against the output of `claude --help` in task 5b; if flags are needed for the permission mode or the model, they are added to the command template in `config.yaml`.
 
+### Splitting a request into tasks
+
+```
+claude --print --safe-mode --tools Read,Glob,Grep --permission-mode dontAsk --no-session-persistence --name kule-planner --output-format json --json-schema <schema>
+```
+
+Runs in the project folder with the request on standard input (`internal/agents/claude/planner.go`, K-38). `--safe-mode` leaves out hooks, plugins and MCP servers, so the run does not report to kule as a session (`claude agents` still lists it as an interactive one, so kule skips the name `kule-planner`); `CLAUDE.md` is left out too, which is why the instructions tell Claude to read it. `--tools` leaves only reading. The answer is in `structured_output`; with `is_error` the reason is in `result`. The run is stopped after 10 minutes. It uses the account and the default model of the user.
+
 ## 3. Codex
 
 ### Settings file
