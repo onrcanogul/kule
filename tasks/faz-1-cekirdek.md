@@ -40,7 +40,7 @@ Amaç: arayüz ve agent olmadan test edilebilen iş mantığı. 1a, 1b ve 1c bir
 - **Not:**
 
 ### 1c · Durum makinesi
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 0b
 - **Dal:** `task/1c-state-machine`
 - **Oku:** `docs/04-durum-makinesi.md` (tamamı)
@@ -55,7 +55,7 @@ Amaç: arayüz ve agent olmadan test edilebilen iş mantığı. 1a, 1b ve 1c bir
   - Yeniden oynatma testi: bir olay dizisi baştan `Reduce` edildiğinde beklenen son durum çıkar.
   - `turn_completed`, aynı turda `done_reported` gelmişse `waiting` üretmez.
 - **Doğrula:** `go test ./internal/state/...`
-- **Not:**
+- **Not:** Tabloya eklenen satırlar K-11 altında; `stopped` / `launch_failed` nedenleri zamanlayıcının görevi hemen yeniden açmasını engeller.
 
 ### 1d · Plan yükleme ve snapshot üretici
 - **Durum:** bekliyor

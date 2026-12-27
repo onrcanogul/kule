@@ -37,6 +37,9 @@ Adaptörler agent'a özgü hook yükünü bu türlere çevirir (`events.kind`):
 | `permission_expired` | Köprü kararsız kapandı; soru artık terminalde |
 | `launch_failed` | Worktree ya da oturum açılamadı |
 | `deps_satisfied` | Bağlı olunan tüm görevler `done` oldu |
+| `deps_changed` | Plan dosyası değişti, başlamamış görevin bağımlılığı artık bitmiş değil (`ready`, `queued` → `blocked`) |
+| `slot_queued` / `slot_released` | Zamanlayıcı görevi yuva kuyruğuna aldı / çıkardı (`ready` ↔ `queued`) |
+| `ignored` | Tanınmayan ya da eski oturumdan gelen olay; durumu etkilemez |
 
 Hook karşılıkları `docs/05` içinde.
 
@@ -83,7 +86,7 @@ Tablo hali (testler bu tablodan yazılır):
 | `review`, `failed` | `user_action mark_done` | | `done` | | `UnblockDependents`, `Schedule` |
 | `failed` | `user_action retry` | | `running` | | `SendPrompt(kontrol çıktısı)` |
 | herhangi | `session_ended` | durum `running` ya da `waiting` | `waiting` | `session_closed` | `Notify` |
-| herhangi | `user_action stop` | yuva tutan durum | `ready` | | `KillSession`, `Schedule` |
+| herhangi | `user_action stop` | yuva tutan durum | `ready` | `stopped` | `KillSession`, `Schedule` |
 | `done` | `user_action rerun` | | `running` | | `Launch` |
 
 | `blocked` | `session_started`, `user_action start` | kullanıcı bağımlılığı atladı | `running` / `ready` | - / `launching` | - / `Launch` |
@@ -119,6 +122,7 @@ Zamanlayıcı her `Schedule` etkisinde ve her ayar değişikliğinde çalışır
 
 Kurallar:
 
+- `stopped` ve `launch_failed` nedenli görevler kendiliğinden başlatılmaz; `şimdi başlat` ister. Yoksa durdurulan görev hemen yeniden açılırdı.
 - `ready / launching` görev yuva tutar; oturum açılana kadar ikinci kez başlatılmaz.
 - `max_parallel` düşürüldüğünde çalışan oturumlar durdurulmaz; yalnızca yeni başlatma yapılmaz.
 - Duraklatma çalışan agent'ları durdurmaz; yalnızca yeni görev başlatmaz. Arayüzde bunu söyleyen bir satır olmalı.
