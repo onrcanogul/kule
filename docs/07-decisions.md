@@ -67,7 +67,7 @@ These were written into the documents without being discussed.
 3. **When does the branch of a finished task reach the main branch?** Kule does not merge. Since `1b` is branched off the branch of `1a`, the chain is consistent in itself; but with a dependency between phases, if the user forgets to merge, the task with `needs` starts from an old base.
 4. **Plan editing screen.** It has no design. In version 1 `kule.yaml` is written by hand. 7d does not start until the screen is designed.
 5. **Agent-based view.** Is a second view wanted that shows the board as "row = agent"? The data model is ready for it (the `agents` field); it is interface work only.
-6. **Selling.** License model, signing and notarization, automatic updates. No decision is needed until version 2 works.
+6. **Distribution.** Signing and notarization, automatic updates. No decision is needed until version 2 works.
    - Today `task dist` produces a `.dmg` with a temporary (ad-hoc) signature. Whoever downloads it sees a Gatekeeper warning on first launch and has to choose *System Settings > Privacy & Security > Open Anyway*.
    - Needed for distribution without a warning: an Apple Developer Program membership; a `Developer ID Application` certificate; signing with `codesign --options runtime --timestamp`, first `kulectl`, then `kule`, then the bundle (without `--deep`); submitting the `.dmg` with `xcrun notarytool submit --wait`, and `xcrun stapler staple`.
    - The WebView and launching agents are not expected to need extra entitlements under the hardened runtime, but this has not been tried.

@@ -84,4 +84,6 @@ task lint
 
 The rules of the code base and the full list of commands are in [CLAUDE.md](CLAUDE.md). To add a language, see the end of [docs/06-interface.md](docs/06-interface.md).
 
-The typeface is [JetBrains Mono](https://www.jetbrains.com/lp/mono/), under the [SIL Open Font License](frontend/public/fonts/OFL.txt).
+## License
+
+kule is under the [MIT License](LICENSE). The bundled typeface is [JetBrains Mono](https://www.jetbrains.com/lp/mono/), under the [SIL Open Font License](frontend/public/fonts/OFL.txt).
