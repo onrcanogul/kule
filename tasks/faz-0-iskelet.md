@@ -3,7 +3,7 @@
 Amaç: derlenen boş bir uygulama ve herkesin üzerine yazacağı ortak tipler.
 
 ### 0a · Depo ve Wails iskeleti
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** yok
 - **Dal:** `task/0a-skeleton`
 - **Oku:** `docs/02-mimari.md` (teknoloji seçimi, dizin yapısı, iki ikili dosya), `CLAUDE.md`
@@ -22,7 +22,7 @@ Amaç: derlenen boş bir uygulama ve herkesin üzerine yazacağı ortak tipler.
   - `internal/` altındaki hiçbir paket (`internal/app` dışında) Wails'i import etmez; bunu denetleyen bir test ya da lint kuralı vardır.
   - `CLAUDE.md` içindeki "Komutlar" bölümü gerçek komutlarla eşleşir.
 - **Doğrula:** `go build ./... && go vet ./... && go test ./... && (cd frontend && npm run build)`
-- **Not:**
+- **Not:** Wails v3.2.0. Go 1.27 yüzünden en düşük macOS 13. Çıplak `go build ./...` Wails'in kendi `-mmacosx-version-min=10.13` bayrağı yüzünden bağlayıcı uyarısı basar; `task` komutları `CGO_LDFLAGS` ile bunu susturur. JetBrains Mono v2.304.
 
 ### 0b · Ortak sözleşme ve örnek veri
 - **Durum:** bekliyor

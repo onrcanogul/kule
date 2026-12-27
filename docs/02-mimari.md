@@ -122,7 +122,7 @@ Wails'e dokunan tek paket. Servisleri bağlar, pencereyi ve menü çubuğunu kur
 | İzolasyon | git worktree | Paralel agent'lar aynı dosyalara basmaz |
 | Görev koşucu | Taskfile | Wails v3'ün kendi yapı sistemi bunu kullanıyor |
 
-Wails v3.0.0 kararlı sürümü yayınlandı; kurulum `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0` ve ardından `wails3 setup`. Görev 0a'da güncel kararlı sürümü kontrol et ve `go.mod` içinde sabitle. Kaynak: https://github.com/wailsapp/wails/releases
+Sabitlenen sürüm Wails v3.2.0 (`go.mod`); kurulum `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0`. `wails3` yalnızca `task dev` için gerekir. Go 1.27 en az macOS 13 istediği için uygulamanın alt sınırı da macOS 13'tür. Kaynak: https://github.com/wailsapp/wails/releases
 
 ## Dizin yapısı
 
@@ -137,12 +137,15 @@ kule/
 │   │   └── codex/
 │   ├── app/             # Wails bağlama (Wails'i import eden tek paket)
 │   ├── collector/
+│   ├── config/          # ~/.kule yolları ve config.yaml
 │   ├── plan/
 │   ├── runner/
 │   ├── snapshot/
 │   ├── state/
-│   └── store/
+│   ├── store/
+│   └── version/         # derleme bayrağıyla gelen sürüm
 ├── frontend/
+│   ├── embed.go         # dist/ klasörünü ikiliye gömer
 │   ├── src/
 │   │   ├── components/  # Pane, Marker, TaskCard, ...
 │   │   ├── screens/     # MainWindow, MenuBarWindow

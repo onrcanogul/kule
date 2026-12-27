@@ -1,0 +1,15 @@
+# build output
+/bin/
+/frontend/dist/*
+!/frontend/dist/.gitkeep
+/frontend/node_modules/
+/frontend/*.tsbuildinfo
+.task/
+.wails/
+
+# kule runtime files
+.kule/
+
+# scratch
+.superpowers/
+.DS_Store

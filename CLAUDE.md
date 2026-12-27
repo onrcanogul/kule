@@ -50,11 +50,13 @@ Görev bitince kısa bir özet ver: ne yapıldı, ne doğrulandı, açık kalan 
 
 ## Komutlar
 
-Faz 0 bittiğinde bu komutlar çalışır olmalı; değişirse bu bölümü güncelle.
+Gerekenler: Go 1.26+, Node 20.19+, `task` (`brew install go-task`), `wails3` (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0`, `PATH` üzerinde). Değişirse bu bölümü güncelle.
 
 ```sh
 task dev              # uygulamayı geliştirme modunda aç
-task build            # .app üret
+task build            # bin/kule.app üret (arm64 + amd64)
+task test             # bütün testler
+task lint             # gofmt, vet, Wails import sınırı
 go test ./...         # arka uç testleri
 cd frontend && npm test       # arayüz testleri
 cd frontend && npm run build  # tip kontrolü + derleme

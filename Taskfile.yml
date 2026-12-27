@@ -1,0 +1,98 @@
+version: '3'
+
+vars:
+  BIN: bin
+  VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
+  VERSION:
+    sh: git describe --tags --always --dirty 2>/dev/null || echo dev
+  LDFLAGS: -X kule/internal/version.Version={{.VERSION}}
+
+env:
+  CGO_ENABLED: 1
+  CGO_CFLAGS: -mmacosx-version-min=13.0
+  CGO_LDFLAGS: -mmacosx-version-min=13.0
+
+tasks:
+  default:
+    cmds: [task --list]
+
+  dev:
+    desc: open the app in development mode
+    cmds: ['wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}']
+
+  build:
+    desc: build bin/kule.app
+    deps: [frontend]
+    cmds:
+      - for: [arm64, amd64]
+        task: binaries
+        vars: { ARCH: '{{.ITEM}}' }
+      - lipo -create -output {{.BIN}}/kule {{.BIN}}/kule-arm64 {{.BIN}}/kule-amd64
+      - lipo -create -output {{.BIN}}/kulectl {{.BIN}}/kulectl-arm64 {{.BIN}}/kulectl-amd64
+      - rm {{.BIN}}/kule-arm64 {{.BIN}}/kule-amd64 {{.BIN}}/kulectl-arm64 {{.BIN}}/kulectl-amd64
+      - task: bundle
+        vars: { FROM: '{{.BIN}}', APP: '{{.BIN}}/kule.app' }
+
+  test:
+    desc: run all tests
+    deps: [test:go, test:frontend]
+
+  test:go: go test ./...
+
+  test:frontend:
+    dir: frontend
+    deps: [frontend:deps]
+    cmds: [npm test]
+
+  lint:
+    desc: static checks, including the Wails import boundary
+    cmds:
+      - test -z "$(gofmt -l cmd internal frontend/embed.go)"
+      - go vet ./...
+      - go test ./internal -run TestOnlyAppImportsWails
+
+  frontend:deps:
+    internal: true
+    dir: frontend
+    sources: [package.json, package-lock.json]
+    generates: [node_modules/.package-lock.json]
+    cmds: [npm install]
+
+  frontend:
+    internal: true
+    dir: frontend
+    deps: [frontend:deps]
+    cmds: [npm run build]
+
+  binaries:
+    internal: true
+    env: { GOOS: darwin, GOARCH: '{{.ARCH}}' }
+    cmds:
+      - go build -tags production -trimpath -ldflags "-s -w {{.LDFLAGS}}" -o {{.BIN}}/kule-{{.ARCH}} ./cmd/kule
+      - CGO_ENABLED=0 go build -trimpath -ldflags "-s -w {{.LDFLAGS}}" -o {{.BIN}}/kulectl-{{.ARCH}} ./cmd/kulectl
+
+  # A fresh bundle every time: codesign must not replace an old signature.
+  bundle:
+    internal: true
+    cmds:
+      - rm -rf {{.APP}}
+      - mkdir -p {{.APP}}/Contents/MacOS {{.APP}}/Contents/Resources
+      - cp {{.FROM}}/kule {{.FROM}}/kulectl {{.APP}}/Contents/MacOS/
+      - cp build/darwin/icons.icns {{.APP}}/Contents/Resources/
+      - sed "s/__VERSION__/{{.VERSION}}/g" build/darwin/Info.plist > {{.APP}}/Contents/Info.plist
+      - xattr -cr {{.APP}}
+      - codesign --force --deep --sign - {{.APP}}
+
+  dev:build:
+    cmds:
+      - go build -ldflags "{{.LDFLAGS}}" -o {{.BIN}}/dev/kule ./cmd/kule
+      - CGO_ENABLED=0 go build -ldflags "{{.LDFLAGS}}" -o {{.BIN}}/dev/kulectl ./cmd/kulectl
+      - task: bundle
+        vars: { FROM: '{{.BIN}}/dev', APP: '{{.BIN}}/kule-dev.app' }
+
+  dev:frontend:
+    dir: frontend
+    deps: [frontend:deps]
+    cmds: ['npm run dev -- --port {{.VITE_PORT}} --strictPort']
+
+  dev:run: '{{.BIN}}/kule-dev.app/Contents/MacOS/kule'
