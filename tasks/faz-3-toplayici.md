@@ -78,7 +78,7 @@ Adaptör görevlerine (3b, 3c) başlamadan önce `docs/05` başındaki resmi dok
 - **Not:** `kulectl hook` uygulama kapalıyken ortanca 6 ms. Hook komutu `PATH`'e değil `~/.kule/bin/kulectl` bağlantısına bakar. Ayar dosyası işlemleri `internal/hooks` içinde (7b de kullanacak). Uygulama açıkken 300 ms'yi aşan olay spool'a düşer, 3e onu düzenli boşaltır.
 
 ### 3e · Olay hattı
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 3a, 3b, 3c, 1d
 - **Dal:** `task/3e-pipeline`
 - **Oku:** `docs/04-durum-makinesi.md` (oturum ile görevi eşleme, yeniden oynatma), `docs/02-mimari.md` (genel resim)
@@ -93,7 +93,7 @@ Adaptör görevlerine (3b, 3c) başlamadan önce `docs/05` başındaki resmi dok
   - Aynı olay iki kez gelirse (spool + canlı) durum bozulmaz.
   - `kulectl replay` temiz veritabanında fark bulmaz.
 - **Doğrula:** `go test -race ./internal/... && go run ./cmd/kulectl replay --help`
-- **Not:**
+- **Not:** Yeniden oturum açan eski oturumun gecikmiş kapanışı yok sayılır. Port doluysa uygulama açık kalır, olaylar spool'dan 2 sn'de bir alınır. Eşlenmeyen oturumlardan yalnızca projenin dizinindekiler gösterilir. `UnmatchedSessions` alanı 1d'de zaten vardı.
 
 ### 3f · Uçtan uca deneme
 - **Durum:** bekliyor

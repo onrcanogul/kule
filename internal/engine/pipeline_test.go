@@ -1,0 +1,306 @@
+package engine
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"kule/internal/collector"
+	"kule/internal/config"
+	"kule/internal/snapshot"
+	"kule/internal/spool"
+	"kule/internal/state"
+	"kule/internal/store"
+)
+
+func freePort(t *testing.T) int {
+	t.Helper()
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	return ln.Addr().(*net.TCPAddr).Port
+}
+
+// online starts an engine whose collector listens on a free port.
+func online(t *testing.T, planText string) *fixture {
+	t.Helper()
+	f := start(t, planText)
+	f.Close()
+	if err := config.SetPort(f.opts.Paths, freePort(t)); err != nil {
+		t.Fatal(err)
+	}
+	f.reopen()
+	f.Start(func(snapshot.PlanSnapshot) {})
+	return f
+}
+
+// sample loads a recorded payload and overrides some of its fields.
+func sample(t *testing.T, name string, set map[string]any) []byte {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("../../testdata/hooks", name+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := map[string]any{}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	for k, v := range set {
+		doc[k] = v
+	}
+	raw, err = json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+type delivery struct {
+	agent, uid, task string
+	body             []byte
+}
+
+func (f *fixture) post(d delivery) {
+	f.t.Helper()
+	req, err := http.NewRequest(http.MethodPost, fmt.Sprintf("http://127.0.0.1:%d/v1/events/%s", f.cfg.Port, d.agent), bytes.NewReader(d.body))
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	token, err := config.Token(f.paths)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set(collector.HeaderEvent, d.uid)
+	req.Header.Set(collector.HeaderTask, d.task)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode >= 300 {
+		f.t.Fatalf("%s: %s", d.body, res.Status)
+	}
+}
+
+func (f *fixture) claude(name, uid string) {
+	f.t.Helper()
+	f.post(delivery{"claude", uid, "1a", sample(f.t, "claude/"+name, nil)})
+}
+
+func (f *fixture) expect(key string, status state.Status, reason string) {
+	f.t.Helper()
+	eventually(f.t, fmt.Sprintf("%s to be %s/%s", key, status, reason), func() bool {
+		t, err := f.task(key)
+		return err == nil && t.State.Status == status && t.State.Reason == reason
+	})
+}
+
+func TestClaudeSessionDrivesTheTask(t *testing.T) {
+	f := online(t, testPlan)
+	if !f.snap().Collector.Online {
+		t.Fatal("collector offline")
+	}
+	f.expect("1a", state.Ready, "")
+	for i, step := range []struct {
+		sample string
+		status state.Status
+		reason string
+	}{
+		{"session_start", state.Running, ""},
+		{"user_prompt_submit", state.Running, ""},
+		{"post_tool_use", state.Running, ""},
+		{"permission_request", state.Waiting, state.ReasonPermission},
+		{"notification_permission", state.Waiting, state.ReasonPermission},
+		{"post_tool_use", state.Running, ""},
+		{"stop", state.Waiting, state.ReasonTurnEnded},
+		{"user_prompt_submit", state.Running, ""},
+		{"interrupt", state.Waiting, state.ReasonTurnEnded},
+		{"session_end", state.Waiting, state.ReasonSessionClosed},
+		{"session_start", state.Running, ""},
+	} {
+		// The same event arriving twice (spool and live) must change nothing.
+		for range 2 {
+			f.claude(step.sample, fmt.Sprintf("event-%d", i))
+		}
+		f.expect("1a", step.status, step.reason)
+	}
+	history, err := f.store.EventHistory(mustTask(t, f, "1a").ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(history) < 11 || len(history) > 12 { // 11 samples, plus deps_satisfied
+		t.Errorf("%d events in the history", len(history))
+	}
+	f.replayMatches()
+}
+
+func mustTask(t *testing.T, f *fixture, key string) store.Task {
+	t.Helper()
+	task, err := f.task(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return task
+}
+
+// replayMatches does what `kulectl replay` does.
+func (f *fixture) replayMatches() {
+	f.t.Helper()
+	for _, key := range []string{"1a", "1b", "2a"} {
+		task := mustTask(f.t, f, key)
+		history, err := f.store.EventHistory(task.ID)
+		if err != nil {
+			f.t.Fatal(err)
+		}
+		got := state.TaskState{Status: state.Blocked}
+		for _, row := range history {
+			ev, err := store.DecodeEvent(row)
+			if err != nil {
+				f.t.Fatal(err)
+			}
+			got, _ = state.Reduce(got, ev, row.ReceivedAt)
+		}
+		if got.Status != task.State.Status || got.Reason != task.State.Reason {
+			f.t.Errorf("%s: stored %s/%s, replayed %s/%s", key, task.State.Status, task.State.Reason, got.Status, got.Reason)
+		}
+	}
+}
+
+func TestSessionMatching(t *testing.T) {
+	f := online(t, testPlan)
+	tree := filepath.Join(f.repo, ".kule", "worktrees", "1b")
+	if err := os.MkdirAll(filepath.Join(tree, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.SetWorkspace(mustTask(t, f, "1b").ID, "task/1b", "", tree, ""); err != nil {
+		t.Fatal(err)
+	}
+	begin := func(session, cwd, header string) {
+		f.post(delivery{"codex", "", header, sample(t, "codex/session_start", map[string]any{"session_id": session, "cwd": cwd})})
+	}
+
+	begin("s1", filepath.Join(tree, "sub"), "1a") // the worktree beats a stale header
+	f.expect("1b", state.Running, "")
+	f.expect("1a", state.Ready, "")
+
+	f.post(delivery{"codex", "", "1a", sample(t, "codex/stop", map[string]any{"session_id": "s1", "cwd": "/elsewhere"})}) // a known session beats both
+	f.expect("1b", state.Waiting, state.ReasonTurnEnded)
+	f.expect("1a", state.Ready, "")
+
+	begin("s2", tree+"-other", "") // a sibling directory is not the worktree
+	begin("s3", filepath.Join(f.repo, "x"), "9z")
+	begin("s4", "/somewhere/else", "")
+	eventually(t, "the project's unmatched sessions", func() bool {
+		u := f.snap().Unmatched
+		return len(u) == 2 && strings.HasPrefix(u[0].Cwd, f.repo) && strings.HasPrefix(u[1].Cwd, f.repo)
+	})
+	session, err := f.store.FindSession("codex", "s3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.BindSession(session.ID, "1a"); err != nil {
+		t.Fatal(err)
+	}
+	f.post(delivery{"codex", "", "", sample(t, "codex/session_start", map[string]any{"session_id": "s3", "cwd": "/"})})
+	f.expect("1a", state.Running, "")
+}
+
+func TestOldSessionCannotCloseANewOne(t *testing.T) {
+	f := online(t, testPlan)
+	send := func(name, session string) {
+		f.post(delivery{"claude", "", "1a", sample(t, "claude/"+name, map[string]any{"session_id": session})})
+	}
+	send("session_start", "old")
+	time.Sleep(2 * time.Millisecond)
+	send("session_start", "new")
+	send("session_end", "old")
+	f.expect("1a", state.Running, "")
+	send("session_end", "new")
+	f.expect("1a", state.Waiting, state.ReasonSessionClosed)
+	f.replayMatches()
+}
+
+func TestDoneReportedThroughTheToolHook(t *testing.T) {
+	f := online(t, testPlan)
+	f.claude("session_start", "")
+	f.post(delivery{"claude", "", "1a", sample(t, "claude/post_tool_use", map[string]any{
+		"tool_name": "Bash", "tool_input": map[string]any{"command": "kulectl task done"},
+	})})
+	f.expect("1a", state.Verifying, "")
+}
+
+func TestMissedEventsAreCaughtUp(t *testing.T) {
+	f := online(t, testPlan)
+	entry := func(name, uid string) spool.Entry {
+		return spool.Entry{UID: uid, At: time.Now(), Agent: "claude", Task: "1a", Payload: sample(t, "claude/"+name, nil)}
+	}
+	f.Close() // a whole turn happens while the app is closed
+	for i, name := range []string{"session_start", "user_prompt_submit", "stop"} {
+		if err := spool.Append(f.opts.Paths.Spool(), entry(name, strconv.Itoa(i))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.reopen()
+	f.Start(func(snapshot.PlanSnapshot) {})
+	f.expect("1a", state.Waiting, state.ReasonTurnEnded)
+
+	if err := spool.Append(f.opts.Paths.Spool(), entry("user_prompt_submit", "late")); err != nil {
+		t.Fatal(err)
+	}
+	f.expect("1a", state.Running, "") // picked up while running
+}
+
+func TestUnreadablePayloadIsRecordedOnce(t *testing.T) {
+	f := online(t, testPlan)
+	f.post(delivery{"claude", "x", "1a", []byte(`{"no":"event name"}`)})
+	eventually(t, "the event to be settled", func() bool {
+		left, err := f.store.UnprocessedRaw()
+		return err == nil && len(left) == 0
+	})
+	f.expect("1a", state.Ready, "")
+}
+
+func TestBusyPort(t *testing.T) {
+	f := start(t, testPlan)
+	f.Close()
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	port := ln.Addr().(*net.TCPAddr).Port
+	if err := config.SetPort(f.opts.Paths, port); err != nil {
+		t.Fatal(err)
+	}
+	f.reopen()
+	f.Start(func(snapshot.PlanSnapshot) {})
+	if c := f.snap().Collector; c.Online || c.Error == "" || c.Port != port {
+		t.Fatalf("%+v", c)
+	}
+	if err := f.TryNextPort(); err != nil {
+		t.Fatal(err)
+	}
+	c := f.snap().Collector
+	if !c.Online || c.Error != "" || c.Port <= port {
+		t.Fatalf("%+v", c)
+	}
+	if cfg, err := config.Load(f.opts.Paths); err != nil || cfg.Port != c.Port {
+		t.Errorf("port not saved: %d %v", cfg.Port, err)
+	}
+	f.claude("session_start", "")
+	f.expect("1a", state.Running, "")
+	if f.TryNextPort() == nil {
+		t.Error("a working collector must not move")
+	}
+}

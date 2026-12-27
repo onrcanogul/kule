@@ -1,0 +1,187 @@
+package engine
+
+import (
+	"errors"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"kule/internal/agents"
+	"kule/internal/collector"
+	"kule/internal/state"
+	"kule/internal/store"
+)
+
+const self = "kule" // agent name on events kule itself produces
+
+// HandleEvent interprets one stored hook event: normalize, find the session
+// and its task, run the state machine, perform the effects.
+func (e *Engine) HandleEvent(in collector.Incoming) error {
+	_, _, err := e.interpret(in)
+	return err
+}
+
+// interpret returns the normalized event and the task it belongs to; the task
+// is zero when the session matches none.
+func (e *Engine) interpret(in collector.Incoming) (state.Event, store.Task, error) {
+	e.events.Lock() // events of one session must not overtake each other
+	defer e.events.Unlock()
+
+	row := store.EventRow{UID: store.RawUID(in.RawID), ReceivedAt: in.At, Agent: in.Agent}
+	ev, err := agents.All[in.Agent].Normalize(in.Body)
+	if err != nil {
+		e.log.Warn("unreadable hook payload", "raw", in.RawID, "agent", in.Agent, "error", err)
+		row.Kind, row.Raw = string(state.Ignored), "{}"
+		_, err := e.store.AppendEvent(row)
+		return state.Event{Kind: state.Ignored}, store.Task{}, err
+	}
+	session, task, err := e.attach(in, ev)
+	if err != nil {
+		return ev, task, err
+	}
+	row.SessionID = session.ID
+	if ev.Kind == state.SessionEnded && session.ID != 0 {
+		if err := e.store.EndSession(session.ID, in.At); err != nil {
+			return ev, task, err
+		}
+	}
+	if task.ID == 0 {
+		row.Kind, row.Summary, row.Raw = string(ev.Kind), ev.Summary, "{}"
+		_, err := e.store.AppendEvent(row)
+		return ev, task, err
+	}
+	if ev, err = e.refine(ev, session, task); err != nil {
+		return ev, task, err
+	}
+	applied, err := e.store.Apply(task.ID, ev, row)
+	if err != nil {
+		return ev, task, err
+	}
+	e.perform(applied, in.At)
+	return ev, applied.Task, nil
+}
+
+// attach finds or creates the session and matches it to a task, in the order
+// given in docs/04-durum-makinesi.md.
+func (e *Engine) attach(in collector.Incoming, ev state.Event) (store.Session, store.Task, error) {
+	var none store.Task
+	session, err := e.store.FindSession(in.Agent, ev.AgentSession)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return session, none, err
+	}
+	taskID := session.TaskID
+	if taskID == 0 {
+		if taskID, err = e.matchTask(in, ev.Cwd); err != nil {
+			return session, none, err
+		}
+	}
+	if ev.AgentSession != "" {
+		session, err = e.store.SaveSession(store.Session{
+			TaskID: taskID, Agent: in.Agent, AgentSession: ev.AgentSession, Cwd: ev.Cwd, StartedAt: in.At,
+		})
+		if err != nil {
+			return session, none, err
+		}
+	}
+	if taskID == 0 {
+		return session, none, nil
+	}
+	task, err := e.store.Task(taskID)
+	return session, task, err
+}
+
+func (e *Engine) matchTask(in collector.Incoming, cwd string) (int64, error) {
+	if cwd != "" {
+		if real, err := filepath.EvalSymlinks(cwd); err == nil {
+			cwd = real
+		}
+		tasks, err := e.store.TasksWithWorktree()
+		if err != nil {
+			return 0, err
+		}
+		for _, t := range tasks {
+			if within(cwd, t.Worktree) {
+				return t.ID, nil
+			}
+		}
+	}
+	if in.Task == "" {
+		return 0, nil
+	}
+	planID, _ := strconv.ParseInt(in.Plan, 10, 64)
+	if planID == 0 {
+		e.mu.Lock()
+		planID = e.planID
+		e.mu.Unlock()
+	}
+	t, err := e.store.TaskByKey(planID, in.Task)
+	if errors.Is(err, store.ErrNotFound) {
+		return 0, nil
+	}
+	return t.ID, err
+}
+
+func within(path, dir string) bool {
+	return dir != "" && (path == dir || strings.HasPrefix(path, dir+string(filepath.Separator)))
+}
+
+// refine adds what only the database knows to an event.
+func (e *Engine) refine(ev state.Event, session store.Session, task store.Task) (state.Event, error) {
+	switch ev.Kind {
+	case state.DoneReported:
+		plan, err := e.store.Plan(task.PlanID)
+		if err != nil {
+			return ev, err
+		}
+		ev.Verify = plan.AutoVerify && task.VerifyCmd != ""
+	case state.SessionEnded, state.TurnCompleted:
+		// A replaced session says goodbye after its successor has started.
+		latest, err := e.store.LatestSession(task.ID)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return ev, err
+		}
+		if session.ID != 0 && latest.ID != session.ID && latest.EndedAt.IsZero() {
+			ev.Kind = state.Ignored
+		}
+	case state.PermissionRequested:
+		// The agent's reminder about a request that is already on screen.
+		waiting := task.State.Reason == state.ReasonPermission || task.State.Reason == state.ReasonPermissionTerminal
+		if ev.Tool == "" && waiting {
+			ev.Kind = state.Ignored
+		}
+	}
+	return ev, nil
+}
+
+// emit applies an event that kule itself produced.
+func (e *Engine) emit(taskID int64, ev state.Event) (store.Applied, error) {
+	now := e.now()
+	applied, err := e.store.Apply(taskID, ev, store.EventRow{ReceivedAt: now, Agent: self})
+	if err != nil {
+		return applied, err
+	}
+	e.perform(applied, now)
+	return applied, nil
+}
+
+// perform carries out what the state machine asked for. at is when the event
+// happened, which can be long ago for events that waited in the spool.
+func (e *Engine) perform(a store.Applied, at time.Time) {
+	for _, effect := range a.Effects {
+		switch effect {
+		case state.EffectUnblockDependents:
+			if err := e.store.SettleDeps(a.Task.PlanID, e.now()); err != nil {
+				e.log.Error("dependents not unblocked", "task", a.Task.Key, "error", err)
+			}
+		case state.EffectNotify:
+			e.notify(a.Task, at)
+		default:
+			e.log.Info("effect not implemented", "effect", effect, "task", a.Task.Key)
+		}
+	}
+}
+
+func (e *Engine) notify(t store.Task, at time.Time) {
+	e.log.Info("needs attention", "task", t.Key, "status", t.State.Status, "reason", t.State.Reason, "at", at)
+}

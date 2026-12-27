@@ -41,3 +41,8 @@ func (s *Service) AddProject() error {
 
 func (s *Service) OpenProject(path string) error   { return s.engine.OpenProject(path) }
 func (s *Service) RemoveProject(path string) error { return s.engine.RemoveProject(path) }
+
+func (s *Service) BindSession(id int64, taskKey string) error {
+	return s.engine.BindSession(id, taskKey)
+}
+func (s *Service) TryNextPort() error { return s.engine.TryNextPort() }

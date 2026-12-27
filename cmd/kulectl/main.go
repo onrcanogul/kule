@@ -17,6 +17,7 @@ const usage = `kullanım: kulectl <komut>
   plan validate      kule.yaml dosyasını denetler
   install-hooks      agent hook'larını kurar
   uninstall-hooks    kule'nin eklediği hook'ları kaldırır
+  replay             kayıtlı olayları baştan oynatıp durumla karşılaştırır
   task done          görevin bittiğini bildirir
   --version          sürümü yazar
 `
@@ -49,6 +50,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return runTask(args[1:], stdout, stderr)
 	case "install-hooks", "uninstall-hooks":
 		return installHooks(args[0] == "install-hooks", args[1:], stdout, stderr)
+	case "replay":
+		return replay(args[1:], stdout, stderr)
 	case "task":
 		fmt.Fprintln(stderr, "henüz yok")
 	default:

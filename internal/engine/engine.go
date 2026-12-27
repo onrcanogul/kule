@@ -6,9 +6,11 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
+	"kule/internal/collector"
 	"kule/internal/config"
 	"kule/internal/snapshot"
 	"kule/internal/store"
@@ -38,6 +40,8 @@ type Engine struct {
 
 	changed chan struct{}
 
+	events sync.Mutex // held while one hook event is interpreted
+
 	mu       sync.Mutex // guards everything below
 	cfg      config.Config
 	project  store.Project // zero when none is open
@@ -45,6 +49,9 @@ type Engine struct {
 	planFile fileStamp
 	problem  *snapshot.Problem
 	listener func(snapshot.PlanSnapshot)
+
+	server       *collector.Server // nil while the port is not open
+	collectorErr string
 }
 
 // New opens the database and the last project. Nothing runs until Start.
@@ -82,8 +89,10 @@ func (e *Engine) Start(onChange func(snapshot.PlanSnapshot)) {
 	e.mu.Lock()
 	e.listener = onChange
 	e.mu.Unlock()
+	e.listen()
 	e.loop(e.publish)
 	e.loop(e.watchPlan)
+	e.loop(e.watchSpool)
 	e.touch()
 }
 
@@ -98,8 +107,15 @@ func (e *Engine) loop(fn func()) {
 // Close stops background work and closes the database.
 func (e *Engine) Close() error {
 	e.cancel()
+	e.mu.Lock()
+	server := e.server
+	e.mu.Unlock()
+	var err error
+	if server != nil {
+		err = server.Close()
+	}
 	e.wg.Wait()
-	return e.store.Close()
+	return errors.Join(err, e.store.Close())
 }
 
 func (e *Engine) now() time.Time { return e.opts.Now() }
@@ -142,6 +158,7 @@ func (e *Engine) publish() {
 func (e *Engine) Snapshot() (snapshot.PlanSnapshot, error) {
 	e.mu.Lock()
 	project, planID, problem, cfg := e.project, e.planID, e.problem, e.cfg
+	online, collectorErr := e.server != nil, e.collectorErr
 	e.mu.Unlock()
 
 	snap := snapshot.Empty(e.now())
@@ -158,9 +175,12 @@ func (e *Engine) Snapshot() (snapshot.PlanSnapshot, error) {
 	for _, p := range projects {
 		snap.Projects = append(snap.Projects, snapshot.Project{Name: p.Name, Path: p.Path})
 	}
+	snap.Unmatched = slices.DeleteFunc(snap.Unmatched, func(x snapshot.UnmatchedSession) bool {
+		return !within(x.Cwd, project.Path)
+	})
 	snap.Project = snapshot.Project{Name: project.Name, Path: project.Path}
 	snap.Problem = problem
-	snap.Collector = snapshot.Collector{Online: true, Port: cfg.Port}
+	snap.Collector = snapshot.Collector{Online: online, Port: cfg.Port, Error: collectorErr}
 	snap.Environment = snapshot.Environment{KulectlInPath: true, Tmux: true, Notifications: "unknown"}
 	return snap, nil
 }

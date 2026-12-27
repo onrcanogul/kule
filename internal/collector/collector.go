@@ -189,6 +189,12 @@ func Recover(spoolPath string, opts Options) error {
 		plan, task, _ := strings.Cut(r.Summary, "/")
 		s.handle(Incoming{RawID: r.ID, Agent: r.Agent, Plan: plan, Task: task, Body: []byte(r.Raw), At: r.ReceivedAt})
 	}
+	return DrainSpool(spoolPath, opts)
+}
+
+// DrainSpool takes in events that hooks could not deliver.
+func DrainSpool(spoolPath string, opts Options) error {
+	s := &Server{opts: opts}
 	return spool.Drain(spoolPath, func(e spool.Entry) error {
 		if !slices.Contains(opts.Agents, e.Agent) || len(e.Payload) == 0 {
 			opts.Log.Warn("spool entry skipped", "agent", e.Agent)
