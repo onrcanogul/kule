@@ -206,15 +206,6 @@ func TestSessionMatching(t *testing.T) {
 		u := f.snap().Unmatched
 		return len(u) == 2 && strings.HasPrefix(u[0].Cwd, f.repo) && strings.HasPrefix(u[1].Cwd, f.repo)
 	})
-	session, err := f.store.FindSession("codex", "s3")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := f.BindSession(session.ID, "1a"); err != nil {
-		t.Fatal(err)
-	}
-	f.post(delivery{"codex", "", "", sample(t, "codex/session_start", map[string]any{"session_id": "s3", "cwd": "/"})})
-	f.expect("1a", state.Running, "")
 }
 
 func TestOldSessionCannotCloseANewOne(t *testing.T) {
@@ -364,28 +355,39 @@ func TestSessionsWithoutATaskAreFollowed(t *testing.T) {
 	at := func() string { return store.FormatTime(c.now) }
 
 	send("session_start", map[string]any{"session_title": "7K entegrasyonu"})
-	expect(snapshot.UnmatchedSession{Title: "7K entegrasyonu", Status: state.Idle, LastEventAt: at()})
+	expect(snapshot.UnmatchedSession{Title: "7K entegrasyonu", Status: state.Idle, LastEventAt: at(), Current: true})
 	c.add(time.Minute)
 	send("post_tool_use", map[string]any{}) // carries no title
-	expect(snapshot.UnmatchedSession{Title: "7K entegrasyonu", Status: state.Running, LastEventAt: at()})
+	expect(snapshot.UnmatchedSession{Title: "7K entegrasyonu", Status: state.Running, LastEventAt: at(), Current: true})
 	last := at()
 	c.add(11 * time.Minute)
-	expect(snapshot.UnmatchedSession{Title: "7K entegrasyonu", Status: state.Running, LastEventAt: last, Stale: true})
+	expect(snapshot.UnmatchedSession{Title: "7K entegrasyonu", Status: state.Running, LastEventAt: last, Current: true, Stale: true})
 	send("stop", map[string]any{"session_title": "7K bitti"})
-	expect(snapshot.UnmatchedSession{Title: "7K bitti", Status: state.Idle, LastEventAt: at()})
+	expect(snapshot.UnmatchedSession{Title: "7K bitti", Status: state.Idle, LastEventAt: at(), Current: true})
 
-	// Attached to a task it stays in the list, so it can be taken back.
 	id := f.snap().Unmatched[0].ID
-	if err := f.BindSession(id, "1a"); err != nil {
+	if err := errors.Join(f.ShelveSession(id, false), f.NoteSession(id, " 7G  bekliyor ")); err != nil {
 		t.Fatal(err)
+	}
+	if x := f.snap().Unmatched[0]; x.Current || x.Note != "7G bekliyor" {
+		t.Errorf("%+v", x)
 	}
 	c.add(time.Minute)
-	send("post_tool_use", map[string]any{})
-	expect(snapshot.UnmatchedSession{Title: "7K bitti", TaskKey: "1a", Status: state.Running, LastEventAt: at()})
-	if err := f.UnbindSession(id); err != nil {
+	send("post_tool_use", map[string]any{}) // it works again
+	send("stop", map[string]any{})
+	if x := f.snap().Unmatched[0]; !x.Current {
+		t.Errorf("%+v", x)
+	}
+	c.add(13 * time.Hour)
+	if x := f.snap().Unmatched[0]; x.Current {
+		t.Errorf("%+v", x)
+	}
+	if err := f.ShelveSession(id, true); err != nil {
 		t.Fatal(err)
 	}
-	expect(snapshot.UnmatchedSession{Title: "7K bitti", Status: state.Running, LastEventAt: at()})
+	if x := f.snap().Unmatched[0]; !x.Current {
+		t.Errorf("%+v", x)
+	}
 
 	// Closing the Claude app sends no goodbye.
 	c.add(25 * time.Hour)
@@ -467,5 +469,34 @@ func TestOpenSessionLeadsToTheAgentsApp(t *testing.T) {
 	}
 	if got := strings.Join(f.run.printed, ","); !strings.Contains(got, "/usr/bin/open claude://claude.ai/epitaxy/local_1") {
 		t.Error(got)
+	}
+}
+
+func TestCurrentSessionsShowTheirProgress(t *testing.T) {
+	f, c, _ := quiet(t, testPlan)
+	const id = "11111111-aaaa"
+	dir := filepath.Join(f.opts.Home, ".claude/projects/-p")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	put := func(second string) {
+		t.Helper()
+		write(t, filepath.Join(dir, id+".jsonl"), `{"type":"assistant","message":{"content":[{"type":"text","text":"Bakıyorum"},{"type":"tool_use","name":"TodoWrite","input":{"todos":[{"content":"Bak","status":"completed"},{"content":"Yaz","status":"`+second+`"}]}}]}}`+"\n")
+		body := sample(t, "claude/post_tool_use", map[string]any{"session_id": id, "cwd": f.repo})
+		if err := f.HandleEvent(collector.Incoming{RawID: c.now.UnixNano(), Agent: "claude", At: c.now, Body: body}); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.readProgress(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("in_progress")
+	if x := f.snap().Unmatched[0]; x.StepsDone != 1 || x.StepsTotal != 2 || x.Step != "Yaz" || x.LastMessage != "Bakıyorum" {
+		t.Errorf("%+v", x)
+	}
+	c.add(time.Minute)
+	put("completed")
+	if x := f.snap().Unmatched[0]; x.StepsDone != 2 || x.Step != "" {
+		t.Errorf("%+v", x)
 	}
 }

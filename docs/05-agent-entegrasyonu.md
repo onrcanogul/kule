@@ -101,7 +101,7 @@ Hook'lar yalnızca bağlandıktan sonra hareket eden oturumu bildirir. Boştakil
 - `claude agents --json`: açık oturumlar ve durumları (`busy`, `waiting`, `idle`). Resmi komuttur.
 - `~/Library/Application Support/Claude/claude-code-sessions/*/*/local_*.json`: masaüstü uygulamasının kayıtları. Yalnızca `cliSessionId`, `title`, `cwd`, `isArchived`, `lastActivityAt` okunur. **Belgelenmemiş biçimdir**; değişirse boştaki oturumlar listeden düşer, başka bir şey bozulmaz.
 
-- `~/.claude/projects/*/<oturum>.jsonl`: yalnızca kullanıcı bir oturumu seçince, son 4 MB'ı okunur; son mesajlar, son araç ve oturumun görev listesi buradan gelir. Bu da belgelenmemiş biçimdir, anlaşılmayan satır atlanır.
+- `~/.claude/projects/*/<oturum>.jsonl`: süren oturumlar hareket ettikçe, eskiler yalnızca seçilince, son 4 MB'ı okunur; son mesajlar, son araç ve oturumun görev listesi buradan gelir. Bu da belgelenmemiş biçimdir, anlaşılmayan satır atlanır.
 
 `claude'da aç`, `claude://claude.ai/epitaxy/<local_…>` adresini açar. Kule bu dosyalara yazmaz. Yalnızca kule'ye eklenmiş projelerin oturumları alınır.
 

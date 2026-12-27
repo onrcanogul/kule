@@ -68,6 +68,8 @@ type Engine struct {
 	noticed       map[int64]time.Time // task id -> last notification
 	silent        map[int64]time.Time // task id -> last event before an announced silence
 
+	progress map[int64]progress // of current sessions, by row id
+
 	asked map[int64]*question // open permission requests by row id
 
 	closed    bool
@@ -105,7 +107,7 @@ func New(opts Options) (*Engine, error) {
 	}
 	e := &Engine{opts: opts, paths: opts.Paths, log: opts.Log, store: st, cfg: cfg, changed: make(chan struct{}, 1),
 		notifications: "unknown", tools: tools{tmux: true, kulectl: true}, noticed: map[int64]time.Time{}, silent: map[int64]time.Time{},
-		launching: map[int64]context.CancelFunc{}, asked: map[int64]*question{}, last: map[int64]chan struct{}{}, opened: map[int64]time.Time{}}
+		launching: map[int64]context.CancelFunc{}, asked: map[int64]*question{}, progress: map[int64]progress{}, last: map[int64]chan struct{}{}, opened: map[int64]time.Time{}}
 	e.ctx, e.cancel = context.WithCancel(context.Background())
 	// Asking the login shell for PATH takes a moment, so it waits until needed.
 	e.runner = sync.OnceValues(func() (Runner, error) {
@@ -238,8 +240,13 @@ func (e *Engine) Snapshot() (snapshot.PlanSnapshot, error) {
 		snap.Projects = append(snap.Projects, snapshot.Project{Name: p.Name, Path: p.Path})
 	}
 	snap.Unmatched = slices.DeleteFunc(snap.Unmatched, func(x snapshot.UnmatchedSession) bool {
-		return x.TaskKey == "" && !within(x.Cwd, project.Path)
+		return !within(x.Cwd, project.Path)
 	})
+	e.mu.Lock()
+	for i := range snap.Unmatched {
+		e.progress[snap.Unmatched[i].ID].show(&snap.Unmatched[i])
+	}
+	e.mu.Unlock()
 	snap.Project = snapshot.Project{Name: project.Name, Path: project.Path}
 	snap.Problem = problem
 	snap.Collector = snapshot.Collector{Online: online, Port: cfg.Port, Error: collectorErr}

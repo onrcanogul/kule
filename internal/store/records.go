@@ -69,7 +69,8 @@ type Session struct {
 	Status       state.Status // see state.Watch
 	Reason       string
 	SeenAt       time.Time // last event
-	ByHand       bool      // attached to its task by the user
+	Shelf        int       // where the user put it: 1 current, -1 old, 0 undecided
+	Note         string    // the user's own
 	Listed       bool      // in the agent's own session list
 }
 
@@ -455,11 +456,13 @@ func (s *Store) EventHistory(taskID int64) ([]EventRow, error) {
 	return query(s.db, scanEvent, `SELECT `+eventColumns+` FROM events WHERE task_id = ? ORDER BY id`, taskID)
 }
 
-// LastTaskEvents returns the newest event of each task in a plan.
+// LastTaskEvents returns the newest event of each task in a plan. Events of a
+// session that no longer belongs to the task do not count.
 func (s *Store) LastTaskEvents(planID int64) (map[int64]EventRow, error) {
 	rows, err := query(s.db, scanEvent, `SELECT `+eventColumns+` FROM events WHERE id IN (
 		SELECT MAX(e.id) FROM events e JOIN tasks t ON t.id = e.task_id
-		WHERE t.plan_id = ? AND e.kind NOT IN ('ignored', 'deps_satisfied', 'deps_changed', 'slot_queued', 'slot_released')
+		LEFT JOIN sessions s ON s.id = e.session_id
+		WHERE t.plan_id = ? AND (s.id IS NULL OR s.task_id = e.task_id) AND e.kind NOT IN ('ignored', 'deps_satisfied', 'deps_changed', 'slot_queued', 'slot_released')
 		GROUP BY e.task_id)`, planID)
 	out := map[int64]EventRow{}
 	for _, r := range rows {
@@ -484,11 +487,11 @@ func (s *Store) UnprocessedRaw() ([]EventRow, error) {
 
 // --- sessions ---
 
-const sessionColumns = `id, COALESCE(task_id, 0), agent, agent_session, cwd, tmux_name, started_at, ended_at, title, status, reason, seen_at, by_hand, listed = 1`
+const sessionColumns = `id, COALESCE(task_id, 0), agent, agent_session, cwd, tmux_name, started_at, ended_at, title, status, reason, seen_at, shelf, note, listed = 1`
 
 func scanSession(row interface{ Scan(...any) error }, x *Session) error {
 	return row.Scan(&x.ID, &x.TaskID, &x.Agent, &x.AgentSession, &x.Cwd, &x.TmuxName, stamp{&x.StartedAt}, stamp{&x.EndedAt},
-		&x.Title, &x.Status, &x.Reason, stamp{&x.SeenAt}, &x.ByHand, &x.Listed)
+		&x.Title, &x.Status, &x.Reason, stamp{&x.SeenAt}, &x.Shelf, &x.Note, &x.Listed)
 }
 
 // FindSession looks a session up by the agent's own id.
@@ -521,20 +524,21 @@ func (s *Store) SaveSession(x Session) (Session, error) {
 	return x, err
 }
 
-// BindSession attaches an unmatched session to a task.
-func (s *Store) BindSession(sessionID, taskID int64) error {
-	return s.exec(`UPDATE sessions SET task_id = ?, by_hand = 1 WHERE id = ?`, taskID, sessionID)
+// ShelveSession keeps a session among the current ones (1) or puts it with the
+// old ones (-1) until it works again.
+func (s *Store) ShelveSession(id int64, shelf int) error {
+	return s.exec(`UPDATE sessions SET shelf = ? WHERE id = ?`, shelf, id)
 }
 
-// UnbindSession undoes BindSession. Sessions kule opened stay with their task.
-func (s *Store) UnbindSession(sessionID int64) error {
-	return s.exec(`UPDATE sessions SET task_id = NULL, by_hand = 0 WHERE id = ? AND by_hand = 1`, sessionID)
+func (s *Store) NoteSession(id int64, note string) error {
+	return s.exec(`UPDATE sessions SET note = ? WHERE id = ?`, note, id)
 }
 
 // SeeSession records what a session is called and what it is doing.
 func (s *Store) SeeSession(id int64, title string, status state.Status, reason string, now time.Time) error {
-	return s.exec(`UPDATE sessions SET title = CASE ? WHEN '' THEN title ELSE ? END, status = ?, reason = ?, seen_at = ? WHERE id = ?`,
-		title, title, status, reason, FormatTime(now), id)
+	return s.exec(`UPDATE sessions SET title = CASE ? WHEN '' THEN title ELSE ? END, status = ?, reason = ?, seen_at = ?,
+		shelf = CASE WHEN ? = 'running' THEN MAX(shelf, 0) ELSE shelf END WHERE id = ?`,
+		title, title, status, reason, FormatTime(now), status, id)
 }
 
 // EndSession marks a session closed.
@@ -581,7 +585,7 @@ func (s *Store) SyncSessions(agent string, list []state.Listed, read time.Time) 
 	for _, l := range list {
 		x, ok := known[l.AgentSession]
 		delete(known, l.AgentSession)
-		if x.TaskID != 0 && !x.ByHand || !ok && l.Archived {
+		if x.TaskID != 0 || !ok && l.Archived {
 			continue
 		}
 		if !ok {
@@ -623,7 +627,8 @@ func (s *Store) SyncSessions(agent string, list []state.Listed, read time.Time) 
 			if _, err := tx.Exec(`INSERT INTO sessions (agent, agent_session, cwd, started_at, title, status, reason, seen_at, listed)
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 				ON CONFLICT (agent, agent_session) DO UPDATE SET title = excluded.title, status = excluded.status,
-					reason = excluded.reason, seen_at = excluded.seen_at, listed = excluded.listed`,
+					reason = excluded.reason, seen_at = excluded.seen_at, listed = excluded.listed,
+					shelf = CASE WHEN excluded.status = 'running' THEN MAX(shelf, 0) ELSE shelf END`,
 				x.Agent, x.AgentSession, x.Cwd, FormatTime(x.StartedAt), x.Title, x.Status, x.Reason, FormatTime(x.SeenAt), x.listed); err != nil {
 				return err
 			}

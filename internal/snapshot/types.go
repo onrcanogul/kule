@@ -158,12 +158,17 @@ type UnmatchedSession struct {
 	Agent        string       `json:"agent"`
 	Title        string       `json:"title,omitempty"`
 	Cwd          string       `json:"cwd"`
-	TaskKey      string       `json:"taskKey,omitempty"` // the task the user attached it to
-	Status       state.Status `json:"status"`            // waiting, running or idle
+	Status       state.Status `json:"status"` // waiting, running or idle
 	StatusReason string       `json:"statusReason,omitempty"`
 	Stale        bool         `json:"stale"`
 	StartedAt    string       `json:"startedAt"`
 	LastEventAt  string       `json:"lastEventAt"`
+	Current      bool         `json:"current"` // false among the old ones
+	Note         string       `json:"note,omitempty"`
+	StepsDone    int          `json:"stepsDone"`
+	StepsTotal   int          `json:"stepsTotal"`
+	Step         string       `json:"step,omitempty"` // what it is doing now
+	LastMessage  string       `json:"lastMessage,omitempty"`
 }
 
 type Collector struct {

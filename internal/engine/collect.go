@@ -99,17 +99,3 @@ func (e *Engine) watchSpool() {
 		}
 	}
 }
-
-// BindSession attaches an unmatched session to a task by hand.
-func (e *Engine) BindSession(sessionID int64, key string) error {
-	t, err := e.task(key)
-	if err != nil {
-		return err
-	}
-	return e.store.BindSession(sessionID, t.ID)
-}
-
-// UnbindSession takes a session the user attached away from its task again.
-func (e *Engine) UnbindSession(sessionID int64) error {
-	return e.store.UnbindSession(sessionID)
-}

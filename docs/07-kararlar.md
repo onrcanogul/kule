@@ -37,6 +37,7 @@ Bir karar değiştiğinde satırı silme; yeni satır ekle ve eskisine "geçersi
 | K-29 | 2026-12-27 | Kule'nin açmadığı oturumlar da adı ve durumuyla izlenir; cevap yine kendi penceresinde verilir. Elle göreve bağlanan oturum listede kalır ve ayrılabilir | Kullanıcı bütün oturumlarını tek yerde görmek istiyor; klasör yolu hangisi olduğunu söylemiyordu |
 | K-30 | 2026-12-27 | Oturum listesi Claude'unkiyle eşlenir: açık olanlar `claude agents --json`, boştakiler masaüstü uygulamasının kayıtlarından | Hook'lar boşta duran oturumu bildirmiyor; kullanıcı kule'de Claude'daki listenin aynısını bekliyor. Kayıt biçimi belgesiz, bu yüzden okunamazsa sessizce atlanır |
 | K-31 | 2026-12-27 | Kule'nin açmadığı oturumlar görev planı panelinde kart olur, seçilince ayrıntısı Claude'un kaydından okunur | Kullanıcı bütün işini panoda görmek istiyor. Plan görevi sayılmazlar: sıraları, bağımlılıkları ve kontrolleri yok, kule onları başlatıp durduramaz |
+| K-32 | 2026-12-27 | Oturumlar plan panosundan ayrıldı: `süren işler` ve `eski oturumlar` panelleri. Oturumu elle göreve bağlama kaldırıldı (K-29 ve K-31'in bu kısımlarının yerine geçer) | 17 oturum plan görevleriyle aynı panoda yönetilemiyordu; bağlanan oturumların mesajları görevlere karışıyordu. Worktree içinde açılan oturum göreve kendiliğinden bağlanmaya devam eder |
 
 ## Varsayılanlar (değiştirmek istersen kodlamadan önce söyle)
 

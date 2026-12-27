@@ -175,7 +175,13 @@ Panelin altında açıklama (`--dim`): `satırlar aynı anda ilerler. satırın 
 
 Faz 3'ten uzun planlar: sütunlar 220px'in altına inmez, panel yatay kayar.
 
-**Claude oturumları.** Kule'nin açmadığı oturumlar fazların altında, ince çizgiyle ayrılmış bir satırda kart olarak durur: solda `claude oturumları` ve `{çalışan}/{hepsi} çalışıyor`, sağda en az 200px'lik kartlar. Kart: işaret + durum, ad, `{agent} · {son hareketten beri}`. Boştakiler kesikli kenarlıklıdır. Önce izin bekleyen, sonra çalışan, sonra boştakiler; ilk 6'sı görünür, `hepsini göster ({n})` kalanını açar. Claude'da arşivlenen gizlenir; Claude'un listesinde olmayan oturum 24 saat ses çıkmazsa gizlenir. İzin bekleyen oturum ayrıca sıra sende panelinde `claude'da aç` düğmesiyle çıkar.
+**Süren işler paneli** görev planının üstünde, **eski oturumlar paneli** altındadır. Kule'nin açmadığı oturumlar yalnızca buralarda görünür, plan görevleriyle karışmaz.
+
+- **Satır:** işaret · ad (500) · durum · son hareketten beri geçen süre. İkinci satır (`--dim`): adım parçaları ve `{biten}/{hepsi}`, çalışıyorsa şu anki adım, değilse son mesaj. Not varsa üçüncü satır (`--accent`): `not: {not}`.
+- **Süren:** çalışan, izin bekleyen ya da son 12 saatte hareket eden oturum. `eskilere kaldır` ve `süren işlere al` bunu değiştirir; eskilere kaldırılan oturum yeniden çalışınca geri gelir.
+- **Eski:** kapalı durur, `hepsini göster` ile açılır. Arama eşleşenleri kendiliğinden gösterir.
+- Sıra: izin bekleyen, çalışan, boşta; kendi içinde en son hareket eden üstte. Sağ başlık: `{çalışan}/{süren} çalışıyor`.
+- Claude'da arşivlenen gizlenir. Claude'un listesinde olmayan oturum 24 saat ses çıkmazsa gizlenir. İzin bekleyen oturum ayrıca sıra sende panelinde `claude'da aç` düğmesiyle çıkar.
 
 ### 5. Sağ sütun (360px)
 
@@ -204,7 +210,7 @@ Duruma göre düğmeler:
 
 `blocked` görevde `şimdi başlat` bağımlılığı atlar; bu yüzden tek satırlık onay ister: `{kimlik} henüz bitmedi. yine de başlatılsın mı?`
 
-**Seçili oturum paneli:** bir oturum kartı seçilince görev panelinin yerini alır: durum hapı, ad, alanlar (`klasör`, `dal`, `son olay`, bağlıysa `görev`), oturumun kendi görev listesi, senin son mesajın, agent'ın son mesajı. Birincil düğme `claude'da aç` (`enter`); altında `{key} görevine bağla` ya da `{key} görevinden ayır`.
+**Seçili oturum paneli:** bir oturum kartı seçilince görev panelinin yerini alır: durum hapı, ad, alanlar (`klasör`, `dal`, `son olay`), `notun` alanı (tek satır, `enter` ya da alandan çıkınca kaydedilir), oturumun kendi görev listesi, senin son mesajın, agent'ın son mesajı. Birincil düğme `claude'da aç` (`enter`); altında, oturum boştaysa, `eskilere kaldır` ya da `süren işlere al`.
 
 ### Alt çubuk
 
@@ -269,7 +275,7 @@ Sistem izni ilk bildirimde istenir. İzin durumu yardım penceresinde (`?`) yaza
 | Hook'lar kurulu değil | Üst satırın altında şerit: `{agent} bağlı değil` + `bağla` |
 | Hook kurulu, olay gelmedi | Şerit: `{agent} bağlantısı bekleniyor` + `ne yapmalı` |
 | tmux yok | Şerit: `tmux kurulu değil` + `ne yapmalı` |
-| Eşlenmemiş oturum | Görev planı panelinin altında `claude oturumları` satırı (bölüm 4) |
+| Eşlenmemiş oturum | `süren işler` ya da `eski oturumlar` panelinde satır (bölüm 4) |
 | Collector portu dolu | Şerit: `4317 portu kullanımda` + `başka port dene` |
 
 ### Bağlantılar penceresi

@@ -64,8 +64,14 @@
 .card-head { display: flex; align-items: center; gap: 8px; width: 100%; }
 .card-status { margin-left: auto; }
 
-.session-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: start; margin-top: 12px; padding: 14px 8px 6px; border-top: 1px solid var(--border); }
-.session-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 14px; padding-left: 14px; }
+.session { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto minmax(9ch, auto); align-items: center; gap: 1px 12px; width: 100%; min-height: 40px; padding: 7px 8px; background: none; border: 0; border-radius: var(--r-row); text-align: left; }
+.session:hover, .session[data-selected='true'] { background: var(--surface-sel); }
+.session[data-faded='true'] { opacity: 0.35; }
+.session-name { font-weight: 500; }
+.session-time { text-align: right; }
+.session-line { grid-column: 2 / -1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.session-steps { flex: none; display: inline-flex; align-items: center; gap: 8px; }
+.note { min-height: 40px; padding: 0 14px; background: var(--surface); border: 1px solid transparent; border-radius: var(--r-ctl); }
 
 /* agents */
 .agent { padding: 2px 0; }

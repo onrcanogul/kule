@@ -14,9 +14,8 @@ const STEP: Record<SessionStep['status'], StatusLike> = {
   pending: { status: 'blocked', stale: false },
 };
 
-// SessionDetailPane shows what the agent recorded about a session. task is
-// the key a session can be attached to.
-export function SessionDetailPane({ session, task, store, now }: { session: UnmatchedSession; task?: string; store: Store; now: Date }) {
+// SessionDetailPane shows what the agent recorded about a session.
+export function SessionDetailPane({ session, store, now }: { session: UnmatchedSession; store: Store; now: Date }) {
   const [detail, setDetail] = useState<SessionDetail>();
   const { id, lastEventAt, status } = session;
   useEffect(() => {
@@ -38,8 +37,8 @@ export function SessionDetailPane({ session, task, store, now }: { session: Unma
         <Field name={t('session.folder')}>{session.cwd}</Field>
         {detail?.branch && <Field name={t('detail.branch')}>{detail.branch}</Field>}
         <Field name={t('detail.lastEvent')}><span className="event-time">{clock(lastEventAt, now)}</span>{visible(detail?.activity ?? '')}</Field>
-        {session.taskKey && <Field name={t('session.task')}>{session.taskKey}</Field>}
       </dl>
+      <Note session={session} store={store} />
       {steps.length > 0 && (
         <div className="block">
           <h3 className="dim">{t('session.steps', { done: steps.filter((x) => x.status === 'done').length, n: steps.length })}</h3>
@@ -55,12 +54,26 @@ export function SessionDetailPane({ session, task, store, now }: { session: Unma
       <div className="detail-actions">
         {session.agent === 'claude' && <Button variant="primary" block hint={t('key.enter')} onClick={() => store.openSession(id)}>{t('session.open')}</Button>}
         <div className="detail-extra">
-          {session.taskKey
-            ? <Button variant="quiet" onClick={() => store.run(store.backend.unbindSession(id))}>{t('session.unbind', { key: session.taskKey })}</Button>
-            : task && <Button variant="quiet" onClick={() => store.run(store.backend.bindSession(id, task))}>{t('session.bind', { key: task })}</Button>}
+          {session.status === 'idle' && (
+            <Button variant="quiet" onClick={() => store.run(store.backend.shelveSession(id, !session.current))}>{t(session.current ? 'session.shelve' : 'session.unshelve')}</Button>
+          )}
         </div>
       </div>
     </Pane>
+  );
+}
+
+// Note keeps one line of the user's own, such as what the session waits for.
+function Note({ session, store }: { session: UnmatchedSession; store: Store }) {
+  const saved = session.note ?? '';
+  const [text, setText] = useState(saved);
+  useEffect(() => setText(saved), [saved]);
+  const save = () => { if (text.trim() !== saved) void store.run(store.backend.noteSession(session.id, text.trim())); };
+  return (
+    <form className="block" onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <label className="dim" htmlFor="session-note">{t('session.note')}</label>
+      <input id="session-note" className="note" type="text" maxLength={200} value={text} placeholder={t('session.notePlaceholder')} onChange={(e) => setText(e.target.value)} onBlur={save} />
+    </form>
   );
 }
 

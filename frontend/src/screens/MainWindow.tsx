@@ -8,6 +8,7 @@ import { ProblemPane } from '../components/ProblemPane';
 import { ProgressPane } from '../components/ProgressPane';
 import { ProjectMenu } from '../components/ProjectMenu';
 import { SessionDetailPane } from '../components/SessionDetailPane';
+import { CurrentSessions, OldSessions } from '../components/SessionsPane';
 import { SetupPane } from '../components/SetupPane';
 import { StatusBar } from '../components/StatusBar';
 import { Strips } from '../components/Strips';
@@ -58,13 +59,15 @@ export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date 
         <div className="columns">
           <main className="column">
             <AttentionPane {...common} />
+            <CurrentSessions sessions={snapshot.unmatchedSessions} {...common} />
             <BoardPane {...common} />
+            <OldSessions sessions={snapshot.unmatchedSessions} {...common} />
           </main>
           <div className="column">
             {ui.viewer ? <ViewerPane viewer={ui.viewer} onClose={store.closeViewer} /> : (
               <>
                 <AgentsPane {...common} />
-                {session ? <SessionDetailPane key={session.id} session={session} task={ui.selected} store={store} now={now} /> : task && <TaskDetailPane {...common} task={task} />}
+                {session ? <SessionDetailPane key={session.id} session={session} store={store} now={now} /> : task && <TaskDetailPane {...common} task={task} />}
               </>
             )}
           </div>

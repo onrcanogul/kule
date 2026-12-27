@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"kule/internal/agents"
+	"kule/internal/snapshot"
 	"kule/internal/state"
 )
 
@@ -27,6 +28,9 @@ func (e *Engine) watchListings() {
 				e.log.Warn("session list", "agent", name, "error", text)
 			}
 			failed[name] = text
+		}
+		if err := e.readProgress(); err != nil && e.ctx.Err() == nil {
+			e.log.Error("session progress", "error", err)
 		}
 		select {
 		case <-e.ctx.Done():
@@ -68,6 +72,72 @@ func (e *Engine) syncListing(agent string) error {
 		return err
 	}
 	return listErr
+}
+
+// progress is how far a current session has come, by its own record.
+type progress struct {
+	seen        time.Time // the session's last event when it was read
+	done, total int
+	step        string
+	message     string
+}
+
+func (p progress) show(x *snapshot.UnmatchedSession) {
+	x.StepsDone, x.StepsTotal, x.Step, x.LastMessage = p.done, p.total, p.step, p.message
+}
+
+// readProgress reads the records of current sessions that moved since the last
+// time. Old sessions are read only when the user opens one.
+func (e *Engine) readProgress() error {
+	sessions, err := e.store.OpenSessions()
+	if err != nil {
+		return err
+	}
+	fresh, changed := map[int64]progress{}, false
+	for _, x := range sessions {
+		if x.TaskID != 0 || !snapshot.Current(x, e.now()) {
+			continue
+		}
+		e.mu.Lock()
+		p, known := e.progress[x.ID]
+		e.mu.Unlock()
+		if !known || !p.seen.Equal(x.SeenAt) {
+			d, err := agents.All[x.Agent].Detail(e.opts.Home, x.AgentSession)
+			if err != nil {
+				return err
+			}
+			p, changed = progress{seen: x.SeenAt, total: len(d.Steps), message: state.OneLine(d.Reply, 200)}, true
+			for _, s := range d.Steps {
+				switch s.Status {
+				case state.StepDone:
+					p.done++
+				case state.StepActive:
+					p.step = s.Text
+				}
+			}
+		}
+		fresh[x.ID] = p
+	}
+	e.mu.Lock()
+	e.progress = fresh
+	e.mu.Unlock()
+	if changed {
+		e.touch()
+	}
+	return nil
+}
+
+// ShelveSession moves a session between the current and the old ones.
+func (e *Engine) ShelveSession(id int64, current bool) error {
+	if current {
+		return e.store.ShelveSession(id, 1)
+	}
+	return e.store.ShelveSession(id, -1)
+}
+
+// NoteSession keeps the user's own line about a session.
+func (e *Engine) NoteSession(id int64, note string) error {
+	return e.store.NoteSession(id, state.OneLine(note, 200))
 }
 
 var errNoLink = errors.New("bu oturum claude uygulamasında yok")

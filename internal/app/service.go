@@ -57,19 +57,17 @@ func (s *Service) TrustCommands(shown []string) error { return s.engine.TrustCom
 // Progress decides about finished tasks: "ask", "keep" or "reset".
 func (s *Service) Progress(choice string) error { return s.engine.Progress(choice) }
 
-func (s *Service) BindSession(id int64, taskKey string) error {
-	return s.engine.BindSession(id, taskKey)
+func (s *Service) ShelveSession(id int64, current bool) error {
+	return s.engine.ShelveSession(id, current)
 }
+
+func (s *Service) NoteSession(id int64, note string) error { return s.engine.NoteSession(id, note) }
 
 func (s *Service) GetSessionDetail(id int64) (state.SessionDetail, error) {
 	return s.engine.SessionDetail(id)
 }
 
 func (s *Service) OpenSession(id int64) error { return s.engine.OpenSession(id) }
-
-func (s *Service) UnbindSession(id int64) error {
-	return s.engine.UnbindSession(id)
-}
 
 // InstallHooks connects an agent, UninstallHooks takes that back.
 func (s *Service) InstallHooks(agent string) (snapshot.HookChange, error) {

@@ -126,12 +126,17 @@ export interface UnmatchedSession {
   agent: AgentName;
   title?: string;
   cwd: string;
-  taskKey?: string;
   status: 'running' | 'waiting' | 'idle';
   statusReason?: string;
   stale: boolean;
   startedAt: string;
   lastEventAt: string;
+  current: boolean;
+  note?: string;
+  stepsDone: number;
+  stepsTotal: number;
+  step?: string;
+  lastMessage?: string;
 }
 
 // SessionDetail is read on demand for the session the user looks at.

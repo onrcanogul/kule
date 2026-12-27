@@ -14,7 +14,7 @@ export function AgentsPane({ snapshot, store, ui, now }: { snapshot: PlanSnapsho
         <div className="agent" key={agent.name}>
           <div className="agent-head">
             <span className="phase-name">{agentLabel(agent.name)}</span>
-            <span className="dim">{t('agents.open', { n: agent.openSessions + others.filter((x) => x.agent === agent.name).length })}</span>
+            <span className="dim">{t('agents.open', { n: agent.openSessions + others.filter((x) => x.current && x.agent === agent.name).length })}</span>
           </div>
           {agent.taskKeys.map((key) => {
             const task = findTask(snapshot, key);

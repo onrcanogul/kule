@@ -22,8 +22,9 @@ export interface Backend {
   addProject(): Promise<void>;
   openProject(path: string): Promise<void>;
   removeProject(path: string): Promise<void>;
-  bindSession(id: number, taskKey: string): Promise<void>;
-  unbindSession(id: number): Promise<void>;
+  // shelveSession lists a session with the current or with the old ones.
+  shelveSession(id: number, current: boolean): Promise<void>;
+  noteSession(id: number, note: string): Promise<void>;
   getSessionDetail(id: number): Promise<SessionDetail>;
   // openSession shows the session in the agent's own app.
   openSession(id: number): Promise<void>;

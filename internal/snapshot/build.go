@@ -14,6 +14,18 @@ import (
 // that was closed with its window or crashed never says so.
 const forgetAfter = 24 * time.Hour
 
+// currentFor is how long a session at rest counts as work in progress.
+const currentFor = 12 * time.Hour
+
+// Current tells work in progress from old sessions: what moved lately, unless
+// the user said otherwise.
+func Current(x store.Session, now time.Time) bool {
+	if x.Status != state.Idle || x.Shelf != 0 {
+		return x.Status != state.Idle || x.Shelf > 0
+	}
+	return now.Sub(x.SeenAt) <= currentFor
+}
+
 // Build assembles the UI's view of one plan. Fields that do not come from the
 // database (collector, environment, problem, projects, hook status) are left
 // for the app to fill in.
@@ -92,19 +104,15 @@ func Build(st *store.Store, planID int64, now time.Time, staleAfter time.Duratio
 	for _, t := range waiting {
 		snap.Attention = append(snap.Attention, t.Key)
 	}
-	keys := map[int64]string{}
-	for _, t := range tasks {
-		keys[t.ID] = t.Key
-	}
 	counted := map[int64]bool{}
 	for _, x := range sessions {
-		if x.TaskID == 0 || x.ByHand {
+		if x.TaskID == 0 {
 			quiet := now.Sub(x.SeenAt)
 			if quiet > forgetAfter && !x.Listed {
 				continue
 			}
 			snap.Unmatched = append(snap.Unmatched, UnmatchedSession{
-				ID: x.ID, Agent: x.Agent, Title: x.Title, Cwd: x.Cwd, TaskKey: keys[x.TaskID], Status: x.Status, StatusReason: x.Reason,
+				ID: x.ID, Agent: x.Agent, Title: x.Title, Cwd: x.Cwd, Current: Current(x, now), Note: x.Note, Status: x.Status, StatusReason: x.Reason,
 				Stale: x.Status == state.Running && quiet >= staleAfter, StartedAt: store.FormatTime(x.StartedAt), LastEventAt: store.FormatTime(x.SeenAt),
 			})
 		} else if name := agentOf[x.TaskID]; name != "" && !counted[x.TaskID] {

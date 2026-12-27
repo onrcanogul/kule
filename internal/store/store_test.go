@@ -60,7 +60,7 @@ func TestMigrationsRunOnce(t *testing.T) {
 			t.Fatalf("open %d: %v", i, err)
 		}
 		var n int
-		if err := s.db.QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&n); err != nil || n != 6 {
+		if err := s.db.QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&n); err != nil || n != 7 {
 			t.Fatalf("open %d: %d migrations, %v", i, n, err)
 		}
 		s.Close()
@@ -184,7 +184,7 @@ func TestSessions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.BindSession(x.ID, task.ID); err != nil {
+	if _, err := s.SaveSession(Session{TaskID: task.ID, Agent: "codex", AgentSession: "abc", StartedAt: t0}); err != nil {
 		t.Fatal(err)
 	}
 	// A later event without task or directory keeps what is known.

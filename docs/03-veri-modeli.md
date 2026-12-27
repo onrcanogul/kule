@@ -158,8 +158,9 @@ CREATE TABLE sessions (
   status        TEXT NOT NULL DEFAULT 'waiting', -- running, waiting, idle
   reason        TEXT NOT NULL DEFAULT 'turn_ended',
   seen_at       TEXT,
-  by_hand       INTEGER NOT NULL DEFAULT 0,        -- kullanıcı elle bağladı
   listed        INTEGER NOT NULL DEFAULT 0,        -- agent'ın kendi listesinde: 1 var, 0 bilinmiyor, -1 arşivli
+  shelf         INTEGER NOT NULL DEFAULT 0,        -- 1 süren, -1 eski, 0 kendiliğinden
+  note          TEXT NOT NULL DEFAULT '',          -- kullanıcının notu
   UNIQUE (agent, agent_session)
 );
 CREATE INDEX sessions_task ON sessions(task_id, id);
@@ -338,12 +339,17 @@ export interface UnmatchedSession {
   agent: AgentName;
   title?: string;
   cwd: string;
-  taskKey?: string;
   status: 'running' | 'waiting' | 'idle';
   statusReason?: string;
   stale: boolean;
   startedAt: string;
   lastEventAt: string;
+  current: boolean;
+  note?: string;
+  stepsDone: number;
+  stepsTotal: number;
+  step?: string;
+  lastMessage?: string;
 }
 
 // SessionDetail is read on demand for the session the user looks at.

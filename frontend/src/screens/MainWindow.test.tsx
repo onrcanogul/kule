@@ -415,20 +415,25 @@ test('connecting claude code without a project asks for the project first', asyn
 });
 
 const session = (id: number, patch: Partial<UnmatchedSession> = {}): UnmatchedSession => ({
-  id, agent: 'claude', title: `oturum ${id}`, cwd: '/x/shop-api', status: 'idle', stale: false, startedAt: base.generatedAt, lastEventAt: base.generatedAt, ...patch,
+  id, agent: 'claude', title: `oturum ${id}`, cwd: '/x/shop-api', status: 'idle', stale: false, startedAt: base.generatedAt, lastEventAt: base.generatedAt,
+  current: true, stepsDone: 0, stepsTotal: 0, ...patch,
 });
-const cards = () => [...document.querySelectorAll<HTMLElement>('.session-cards .card')];
+const rows = () => [...document.querySelectorAll<HTMLElement>('.session')];
 
-test('sessions stand on the board and open their details', async () => {
+test('current sessions stand apart from the plan and open their details', async () => {
   const openSession = vi.fn(async () => {});
-  const bindSession = vi.fn(async () => {});
   const act = vi.fn(async () => {});
-  const { user } = await open({ ...base, unmatchedSessions: [session(1, { title: '7K entegrasyonu', status: 'running' }), session(2, { title: undefined })] }, { openSession, bindSession, act });
-  expect(cards().map((c) => c.children[1].textContent)).toEqual(['7K entegrasyonu', 'claude code · shop-api']);
-  expect(within(cards()[0]).getByText(t('status.running'))).toBeTruthy();
-  expect(within(cards()[1]).getByText(t('status.idle'))).toBeTruthy();
+  const { user } = await open({ ...base, unmatchedSessions: [
+    session(1, { title: '7K entegrasyonu', status: 'running', stepsDone: 1, stepsTotal: 3, step: 'lobiyi bağla', lastMessage: 'eski söz', note: '7G bekliyor' }),
+    session(2, { title: undefined, lastMessage: 'bitti' }),
+  ] }, { openSession, act });
+  const [first, second] = rows();
+  for (const text of ['7K entegrasyonu', t('status.running'), '1/3', 'lobiyi bağla', 'not: 7G bekliyor']) expect(within(first).getByText(text)).toBeTruthy();
+  expect(within(first).queryByText('eski söz')).toBeNull();
+  for (const text of ['claude code · shop-api', t('status.idle'), 'bitti']) expect(within(second).getByText(text)).toBeTruthy();
+  expect(document.querySelector('.board .session')).toBeNull();
 
-  await user.click(cards()[0]);
+  await user.click(first);
   const pane = screen.getByRole('region', { name: t('session.label') });
   expect(await within(pane).findByText('testleri yaz')).toBeTruthy();
   expect(within(pane).getByText('testleri de ekle')).toBeTruthy();
@@ -436,19 +441,21 @@ test('sessions stand on the board and open their details', async () => {
   await user.keyboard('t{Enter}'); // must not reach the task behind the session
   expect(act).not.toHaveBeenCalled();
   expect(openSession).toHaveBeenCalledWith(1);
-  await user.click(within(pane).getByRole('button', { name: /görevine bağla/ }));
-  expect(bindSession).toHaveBeenCalledWith(1, expect.any(String));
+  expect(within(pane).queryByRole('button', { name: t('session.shelve') })).toBeNull(); // it is working
 
   await user.click(document.querySelector<HTMLElement>('[data-card="1a"]')!);
   expect(screen.getByRole('region', { name: t('detail.label') })).toBeTruthy();
 });
 
-test('a bound session can be taken back', async () => {
-  const unbindSession = vi.fn(async () => {});
-  const { user } = await open({ ...base, unmatchedSessions: [session(3, { taskKey: '1b' })] }, { unbindSession });
-  await user.click(cards()[0]);
-  await user.click(screen.getByRole('button', { name: t('session.unbind', { key: '1b' }) }));
-  expect(unbindSession).toHaveBeenCalledWith(3);
+test('a session can be noted and put with the old ones', async () => {
+  const shelveSession = vi.fn(async () => {});
+  const noteSession = vi.fn(async () => {});
+  const { user } = await open({ ...base, unmatchedSessions: [session(3)] }, { shelveSession, noteSession });
+  await user.click(rows()[0]);
+  await user.type(screen.getByLabelText(t('session.note')), ' 7G bitince {Enter}');
+  expect(noteSession).toHaveBeenCalledWith(3, '7G bitince');
+  await user.click(screen.getByRole('button', { name: t('session.shelve') }));
+  expect(shelveSession).toHaveBeenCalledWith(3, false);
 });
 
 test('a session that asks for permission is among what waits for the user', async () => {
@@ -459,13 +466,16 @@ test('a session that asks for permission is among what waits for the user', asyn
   expect(openSession).toHaveBeenCalledWith(4);
 });
 
-test('a long list of sessions is cut, and search looks at all of it', async () => {
-  const { user } = await open({ ...base, unmatchedSessions: Array.from({ length: 9 }, (_, id) => session(id)) });
-  expect(cards().length).toBe(6);
-  await user.click(screen.getByRole('button', { name: t('session.all', { n: 9 }) }));
-  expect(cards().length).toBe(9);
-  await user.click(screen.getByRole('button', { name: t('session.fewer') }));
-  expect(cards().length).toBe(6);
-  await user.type(screen.getByRole('textbox'), 'oturum 8');
-  expect(cards().filter((c) => c.dataset.faded === 'false').length).toBe(1);
+test('old sessions stay closed until asked for or searched', async () => {
+  const shelveSession = vi.fn(async () => {});
+  const { user } = await open({ ...base, unmatchedSessions: [session(0), ...Array.from({ length: 5 }, (_, i) => session(i + 1, { current: false }))] }, { shelveSession });
+  expect(rows().length).toBe(1);
+  await user.type(screen.getByRole('textbox'), 'oturum 4');
+  expect(rows().map((r) => r.querySelector('.session-name')!.textContent)).toEqual(['oturum 0', 'oturum 4']);
+  await user.clear(screen.getByRole('textbox'));
+  await user.click(screen.getByRole('button', { name: t('session.showOld') }));
+  expect(rows().length).toBe(6);
+  await user.click(rows()[5]);
+  await user.click(screen.getByRole('button', { name: t('session.unshelve') }));
+  expect(shelveSession).toHaveBeenCalledWith(5, true);
 });
