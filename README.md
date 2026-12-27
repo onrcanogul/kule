@@ -6,37 +6,42 @@ Birden fazla kodlama agent'ını (Claude Code, Codex) bir plana göre paralel y�
 
 > "kule" çalışma adıdır. Yalnızca macOS.
 
-## Sürüm 1 nasıl kullanılır
+## Nasıl kullanılır
 
-Sürüm 1'de agent'ları sen başlatırsın, kule durumlarını izler ve sıra sana gelince söyler.
-
-1. **Derle ve aç** (gerekenler `CLAUDE.md` içinde):
+1. **Derle ve aç** (gerekenler `CLAUDE.md` içinde). Görevleri kule'nin açabilmesi için `tmux` da gerekir: `brew install tmux`.
 
    ```sh
    task build && open bin/kule.app
    ```
 
-2. **Plan yaz.** Projenin kök dizinine `kule.yaml` koy; biçimi `docs/03-veri-modeli.md` içinde, küçük bir örnek `testdata/demo/kule.yaml` içinde. Uygulamada projeyi ekle.
+2. **Projeyi ekle.** Bir git deposunun klasörünü seç. `kule.yaml` yoksa kule açıklamalı bir örnek oluşturmayı önerir; biçimi `docs/03-veri-modeli.md` içinde.
 
-3. **Hook'ları kur** (proje dizininde, bir kez):
+3. **Agent'ları bağla.** Sağ üstteki `bağlantı açık` düğmesi neyin eksik olduğunu gösterir. `bağla`, agent'ın ayar dosyasına kule'nin hook'larını ekler ve önceki hali yedekler; `bağlantıyı kaldır` geri alır. Codex ayrıca güven ister: codex'i aç, `/hooks` yaz, kule hook'larına güven.
 
-   ```sh
-   /Applications/kule.app/Contents/MacOS/kulectl install-hooks
-   ```
+4. **Komutları onayla ve planı başlat.** Plandaki kontrol komutları sen onaylamadan çalışmaz. Başlayınca kule her görevi kendi git worktree'sinde ve tmux oturumunda açar, biten görevin ardındakini kendiliğinden başlatır.
 
-   Claude Code için projedeki `.claude/settings.local.json`, Codex için `~/.codex/hooks.json` değişir; önceki hali yanına yedeklenir. Codex açılışta yeni hook'ları sorar: gözden geçirip güven, yoksa çalışmazlar. Geri almak için `kulectl uninstall-hooks`.
+5. **"sıra sende" listesine bak.** İzin isteğini pencereden cevapla, kontrolü geçmeyen görevi hatasıyla birlikte agent'a geri gönder, farkı ve logu oku. `terminale git` o görevin oturumunu Terminal'de açar.
 
-4. **Görevi başlat:**
+Her görev kendi dalında (`task/<kimlik>-<ad>`) biter; dalları birleştirmek sana kalır.
 
-   ```sh
-   ~/.kule/bin/kulectl run 1a
-   ```
+Kule kapalıyken agent'lar etkilenmez; olaylar `~/.kule/spool` içinde birikir ve açılışta okunur. Görevi kendi terminalinde açmak istersen `kulectl run 1a`, durum için `kulectl status`.
 
-   Görevin agent'ı, görevin prompt'uyla açılır ve oturum göreve bağlanır. Kendi komutunu vermek istersen: `kulectl run 1a -- claude --model opus`.
+### Ayarlar
 
-5. **Pencereye bak.** İzin ya da cevap bekleyen görev "sıra sende" listesine çıkar. İş bitince kontrol komutunu çalıştır, `bitti say` de; sıradaki görev açılır.
+İsteğe bağlı `~/.kule/config.yaml`; değişiklik uygulama yeniden açılınca geçerli olur. Yazılmayan ayar varsayılanında kalır:
 
-Kule kapalıyken de agent'lar etkilenmez; olaylar `~/.kule/spool` içinde birikir ve açılışta okunur. Terminalden durum görmek için `kulectl status`.
+```yaml
+port: 4317
+notifications: all        # all | attention_only | off
+stale_after: 10m          # bu kadar sessiz kalan görev işaretlenir
+permission_bridge: on     # off: izinler yalnızca terminalde sorulur
+permission_wait: 60s      # pencerede cevap için beklenen süre, sonra terminale düşer
+verify_timeout: 10m
+terminal: Terminal        # iTerm, Ghostty, Alacritty, kitty, WezTerm ya da "{command}" içeren bir komut
+agents:
+  claude:
+    command: ["claude", "--model", "opus", "{prompt}"]
+```
 
 ## Klasörde ne var
 
