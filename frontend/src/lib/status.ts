@@ -1,5 +1,5 @@
 import { t, type TextKey } from '../i18n/tr';
-import type { AgentName, TaskStatus, TaskView } from '../types/snapshot';
+import type { AgentName, TaskEvent, TaskStatus, TaskView } from '../types/snapshot';
 import { duration } from './time';
 
 export type Shape = 'disc' | 'pulse' | 'square' | 'ring';
@@ -23,7 +23,7 @@ const LOOKS: Record<TaskStatus, Look> = {
   blocked: { shape: 'ring', color: 'var(--rail)', text: 'var(--dim)', label: 'status.blocked' },
 };
 
-export type StatusLike = Pick<TaskView, 'status' | 'statusReason' | 'stale' | 'lastEvent'>;
+export type StatusLike = Pick<TaskView, 'status' | 'statusReason' | 'stale'> & { lastEvent?: Partial<TaskEvent> & { at: string } };
 
 export function look(task: StatusLike): Look {
   const base = LOOKS[task.status];

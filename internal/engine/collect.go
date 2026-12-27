@@ -108,3 +108,8 @@ func (e *Engine) BindSession(sessionID int64, key string) error {
 	}
 	return e.store.BindSession(sessionID, t.ID)
 }
+
+// UnbindSession takes a session the user attached away from its task again.
+func (e *Engine) UnbindSession(sessionID int64) error {
+	return e.store.UnbindSession(sessionID)
+}

@@ -201,3 +201,32 @@ func TestHelpers(t *testing.T) {
 		}
 	}
 }
+
+func TestWatch(t *testing.T) {
+	type look struct {
+		status Status
+		reason string
+	}
+	running, idle, asks := look{Running, ""}, look{Waiting, ReasonTurnEnded}, look{Waiting, ReasonPermissionTerminal}
+	for _, c := range []struct {
+		from look
+		on   Kind
+		want look
+	}{
+		{look{}, SessionStarted, idle},
+		{look{}, Ignored, idle},
+		{running, SessionStarted, running}, // the conversation was compacted in the middle of a turn
+		{idle, PromptSubmitted, running},
+		{idle, ToolUsed, running},
+		{asks, ToolUsed, running},
+		{running, DoneReported, running},
+		{running, PermissionRequested, asks},
+		{running, TurnCompleted, idle},
+		{asks, TurnCompleted, idle},
+		{running, Ignored, running},
+	} {
+		if status, reason := Watch(c.from.status, c.from.reason, c.on); (look{status, reason}) != c.want {
+			t.Errorf("%v on %s: got %s %s", c.from, c.on, status, reason)
+		}
+	}
+}

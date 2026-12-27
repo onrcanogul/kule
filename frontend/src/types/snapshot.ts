@@ -124,6 +124,12 @@ export interface AgentView {
 export interface UnmatchedSession {
   id: number;
   agent: AgentName;
+  title?: string;
   cwd: string;
+  taskKey?: string;
+  status: 'running' | 'waiting';
+  statusReason?: string;
+  stale: boolean;
   startedAt: string;
+  lastEventAt: string;
 }

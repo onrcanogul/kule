@@ -60,6 +60,10 @@ func (s *Service) BindSession(id int64, taskKey string) error {
 	return s.engine.BindSession(id, taskKey)
 }
 
+func (s *Service) UnbindSession(id int64) error {
+	return s.engine.UnbindSession(id)
+}
+
 // InstallHooks connects an agent, UninstallHooks takes that back.
 func (s *Service) InstallHooks(agent string) (snapshot.HookChange, error) {
 	return s.engine.InstallHooks(agent)

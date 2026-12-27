@@ -154,6 +154,11 @@ CREATE TABLE sessions (
   tmux_name     TEXT NOT NULL DEFAULT '',
   started_at    TEXT NOT NULL,
   ended_at      TEXT,
+  title         TEXT NOT NULL DEFAULT '',          -- görevsiz oturumlar için (K-29)
+  status        TEXT NOT NULL DEFAULT 'waiting',
+  reason        TEXT NOT NULL DEFAULT 'turn_ended',
+  seen_at       TEXT,
+  by_hand       INTEGER NOT NULL DEFAULT 0,        -- kullanıcı elle bağladı
   UNIQUE (agent, agent_session)
 );
 CREATE INDEX sessions_task ON sessions(task_id, id);
@@ -330,8 +335,14 @@ export interface AgentView {
 export interface UnmatchedSession {
   id: number;
   agent: AgentName;
+  title?: string;
   cwd: string;
+  taskKey?: string;
+  status: 'running' | 'waiting';
+  statusReason?: string;
+  stale: boolean;
   startedAt: string;
+  lastEventAt: string;
 }
 ```
 

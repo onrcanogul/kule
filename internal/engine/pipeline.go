@@ -50,6 +50,12 @@ func (e *Engine) interpret(in collector.Incoming) (state.Event, store.Task, erro
 			return ev, task, err
 		}
 	}
+	if session.ID != 0 && ev.Kind != state.SessionEnded {
+		status, reason := state.Watch(session.Status, session.Reason, ev.Kind)
+		if err := e.store.SeeSession(session.ID, ev.Title, status, reason, in.At); err != nil {
+			return ev, task, err
+		}
+	}
 	if task.ID == 0 {
 		row.Kind, row.Summary, row.Raw = string(ev.Kind), ev.Summary, "{}"
 		_, err := e.store.AppendEvent(row)

@@ -171,6 +171,15 @@ func (e *Engine) checkSilence(announce bool) error {
 			}
 		}
 	}
+	sessions, err := e.store.OpenSessions()
+	if err != nil {
+		return err
+	}
+	for _, x := range sessions {
+		// Fell silent since the last look: show it, nobody is told.
+		over := now.Sub(x.SeenAt) - after
+		changed = changed || (x.TaskID == 0 || x.ByHand) && x.Status == state.Running && over >= 0 && over < 2*staleStep
+	}
 	if changed {
 		e.touch()
 	}

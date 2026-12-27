@@ -23,6 +23,7 @@ export const wailsBackend: Backend = {
   openProject: (path) => call('OpenProject', path),
   removeProject: (path) => call('RemoveProject', path),
   bindSession: (id, key) => call('BindSession', id, key),
+  unbindSession: (id) => call('UnbindSession', id),
   installHooks: (agent) => call('InstallHooks', agent),
   uninstallHooks: (agent) => call('UninstallHooks', agent),
   linkKulectl: () => call('LinkKulectl'),

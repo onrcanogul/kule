@@ -90,9 +90,11 @@ export const tr = {
   // agents pane
   'agents.title': "agent'lar",
   'agents.open': '{n} açık oturum',
-  'agents.unmatched': 'görevsiz oturum · {cwd}',
-  'agents.bind': 'göreve bağla',
+  'agents.others': 'plan dışı oturumlar',
+  'agents.untitled': '{agent} · {folder}',
   'agents.bindTo': '{key} görevine bağla',
+  'agents.boundTo': '{key} görevine bağlı',
+  'agents.unbind': '{key} görevinden ayır',
 
   // task detail
   'detail.label': 'seçili görev',

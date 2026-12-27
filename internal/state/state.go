@@ -74,6 +74,7 @@ type Event struct {
 	Kind         Kind
 	Action       Action // set for UserAction
 	AgentSession string // the agent's own session id
+	Title        string // what the user calls the session, when the agent says
 	Cwd          string
 	Tool         string // tool name, when a tool is involved
 	Summary      string // one line for the UI
@@ -254,4 +255,21 @@ func Occupies(t TaskState) bool {
 // IsStale reports whether a running task has been silent for at least after.
 func IsStale(t TaskState, now time.Time, after time.Duration) bool {
 	return t.Status == Running && !t.LastEventAt.IsZero() && now.Sub(t.LastEventAt) >= after
+}
+
+// Watch follows a session that belongs to no task. There is nothing to finish
+// or to schedule: it works, waits for the user, or asks for permission.
+func Watch(status Status, reason string, on Kind) (Status, string) {
+	switch on {
+	case PromptSubmitted, ToolUsed, DoneReported:
+		return Running, ""
+	case PermissionRequested:
+		return Waiting, ReasonPermissionTerminal
+	case TurnCompleted:
+		return Waiting, ReasonTurnEnded
+	}
+	if status == "" {
+		return Waiting, ReasonTurnEnded
+	}
+	return status, reason
 }

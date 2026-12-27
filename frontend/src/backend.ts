@@ -23,6 +23,7 @@ export interface Backend {
   openProject(path: string): Promise<void>;
   removeProject(path: string): Promise<void>;
   bindSession(id: number, taskKey: string): Promise<void>;
+  unbindSession(id: number): Promise<void>;
   installHooks(agent: AgentName): Promise<HookChange>;
   uninstallHooks(agent: AgentName): Promise<HookChange>;
   linkKulectl(): Promise<KulectlLink>;

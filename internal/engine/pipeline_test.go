@@ -339,3 +339,61 @@ func TestTaskDoneCommand(t *testing.T) {
 	f.expect("1b", state.Review, "")
 	f.replayMatches()
 }
+
+func TestSessionsWithoutATaskAreFollowed(t *testing.T) {
+	f, c, _ := quiet(t, testPlan)
+	send := func(name string, more map[string]any) {
+		t.Helper()
+		more["session_id"], more["cwd"] = "s1", f.repo
+		if err := f.HandleEvent(collector.Incoming{RawID: c.now.UnixNano(), Agent: "claude", At: c.now, Body: sample(t, "claude/"+name, more)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	expect := func(want snapshot.UnmatchedSession) {
+		t.Helper()
+		all := f.snap().Unmatched
+		if len(all) != 1 {
+			t.Fatalf("%+v", all)
+		}
+		got := all[0]
+		want.ID, want.Agent, want.Cwd, want.StartedAt = got.ID, "claude", f.repo, got.StartedAt
+		if got != want {
+			t.Errorf("got  %+v\nwant %+v", got, want)
+		}
+	}
+	at := func() string { return store.FormatTime(c.now) }
+
+	send("session_start", map[string]any{"session_title": "7K entegrasyonu"})
+	expect(snapshot.UnmatchedSession{Title: "7K entegrasyonu", Status: state.Waiting, StatusReason: state.ReasonTurnEnded, LastEventAt: at()})
+	c.add(time.Minute)
+	send("post_tool_use", map[string]any{}) // carries no title
+	expect(snapshot.UnmatchedSession{Title: "7K entegrasyonu", Status: state.Running, LastEventAt: at()})
+	last := at()
+	c.add(11 * time.Minute)
+	expect(snapshot.UnmatchedSession{Title: "7K entegrasyonu", Status: state.Running, LastEventAt: last, Stale: true})
+	send("stop", map[string]any{"session_title": "7K bitti"})
+	expect(snapshot.UnmatchedSession{Title: "7K bitti", Status: state.Waiting, StatusReason: state.ReasonTurnEnded, LastEventAt: at()})
+
+	// Attached to a task it stays in the list, so it can be taken back.
+	id := f.snap().Unmatched[0].ID
+	if err := f.BindSession(id, "1a"); err != nil {
+		t.Fatal(err)
+	}
+	c.add(time.Minute)
+	send("post_tool_use", map[string]any{})
+	expect(snapshot.UnmatchedSession{Title: "7K bitti", TaskKey: "1a", Status: state.Running, LastEventAt: at()})
+	if err := f.UnbindSession(id); err != nil {
+		t.Fatal(err)
+	}
+	expect(snapshot.UnmatchedSession{Title: "7K bitti", Status: state.Running, LastEventAt: at()})
+
+	// Closing the Claude app sends no goodbye.
+	c.add(25 * time.Hour)
+	if all := f.snap().Unmatched; len(all) != 0 {
+		t.Errorf("%+v", all)
+	}
+	send("post_tool_use", map[string]any{})
+	if all := f.snap().Unmatched; len(all) != 1 {
+		t.Errorf("a session that wakes up must return: %+v", all)
+	}
+}

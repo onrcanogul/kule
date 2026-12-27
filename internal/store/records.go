@@ -65,6 +65,11 @@ type Session struct {
 	TmuxName     string
 	StartedAt    time.Time
 	EndedAt      time.Time
+	Title        string
+	Status       state.Status // see state.Watch
+	Reason       string
+	SeenAt       time.Time // last event
+	ByHand       bool      // attached to its task by the user
 }
 
 type EventRow struct {
@@ -478,10 +483,11 @@ func (s *Store) UnprocessedRaw() ([]EventRow, error) {
 
 // --- sessions ---
 
-const sessionColumns = `id, COALESCE(task_id, 0), agent, agent_session, cwd, tmux_name, started_at, ended_at`
+const sessionColumns = `id, COALESCE(task_id, 0), agent, agent_session, cwd, tmux_name, started_at, ended_at, title, status, reason, seen_at, by_hand`
 
 func scanSession(row interface{ Scan(...any) error }, x *Session) error {
-	return row.Scan(&x.ID, &x.TaskID, &x.Agent, &x.AgentSession, &x.Cwd, &x.TmuxName, stamp{&x.StartedAt}, stamp{&x.EndedAt})
+	return row.Scan(&x.ID, &x.TaskID, &x.Agent, &x.AgentSession, &x.Cwd, &x.TmuxName, stamp{&x.StartedAt}, stamp{&x.EndedAt},
+		&x.Title, &x.Status, &x.Reason, stamp{&x.SeenAt}, &x.ByHand)
 }
 
 // FindSession looks a session up by the agent's own id.
@@ -510,7 +516,18 @@ func (s *Store) SaveSession(x Session) (Session, error) {
 
 // BindSession attaches an unmatched session to a task.
 func (s *Store) BindSession(sessionID, taskID int64) error {
-	return s.exec(`UPDATE sessions SET task_id = ? WHERE id = ?`, taskID, sessionID)
+	return s.exec(`UPDATE sessions SET task_id = ?, by_hand = 1 WHERE id = ?`, taskID, sessionID)
+}
+
+// UnbindSession undoes BindSession. Sessions kule opened stay with their task.
+func (s *Store) UnbindSession(sessionID int64) error {
+	return s.exec(`UPDATE sessions SET task_id = NULL, by_hand = 0 WHERE id = ? AND by_hand = 1`, sessionID)
+}
+
+// SeeSession records what a session is called and what it is doing.
+func (s *Store) SeeSession(id int64, title string, status state.Status, reason string, now time.Time) error {
+	return s.exec(`UPDATE sessions SET title = CASE ? WHEN '' THEN title ELSE ? END, status = ?, reason = ?, seen_at = ? WHERE id = ?`,
+		title, title, status, reason, FormatTime(now), id)
 }
 
 // EndSession marks a session closed.

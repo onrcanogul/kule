@@ -413,3 +413,27 @@ test('connecting claude code without a project asks for the project first', asyn
   push({ ...base, environment: missing });
   expect((step.getByText(t('setup.connect')) as HTMLButtonElement).disabled).toBe(false);
 });
+
+test('sessions outside the plan show their name and what they are doing', async () => {
+  const bindSession = vi.fn(async () => {});
+  const unbindSession = vi.fn(async () => {});
+  const at = base.generatedAt;
+  const one = { id: 1, agent: 'claude' as const, cwd: '/x/shop-api', stale: false, startedAt: at, lastEventAt: at };
+  const { user } = await open({
+    ...base,
+    unmatchedSessions: [
+      { ...one, title: '7K entegrasyonu', status: 'running' },
+      { ...one, id: 2, title: '8B hazırlığı', status: 'waiting', statusReason: 'permission_terminal' },
+      { ...one, id: 3, taskKey: '1b', status: 'waiting', statusReason: 'turn_ended' },
+    ],
+  }, { bindSession, unbindSession });
+  const rows = [...document.querySelectorAll<HTMLElement>('.other')];
+  expect(rows.map((r) => r.querySelector('.cut')!.textContent)).toEqual(['7K entegrasyonu', '8B hazırlığı', 'claude code · shop-api']);
+  expect(within(rows[0]).getByText(t('status.running'))).toBeTruthy();
+  expect(within(rows[1]).getByText(t('status.permission'))).toBeTruthy();
+  expect(within(rows[2]).getByText(t('status.waiting'))).toBeTruthy();
+  await user.click(within(rows[1]).getByRole('button'));
+  expect(bindSession).toHaveBeenCalledWith(2, expect.any(String));
+  await user.click(within(rows[2]).getByRole('button', { name: /1b görevinden ayır/ }));
+  expect(unbindSession).toHaveBeenCalledWith(3);
+});

@@ -17,6 +17,7 @@ import (
 // Payload is the part of a hook payload kule reads.
 type Payload struct {
 	SessionID        string          `json:"session_id"`
+	SessionTitle     string          `json:"session_title"`
 	Cwd              string          `json:"cwd"`
 	Event            string          `json:"hook_event_name"`
 	Reason           string          `json:"reason"`
@@ -44,7 +45,7 @@ func Decode(raw []byte) (Payload, error) {
 
 // Make builds a normalized event of the given kind from the payload.
 func (p Payload) Make(kind state.Kind, summary string) state.Event {
-	ev := state.Event{Kind: kind, AgentSession: p.SessionID, Cwd: p.Cwd, Tool: p.ToolName, Summary: state.OneLine(summary, maxLine)}
+	ev := state.Event{Kind: kind, AgentSession: p.SessionID, Title: state.OneLine(p.SessionTitle, maxLine), Cwd: p.Cwd, Tool: p.ToolName, Summary: state.OneLine(summary, maxLine)}
 	if kind == state.TurnCompleted {
 		ev.Message = p.LastMessage
 	}

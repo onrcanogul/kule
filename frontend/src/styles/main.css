@@ -67,7 +67,8 @@
 .agent { padding: 2px 0; }
 .agent-head { display: flex; justify-content: space-between; padding: 2px 8px; }
 .agent-task { display: grid; grid-template-columns: 12px minmax(26px, auto) minmax(0, 1fr) auto; align-items: center; column-gap: 10px; width: 100%; min-height: 36px; padding: 0 8px; background: transparent; border: 0; border-radius: var(--r-row); text-align: left; }
-.unmatched { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 0 0 8px; }
+.other { display: grid; grid-template-columns: 12px minmax(0, 1fr); align-items: center; column-gap: 10px; padding: 4px 0 4px 8px; }
+.other-line { grid-column: 2; display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 28px; }
 
 /* detail */
 .detail { flex: 1; padding: 0 18px 18px; display: flex; flex-direction: column; gap: 16px; }

@@ -47,6 +47,10 @@ export const samples: Record<string, PlanSnapshot> = {
     ...base,
     collector: { online: false, port: 4317, error: '4317 portu kullanımda' },
     environment: { ...base.environment, tmux: false, kulectlInPath: false, hooks: { claude: 'waiting', codex: 'missing' } },
-    unmatchedSessions: [{ id: 7, agent: 'codex', cwd: '/Users/demo/notes', startedAt: '2026-12-27T10:00:00Z' }],
+    unmatchedSessions: [
+      { id: 7, agent: 'codex', cwd: '/Users/demo/notes', status: 'waiting', statusReason: 'turn_ended', stale: false, startedAt: '2026-12-27T10:00:00Z', lastEventAt: '2026-12-27T11:00:00Z' },
+      { id: 8, agent: 'claude', title: 'ödeme akışını düzelt ve testlerini yaz', cwd: '/Users/demo/shop-api', status: 'running', stale: false, startedAt: '2026-12-27T10:00:00Z', lastEventAt: '2026-12-27T11:30:00Z' },
+      { id: 9, agent: 'claude', title: 'günlük temizliği', cwd: '/Users/demo/shop-api', status: 'waiting', statusReason: 'permission_terminal', stale: false, startedAt: '2026-12-27T10:00:00Z', lastEventAt: '2026-12-27T11:30:00Z' },
+    ],
   },
 };

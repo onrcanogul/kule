@@ -154,10 +154,16 @@ type AgentView struct {
 }
 
 type UnmatchedSession struct {
-	ID        int64  `json:"id"`
-	Agent     string `json:"agent"`
-	Cwd       string `json:"cwd"`
-	StartedAt string `json:"startedAt"`
+	ID           int64        `json:"id"`
+	Agent        string       `json:"agent"`
+	Title        string       `json:"title,omitempty"`
+	Cwd          string       `json:"cwd"`
+	TaskKey      string       `json:"taskKey,omitempty"` // the task the user attached it to
+	Status       state.Status `json:"status"`            // running or waiting
+	StatusReason string       `json:"statusReason,omitempty"`
+	Stale        bool         `json:"stale"`
+	StartedAt    string       `json:"startedAt"`
+	LastEventAt  string       `json:"lastEventAt"`
 }
 
 type Collector struct {

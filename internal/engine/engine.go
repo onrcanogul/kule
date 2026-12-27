@@ -237,7 +237,7 @@ func (e *Engine) Snapshot() (snapshot.PlanSnapshot, error) {
 		snap.Projects = append(snap.Projects, snapshot.Project{Name: p.Name, Path: p.Path})
 	}
 	snap.Unmatched = slices.DeleteFunc(snap.Unmatched, func(x snapshot.UnmatchedSession) bool {
-		return !within(x.Cwd, project.Path)
+		return x.TaskKey == "" && !within(x.Cwd, project.Path)
 	})
 	snap.Project = snapshot.Project{Name: project.Name, Path: project.Path}
 	snap.Problem = problem

@@ -10,6 +10,10 @@ import (
 	"kule/internal/store"
 )
 
+// forgetAfter hides a session without a task that has gone quiet: an agent
+// that was closed with its window or crashed never says so.
+const forgetAfter = 24 * time.Hour
+
 // Build assembles the UI's view of one plan. Fields that do not come from the
 // database (collector, environment, problem, projects, hook status) are left
 // for the app to fill in.
@@ -88,10 +92,21 @@ func Build(st *store.Store, planID int64, now time.Time, staleAfter time.Duratio
 	for _, t := range waiting {
 		snap.Attention = append(snap.Attention, t.Key)
 	}
+	keys := map[int64]string{}
+	for _, t := range tasks {
+		keys[t.ID] = t.Key
+	}
 	counted := map[int64]bool{}
 	for _, x := range sessions {
-		if x.TaskID == 0 {
-			snap.Unmatched = append(snap.Unmatched, UnmatchedSession{ID: x.ID, Agent: x.Agent, Cwd: x.Cwd, StartedAt: store.FormatTime(x.StartedAt)})
+		if x.TaskID == 0 || x.ByHand {
+			quiet := now.Sub(x.SeenAt)
+			if quiet > forgetAfter {
+				continue
+			}
+			snap.Unmatched = append(snap.Unmatched, UnmatchedSession{
+				ID: x.ID, Agent: x.Agent, Title: x.Title, Cwd: x.Cwd, TaskKey: keys[x.TaskID], Status: x.Status, StatusReason: x.Reason,
+				Stale: x.Status == state.Running && quiet >= staleAfter, StartedAt: store.FormatTime(x.StartedAt), LastEventAt: store.FormatTime(x.SeenAt),
+			})
 		} else if name := agentOf[x.TaskID]; name != "" && !counted[x.TaskID] {
 			counted[x.TaskID] = true
 			agents[name].OpenSessions++
