@@ -44,7 +44,7 @@ Adaptör görevlerine (3b, 3c) başlamadan önce `docs/05` başındaki resmi dok
 - **Not:** Yükler gerçek `claude -p` (haiku) oturumundan. Etkileşimli oturum klasör güveni istediği için açılmadı; bu onay kullanıcıya ait. İki agent'ta aynı olan JSON `internal/agents/hookjson` içinde; adaptör bunun ve `internal/state`'in dışında iç pakete bağlı değil.
 
 ### 3c · Codex adaptörü
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 1c
 - **Dal:** `task/3c-codex-adapter`
 - **Oku:** `docs/05-agent-entegrasyonu.md` (bölüm 3 ve 5), https://developers.openai.com/codex/hooks
@@ -56,7 +56,7 @@ Adaptör görevlerine (3b, 3c) başlamadan önce `docs/05` başındaki resmi dok
   - Güven davranışı `docs/05` bölüm 5'e yazılmıştır. Beklenenden farklıysa (her dizinde yeniden onay isteniyorsa) V-05 kararını `docs/07` içinde güncelle.
   - 3b ile aynı arayüzü (`agents.Adapter`) uygular.
 - **Doğrula:** `go test ./internal/agents/codex/...`
-- **Not:**
+- **Not:** Bu makinedeki Codex girişi geçersiz ve `/opt/homebrew` kurulumunun yerel ikilisi eksik; yükler ayrı bir `codex` 0.180.0 kopyasından, yerel sahte model sunucusuyla alındı. Hook ve klasör güveni etkileşimli kipte sınandı, worktree'lerde yeniden sorulmuyor (V-05 geçerli).
 
 ### 3d · `kulectl hook`, `run`, `install-hooks`
 - **Durum:** bekliyor
