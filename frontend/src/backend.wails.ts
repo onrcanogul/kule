@@ -35,6 +35,7 @@ export const wailsBackend: Backend = {
   uninstallHooks: (agent) => call('UninstallHooks', agent),
   linkKulectl: () => call('LinkKulectl'),
   tryNextPort: () => call('TryNextPort'),
+  openNotificationSettings: () => call('OpenNotificationSettings'),
   showMain: (key, action) => call('ShowMain', key, action ?? ''),
   setLanguage: (language) => call('SetLanguage', language),
   showSession: (id) => call('ShowSession', id),

@@ -1,6 +1,8 @@
 package app
 
 import (
+	"os/exec"
+
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"kule/internal/engine"
@@ -100,6 +102,14 @@ func (s *Service) UninstallHooks(agent string) (snapshot.HookChange, error) {
 
 // LinkKulectl puts kulectl on the PATH of the user's terminal.
 func (s *Service) LinkKulectl() (snapshot.KulectlLink, error) { return s.engine.LinkKulectl() }
+
+// OpenNotificationSettings shows where the user lets kule notify.
+func (s *Service) OpenNotificationSettings() error {
+	if err := exec.Command("/usr/bin/open", notificationSettings).Run(); err != nil {
+		return i18n.Err("the settings could not be opened: %w", err)
+	}
+	return nil
+}
 
 func (s *Service) TryNextPort() error { return s.engine.TryNextPort() }
 

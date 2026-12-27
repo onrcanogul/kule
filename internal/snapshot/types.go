@@ -254,7 +254,7 @@ type Collector struct {
 type Environment struct {
 	KulectlInPath bool   `json:"kulectlInPath"`
 	Tmux          bool   `json:"tmux"`
-	Notifications string `json:"notifications"` // granted | denied | unknown
+	Notifications string `json:"notifications"` // granted | denied | unknown | off
 	// Hooks says for every supported agent whether it is connected to kule.
 	Hooks map[string]HookStatus `json:"hooks"`
 }

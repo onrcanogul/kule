@@ -285,15 +285,17 @@ When a task enters one of the "your turn" statuses, a system notification is sen
 | review | `1b is done, your review` | task title |
 | failed | `4a: check failed` | check summary |
 
-When a session outside the plan finishes its turn, `{session} is done` is sent; when it wants an answer, `{session} waits for your answer`. The body holds the sentence of the result. `attention_only` sends the second one. A session on hold sends no notification.
+When a task passes its check, `2b is done` is sent, and `the plan is finished` for the last one; not when the user marks it as done. `attention_only` leaves these out.
+
+When a session outside the plan asks for permission, `{session} needs permission` is sent, or `{session} waits for your answer` if only its own window can answer. When a session outside the plan finishes its turn, `{session} is done` is sent; when it wants an answer, `{session} waits for your answer`. The body holds the sentence of the result. `attention_only` sends the second one. A session on hold sends no notification.
 
 When a proposal for a new plan is ready, `the new plan waits for your approval` is sent; when it failed, `the new plan could not be prepared` with the reason. Both levels except `off` send them.
 
 Clicking a notification opens the window and selects the task or session. No second notification is sent for the same task within 60 s. Events older than a minute (those that piled up while the app was closed) produce no notification; the window already shows the result.
 
-Silence: if a working task sends no event for `stale_after`, a `3a has been silent for 12 minutes` notification is sent once. In `config.yaml`, `notifications: attention_only` keeps only the four types above, and `off` turns all of them off.
+Silence: if a working task sends no event for `stale_after`, a `3a has been silent for 12 minutes` notification is sent once. In `config.yaml`, `notifications: attention_only` keeps only what waits for the user, and `off` turns all of them off.
 
-System permission is requested at the first notification. The permission status is shown in the help dialog (`?`). Notifications and the right-click menu of the menu bar icon are drawn by the system, so their texts come from the Go side (see Texts).
+Notifications come with the default sound of macOS, which follows the focus mode and the sound setting of the user. Permission is requested when kule starts; macOS asks only once. Without it a strip under the top bar says so, with `open settings`, and goes away by itself once permission is given. With `notifications: off` nothing is asked. The status is also shown in the help dialog (`?`). Notifications and the right-click menu of the menu bar icon are drawn by the system, so their texts come from the Go side (see Texts).
 
 ## Edge cases
 

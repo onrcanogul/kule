@@ -635,3 +635,13 @@ test('a proposal shows everything it would run before it is approved', async () 
   expect(pane.queryByRole('button', { name: 'approve and start' })).toBeNull();
   expect(text()).toContain('answer it first');
 });
+
+test('says when macos keeps notifications from the user', async () => {
+  const { user, backend, push } = await open(base, { openNotificationSettings: vi.fn(async () => {}) });
+  expect(screen.queryByRole('button', { name: 'open settings' })).toBeNull();
+  push({ ...base, environment: { ...base.environment, notifications: 'denied' } });
+  await user.click(screen.getByRole('button', { name: 'open settings' }));
+  expect(backend.openNotificationSettings).toHaveBeenCalled();
+  push({ ...base, environment: { ...base.environment, notifications: 'off' } });
+  expect(screen.queryByRole('button', { name: 'open settings' })).toBeNull();
+});

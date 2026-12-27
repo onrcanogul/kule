@@ -314,15 +314,9 @@ func (e *Engine) draftView(projectID int64) *snapshot.Draft {
 
 // announceDraft tells the user, who has gone elsewhere meanwhile.
 func (e *Engine) announceDraft(p store.Project, d plan.Draft, failed error) {
-	e.mu.Lock()
-	wanted := e.cfg.Notifications != config.NotifyOff
-	e.mu.Unlock()
-	if !wanted || e.opts.Notify == nil {
-		return
-	}
 	n := Notice{Project: p.Path, Title: i18n.T("the new plan waits for your approval"), Body: d.Name}
 	if failed != nil {
 		n.Title, n.Body = i18n.T("the new plan could not be prepared"), state.OneLine(failed.Error(), noticeLength)
 	}
-	e.opts.Notify(n)
+	e.tell(config.NotifyAttention, n)
 }

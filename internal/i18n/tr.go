@@ -234,4 +234,6 @@ End of the output:
 	"the new plan waits for your approval":           "yeni plan onayını bekliyor",
 	"the new plan could not be prepared":             "yeni plan hazırlanamadı",
 	"the tasks could not be added to kule.yaml, its phases are written in an unusual way. add them by hand": "görevler kule.yaml dosyasına eklenemedi, fazlar alışılmadık biçimde yazılmış. elle ekle",
+	"the plan is finished":                 "plan bitti",
+	"the settings could not be opened: %w": "ayarlar açılamadı: %w",
 }

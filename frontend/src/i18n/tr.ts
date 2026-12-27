@@ -257,7 +257,8 @@ export const tr: Record<keyof typeof en, string> = {
   'help.close': 'kapat',
   'help.notifications.granted': "bildirimler açık. bir agent'ın işi bitince ya da cevabını bekleyince haber verir.",
   'help.notifications.denied': 'bildirimler kapalı. sistem ayarları > bildirimler > kule içinden açabilirsin.',
-  'help.notifications.unknown': 'bildirim izni ilk bildirimde sorulur.',
+  'help.notifications.unknown': "macos, kule'nin bildirim gönderip gönderemeyeceğini soruyor.",
+  'help.notifications.off': 'bildirimler ~/.kule/config.yaml içinde kapatılmış.',
 
   // problems and strips
   'problem.no_project.title': 'proje yok',
@@ -317,6 +318,8 @@ export const tr: Record<keyof typeof en, string> = {
   'strip.missing': '{agent} bağlı değil',
   'strip.waiting': '{agent} bağlantısı bekleniyor: henüz hiç olay gelmedi',
   'strip.tmux': 'tmux kurulu değil: görevler kule içinden başlatılamaz',
+  'strip.notifications': "macos kule'nin bildirim göndermesine izin vermiyor. kule için bildirimleri ve sesi aç.",
+  'strip.openSettings': 'ayarları aç',
   'strip.nextPort': 'başka port dene',
   'strip.details': 'ne yapmalı',
 

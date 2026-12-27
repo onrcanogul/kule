@@ -263,7 +263,7 @@ export interface PlanSnapshot {
   environment: {
     kulectlInPath: boolean;
     tmux: boolean;
-    notifications: 'granted' | 'denied' | 'unknown';
+    notifications: 'granted' | 'denied' | 'unknown' | 'off';
     hooks: Record<AgentName, HookStatus>;
   };
   generatedAt: string;

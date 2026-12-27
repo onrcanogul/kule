@@ -42,6 +42,7 @@ export interface Backend {
   uninstallHooks(agent: AgentName): Promise<HookChange>;
   linkKulectl(): Promise<KulectlLink>;
   tryNextPort(): Promise<void>;
+  openNotificationSettings(): Promise<void>;
   // showMain opens the main window, selects the task and runs action there.
   showMain(taskKey: string, action?: ActionId): Promise<void>;
   fitMenu(height: number): Promise<void>;

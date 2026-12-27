@@ -243,6 +243,11 @@ func (e *Engine) emit(taskID int64, ev state.Event) (store.Applied, error) {
 // perform carries out what the state machine asked for. at is when the event
 // happened, which can be long ago for events that waited in the spool.
 func (e *Engine) perform(a store.Applied, ev state.Event, at time.Time) {
+	if a.Task.State.Status == state.Done && a.Before.Status != state.Done && ev.Kind != state.UserAction { // the user knows what they did
+		if err := e.notifyDone(a.Task); err != nil {
+			e.log.Error("notification", "task", a.Task.Key, "error", err)
+		}
+	}
 	for _, effect := range a.Effects {
 		switch effect {
 		case state.EffectUnblockDependents:

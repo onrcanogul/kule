@@ -258,7 +258,8 @@ export const en = {
   'help.close': 'close',
   'help.notifications.granted': 'notifications are on. you hear about it when an agent finishes or needs an answer.',
   'help.notifications.denied': 'notifications are off. turn them on in system settings > notifications > kule.',
-  'help.notifications.unknown': 'you are asked for permission at the first notification.',
+  'help.notifications.unknown': 'macos is asking you whether kule may notify you.',
+  'help.notifications.off': 'notifications are turned off in ~/.kule/config.yaml.',
 
   // problems
   'problem.no_project.title': 'no project',
@@ -320,6 +321,8 @@ export const en = {
   'strip.missing': '{agent} is not connected',
   'strip.waiting': 'waiting for {agent}: nothing has arrived yet',
   'strip.tmux': 'tmux is not installed: tasks cannot be started from kule',
+  'strip.notifications': 'macos does not let kule notify you. turn on notifications and their sound for kule.',
+  'strip.openSettings': 'open settings',
   'strip.nextPort': 'try another port',
   'strip.details': 'what to do',
 

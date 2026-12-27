@@ -8,6 +8,7 @@ import (
 	"kule/internal/agents"
 	"kule/internal/approval"
 	"kule/internal/collector"
+	"kule/internal/config"
 	"kule/internal/i18n"
 	"kule/internal/state"
 	"kule/internal/store"
@@ -75,6 +76,13 @@ func (e *Engine) HandlePermission(ctx context.Context, in collector.Incoming) co
 		return collector.Ask
 	}
 	surface := func(held bool) {
+		if task.ID == 0 { // a task has its own notice
+			title := i18n.T("%s needs permission", sessionName(session))
+			if !held {
+				title = i18n.T("%s waits for your answer", sessionName(session))
+			}
+			e.tell(config.NotifyAttention, Notice{Session: session.ID, Project: project.Path, Title: title, Body: state.OneLine(asks, 2*noticeLength)})
+		}
 		if e.opts.Surface != nil {
 			e.opts.Surface(Request{Project: project.Path, TaskKey: task.Key, Held: held})
 		}

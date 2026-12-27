@@ -48,6 +48,7 @@ export function createFakeBackend(initial: PlanSnapshot, log: (...args: unknown[
     uninstallHooks: async (agent) => { log('uninstallHooks', agent); return { path: `~/.${agent}/hooks.json`, changed: true }; },
     linkKulectl: async () => { log('linkKulectl'); return { path: '~/.local/bin/kulectl', onPath: false }; },
     tryNextPort: note('tryNextPort'),
+    openNotificationSettings: note('openNotificationSettings'),
     showMain: note('showMain'),
     showSession: note('showSession'),
     fitMenu: async () => {},

@@ -62,7 +62,7 @@ func Run(assets fs.FS) error {
 		Assets:      application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
 	})
 	service.windows = newWindows(app)
-	notify.status = eng.SetNotifications
+	notify.wanted, notify.status = eng.WantsNotifications, eng.SetNotifications
 	notify.clicked = service.reveal
 	eng.Start(func(s snapshot.PlanSnapshot) {
 		app.Event.Emit(eventSnapshot, s)
@@ -83,6 +83,9 @@ func installKulectl(paths config.Paths) error {
 	}
 	return config.InstallKulectl(paths, filepath.Join(filepath.Dir(exe), "kulectl"))
 }
+
+// notificationSettings is the page of kule in the system settings.
+const notificationSettings = "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=app.kule.desktop"
 
 // openFile shows a file in the user's editor: the app registered for its type,
 // or else the default text editor.

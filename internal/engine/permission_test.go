@@ -110,7 +110,9 @@ func TestPermissionAnswers(t *testing.T) {
 
 func TestPermissionExpires(t *testing.T) {
 	f := online(t, testPlan)
+	f.mu.Lock()
 	f.cfg.PermissionWait = 150 * time.Millisecond
+	f.mu.Unlock()
 	f.claude("session_start", "s")
 	got(t, f.asking(t.Context(), "p", "Bash", "ls"), collector.Ask)
 	f.expect("1a", state.Waiting, state.ReasonPermissionTerminal)
@@ -411,4 +413,20 @@ func TestSessionPermissionWithoutAPlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	got(t, ch, collector.Allow)
+}
+
+func TestSessionPermissionNotice(t *testing.T) {
+	f := start(t, "")
+	notices := make(chan Notice, 1)
+	f.opts.Notify = func(n Notice) { notices <- n }
+	f.Engine.opts.Notify = f.opts.Notify
+	ch := f.sessionAsks(t.Context(), "p", "Bash", "rm a\nrm b")
+	if n := <-notices; n.Session == 0 || n.Project != f.repo || !strings.HasSuffix(n.Title, " needs permission") || n.Body != "rm a rm b" {
+		t.Errorf("%+v", n)
+	}
+	f.open(1)
+	if err := f.AnswerSession(f.snap().Unmatched[0].Request.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	got(t, ch, collector.Deny)
 }

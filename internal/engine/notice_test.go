@@ -114,10 +114,14 @@ func TestNoticeLevelsAndAge(t *testing.T) {
 	f.fire("1a", state.Event{Kind: state.SessionStarted})
 	f.notify(mustTask(t, f, "1a"), "", c.get().Add(-2*time.Minute))
 	same(t, "from the spool", got())
+	f.mu.Lock()
 	f.cfg.Notifications = config.NotifyOff
+	f.mu.Unlock()
 	f.fire("1a", state.Event{Kind: state.TurnCompleted})
 	same(t, "off", got())
+	f.mu.Lock()
 	f.cfg.Notifications = config.NotifyAttention
+	f.mu.Unlock()
 	f.fire("1a", state.Event{Kind: state.PermissionRequested})
 	same(t, "attention_only", got(), "1a needs permission")
 }
@@ -152,7 +156,9 @@ func TestSilence(t *testing.T) {
 		t.Error("an event must clear the flag at once")
 	}
 	c.add(11 * time.Minute)
+	f.mu.Lock()
 	f.cfg.Notifications = config.NotifyAttention
+	f.mu.Unlock()
 	check()
 	same(t, "attention_only", got())
 	if !f.view("1a").Stale {
@@ -247,4 +253,34 @@ func TestSessionsTellHowTheyEnded(t *testing.T) {
 			t.Errorf("%s: %+v", x.kind, s)
 		}
 	}
+}
+
+func TestDoneNotices(t *testing.T) {
+	f, _, got := quiet(t, testPlan)
+	f.run.block = make(chan struct{}) // the check itself never ends; its result is given here
+	pass := func(key string) {
+		f.fire(key, state.Event{Kind: state.SessionStarted})
+		f.fire(key, state.Event{Kind: state.PermissionRequested}) // a notice a moment ago holds nothing back
+		f.fire(key, state.Event{Kind: state.DoneReported, Verify: true})
+		got()
+		f.fire(key, state.Event{Kind: state.VerifyPassed})
+	}
+	pass("1a")
+	same(t, "one of three", got(), "1a is done")
+	f.fire("1b", state.Event{Kind: state.SessionStarted})
+	f.fire("1b", state.Event{Kind: state.DoneReported})
+	got()
+	f.fire("1b", state.Event{Kind: state.UserAction, Action: state.MarkDone})
+	same(t, "by the user", got())
+	f.mu.Lock()
+	f.cfg.Notifications = config.NotifyAttention
+	f.mu.Unlock()
+	pass("2a")
+	same(t, "attention_only", got())
+	f.fire("2a", state.Event{Kind: state.UserAction, Action: state.Reset})
+	f.mu.Lock()
+	f.cfg.Notifications = config.NotifyAll
+	f.mu.Unlock()
+	pass("2a")
+	same(t, "the last one", got(), "the plan is finished")
 }

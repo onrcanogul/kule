@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
@@ -19,13 +20,14 @@ import (
 // has none to offer, or the user said no, it stays quiet.
 type notifier struct {
 	log     *slog.Logger
+	wanted  func() bool                                  // false when the user turned them off in config.yaml
 	status  func(string)                                 // reports what the system allows
 	clicked func(project, taskKey string, session int64) // the user opened a notification
 
 	native *notifications.NotificationService
 	queue  chan engine.Notice
 	stop   context.CancelFunc
-	asked  bool
+	last   string // the status passed on last
 	once   sync.Once
 }
 
@@ -79,14 +81,32 @@ func (n *notifier) ServiceShutdown() error {
 	return n.native.ServiceShutdown()
 }
 
+// permissionStep is how often a missing permission is looked at again: it is
+// given in the system settings, and nothing reports that.
+const permissionStep = 5 * time.Second
+
 func (n *notifier) run(ctx context.Context) {
-	if ok, err := n.native.CheckNotificationAuthorization(); err == nil && ok {
-		n.status("granted")
+	if !n.wanted() {
+		n.status("off")
+		return
 	}
+	if !n.allowed() {
+		// macOS asks the user once. After that this only returns the answer.
+		if _, err := n.native.RequestNotificationAuthorization(); err != nil {
+			n.log.Warn("notification permission", "error", err)
+		}
+		n.allowed()
+	}
+	tick := time.NewTicker(permissionStep)
+	defer tick.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-tick.C:
+			if n.last != "granted" {
+				n.allowed()
+			}
 		case notice := <-n.queue:
 			if err := n.send(notice); err != nil {
 				n.log.Warn("notification not sent", "task", notice.TaskKey, "error", err)
@@ -95,22 +115,30 @@ func (n *notifier) run(ctx context.Context) {
 	}
 }
 
-func (n *notifier) send(notice engine.Notice) error {
+// allowed asks the system and passes a changed answer on.
+func (n *notifier) allowed() bool {
 	ok, err := n.native.CheckNotificationAuthorization()
 	if err != nil {
-		return err
+		n.log.Warn("notification permission", "error", err)
+		return false
 	}
-	if !ok && !n.asked { // the first notification is the moment to ask
-		n.asked = true
-		if ok, err = n.native.RequestNotificationAuthorization(); err != nil {
-			n.log.Warn("notification permission", "error", err)
-		}
+	status := "denied"
+	if ok {
+		status = "granted"
 	}
-	if !ok {
-		n.status("denied")
+	if status != n.last {
+		n.last = status
+		n.status(status)
+	}
+	return ok
+}
+
+// send shows a notification with the system's own sound, which follows the
+// user's focus and sound settings.
+func (n *notifier) send(notice engine.Notice) error {
+	if !n.allowed() {
 		return nil
 	}
-	n.status("granted")
 	id, data := fmt.Sprintf("task-%d", notice.TaskID), map[string]any{"project": notice.Project, "task": notice.TaskKey}
 	if notice.Session != 0 {
 		id = fmt.Sprintf("session-%d", notice.Session)

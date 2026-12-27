@@ -2,6 +2,7 @@ package engine
 
 import (
 	"path/filepath"
+	"slices"
 	"time"
 
 	"kule/internal/config"
@@ -69,10 +70,7 @@ func (e *Engine) notify(t store.Task, detail string, at time.Time) {
 // notifySession tells that a session outside the plan finished its turn or
 // has a question. One that waits for something else is only shown.
 func (e *Engine) notifySession(x store.Session, o state.Outcome) error {
-	name := x.Title
-	if name == "" {
-		name = agentNames[x.Agent] + " · " + filepath.Base(x.Cwd)
-	}
+	name := sessionName(x)
 	title, level := i18n.T("%s is done", name), config.NotifyAll
 	switch o.Kind {
 	case state.OutcomeAsks:
@@ -85,12 +83,47 @@ func (e *Engine) notifySession(x store.Session, o state.Outcome) error {
 	if err != nil {
 		return err
 	}
+	e.tell(level, Notice{Session: x.ID, Project: project.Path, Title: title, Body: state.OneLine(o.Text, 2*noticeLength)})
+	return nil
+}
+
+func sessionName(x store.Session) string {
+	if x.Title != "" {
+		return x.Title
+	}
+	return agentNames[x.Agent] + " · " + filepath.Base(x.Cwd)
+}
+
+// tell delivers a notice unless the user chose a quieter level.
+func (e *Engine) tell(level string, n Notice) {
 	e.mu.Lock()
 	wanted := e.cfg.Notifications == config.NotifyAll || e.cfg.Notifications == level
 	e.mu.Unlock()
 	if wanted && e.opts.Notify != nil {
-		e.opts.Notify(Notice{Session: x.ID, Project: project.Path, Title: title, Body: state.OneLine(o.Text, 2*noticeLength)})
+		e.opts.Notify(n)
 	}
+}
+
+// notifyDone tells that a task passed its check. It is not held back by an
+// earlier notice of the task: a task is done once.
+func (e *Engine) notifyDone(t store.Task) error {
+	plan, err := e.store.Plan(t.PlanID)
+	if err != nil {
+		return err
+	}
+	project, err := e.projectByID(plan.ProjectID)
+	if err != nil {
+		return err
+	}
+	tasks, err := e.store.Tasks(t.PlanID)
+	if err != nil {
+		return err
+	}
+	n := Notice{TaskID: t.ID, Project: project.Path, TaskKey: t.Key, Title: i18n.T("%s is done", t.Key), Body: t.Title}
+	if !slices.ContainsFunc(tasks, func(x store.Task) bool { return x.State.Status != state.Done }) {
+		n.Title, n.Body = i18n.T("the plan is finished"), plan.Name
+	}
+	e.tell(config.NotifyAll, n)
 	return nil
 }
 
@@ -141,6 +174,13 @@ func (e *Engine) SetNotifications(status string) {
 	e.notifications = status
 	e.mu.Unlock()
 	e.touch()
+}
+
+// WantsNotifications is false when config.yaml turns them off.
+func (e *Engine) WantsNotifications() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.cfg.Notifications != config.NotifyOff
 }
 
 func (e *Engine) watchSilence() {

@@ -11,6 +11,7 @@ import (
 // notifier only logs: a browser build has no system notifications.
 type notifier struct {
 	log     *slog.Logger
+	wanted  func() bool
 	status  func(string)
 	clicked func(project, taskKey string, session int64)
 }

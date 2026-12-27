@@ -19,6 +19,11 @@ export function Strips({ snapshot, store, ui }: { snapshot: PlanSnapshot; store:
           <Button variant="primary" onClick={() => store.run(store.backend.tryNextPort())}>{t('strip.nextPort')}</Button>
         </Strip>
       )}
+      {environment.notifications === 'denied' && (
+        <Strip text={t('strip.notifications')}>
+          <Button variant="primary" onClick={() => store.run(store.backend.openNotificationSettings())}>{t('strip.openSettings')}</Button>
+        </Strip>
+      )}
       {names.map((name) => {
         const hook = environment.hooks[name];
         if (!hook || hook === 'ok') return null;
