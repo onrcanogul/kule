@@ -1,0 +1,156 @@
+package engine
+
+import (
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"kule/internal/config"
+	"kule/internal/state"
+	"kule/internal/store"
+)
+
+func TestCompose(t *testing.T) {
+	long := strings.Repeat("ğ ", 200)
+	for _, c := range []struct {
+		name        string
+		status      state.Status
+		reason      string
+		last        string
+		detail      string
+		title, body string
+	}{
+		{"permission", state.Waiting, state.ReasonPermission, "eski", "docker compose up -d postgres", "2b izin bekliyor", "docker compose up -d postgres"},
+		{"permission without detail", state.Waiting, state.ReasonPermission, "", "", "2b izin bekliyor", "Stok"},
+		{"stopped", state.Waiting, state.ReasonTurnEnded, "Hangi tabloyu\nkullanayım?", "", "2b cevap bekliyor", "Hangi tabloyu kullanayım?"},
+		{"stopped, long message", state.Waiting, state.ReasonTurnEnded, long, "", "2b cevap bekliyor", strings.Repeat("ğ ", 59) + "ğ…"},
+		{"stopped without a word", state.Waiting, state.ReasonTurnEnded, "", "", "2b cevap bekliyor", "claude code durdu, cevabını bekliyor"},
+		{"session closed", state.Waiting, state.ReasonSessionClosed, "eski", "", "2b cevap bekliyor", "claude code oturumu kapandı"},
+		{"review", state.Review, "", "bitti", "", "2b bitti, kontrol sende", "Stok"},
+		{"failed", state.Failed, state.ReasonVerifyFailed, "", "2 test kırık", "2b kontrol kaldı", "2 test kırık"},
+	} {
+		task := store.Task{Key: "2b", Title: "Stok", Agent: "claude", State: state.TaskState{Status: c.status, Reason: c.reason, LastMessage: c.last}}
+		title, body := compose(task, c.detail)
+		if title != c.title || body != c.body {
+			t.Errorf("%s: got %q / %q", c.name, title, body)
+		}
+		if len([]rune(body)) > noticeLength {
+			t.Errorf("%s: %d characters", c.name, len([]rune(body)))
+		}
+	}
+}
+
+// clock is a settable time source.
+type clock struct {
+	mu  sync.Mutex
+	now time.Time
+}
+
+func (c *clock) get() time.Time      { c.mu.Lock(); defer c.mu.Unlock(); return c.now }
+func (c *clock) add(d time.Duration) { c.mu.Lock(); defer c.mu.Unlock(); c.now = c.now.Add(d) }
+
+func quiet(t *testing.T, planText string) (*fixture, *clock, func() []string) {
+	t.Helper()
+	f := start(t, planText)
+	f.Close()
+	c := &clock{now: time.Date(2026, 12, 27, 14, 0, 0, 0, time.UTC)}
+	var got []string
+	f.opts.Now = c.get
+	f.opts.Notify = func(n Notice) {
+		if n.Project != f.repo || n.TaskID == 0 {
+			t.Errorf("%+v", n)
+		}
+		got = append(got, n.Title)
+	}
+	f.reopen()
+	return f, c, func() []string { out := got; got = nil; return out }
+}
+
+func (f *fixture) fire(key string, ev state.Event) {
+	f.t.Helper()
+	if _, err := f.emit(mustTask(f.t, f, key).ID, ev); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func same(t *testing.T, what string, got []string, want ...string) {
+	t.Helper()
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("%s: got %q, want %q", what, got, want)
+	}
+}
+
+func TestSecondNoticeWithinAMinuteIsHeldBack(t *testing.T) {
+	f, c, got := quiet(t, testPlan)
+	if err := f.SetRunState("running"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SetRunState("paused"); err != nil { // pausing only stops new starts
+		t.Fatal(err)
+	}
+	f.fire("1a", state.Event{Kind: state.SessionStarted})
+	same(t, "running", got())
+	f.fire("1a", state.Event{Kind: state.TurnCompleted})
+	same(t, "first", got(), "1a cevap bekliyor")
+	c.add(59 * time.Second)
+	f.fire("1a", state.Event{Kind: state.PermissionRequested, Summary: "ls"})
+	same(t, "59 s later", got())
+	f.fire("2a", state.Event{Kind: state.SessionStarted})
+	f.fire("2a", state.Event{Kind: state.SessionEnded})
+	same(t, "another task", got(), "2a cevap bekliyor")
+	c.add(time.Second)
+	f.fire("1a", state.Event{Kind: state.TurnCompleted})
+	same(t, "60 s later", got(), "1a cevap bekliyor")
+}
+
+func TestNoticeLevelsAndAge(t *testing.T) {
+	f, c, got := quiet(t, testPlan)
+	f.fire("1a", state.Event{Kind: state.SessionStarted})
+	f.notify(mustTask(t, f, "1a"), "", c.get().Add(-2*time.Minute))
+	same(t, "from the spool", got())
+	f.cfg.Notifications = config.NotifyOff
+	f.fire("1a", state.Event{Kind: state.TurnCompleted})
+	same(t, "off", got())
+	f.cfg.Notifications = config.NotifyAttention
+	f.fire("1a", state.Event{Kind: state.PermissionRequested})
+	same(t, "attention_only", got(), "1a izin bekliyor")
+}
+
+func TestSilence(t *testing.T) {
+	f, c, got := quiet(t, testPlan)
+	check := func() {
+		t.Helper()
+		if err := f.checkSilence(true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.fire("1a", state.Event{Kind: state.SessionStarted})
+	f.fire("2a", state.Event{Kind: state.SessionStarted})
+	f.fire("2a", state.Event{Kind: state.TurnCompleted})
+	got()
+	c.add(10*time.Minute - time.Second)
+	check()
+	same(t, "just under", got())
+	c.add(2*time.Minute + time.Second)
+	check()
+	same(t, "silent", got(), "1a 12 dakikadır sessiz")
+	if !f.view("1a").Stale || f.view("2a").Stale {
+		t.Error("only a running task can be stale")
+	}
+	c.add(5 * time.Minute)
+	check()
+	same(t, "said once", got())
+
+	f.fire("1a", state.Event{Kind: state.ToolUsed})
+	if f.view("1a").Stale {
+		t.Error("an event must clear the flag at once")
+	}
+	c.add(11 * time.Minute)
+	f.cfg.Notifications = config.NotifyAttention
+	check()
+	same(t, "attention_only", got())
+	if !f.view("1a").Stale {
+		t.Error("the flag does not depend on notifications")
+	}
+}

@@ -36,7 +36,8 @@ func Run(assets fs.FS) error {
 	defer logFile.Close()
 	log := slog.New(slog.NewTextHandler(logFile, nil))
 
-	eng, err := engine.New(engine.Options{Paths: paths, Log: log})
+	notify := &notifier{log: log}
+	eng, err := engine.New(engine.Options{Paths: paths, Log: log, Notify: notify.enqueue})
 	if err != nil {
 		return err
 	}
@@ -46,10 +47,12 @@ func Run(assets fs.FS) error {
 		Name:        "kule",
 		Description: "coding agent control tower",
 		Logger:      log,
-		Services:    []application.Service{application.NewService(service)},
+		Services:    []application.Service{application.NewService(service), application.NewService(notify)},
 		Assets:      application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
 	})
 	service.windows = newWindows(app)
+	notify.status = eng.SetNotifications
+	notify.clicked = service.reveal
 	eng.Start(func(s snapshot.PlanSnapshot) {
 		app.Event.Emit(eventSnapshot, s)
 		service.windows.update(s)

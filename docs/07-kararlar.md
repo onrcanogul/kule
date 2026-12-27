@@ -21,6 +21,7 @@ Bir karar değiştiğinde satırı silme; yeni satır ekle ve eskisine "geçersi
 | K-13 | 2026-12-27 | Uygulama mantığı `internal/engine` içinde, `internal/app` yalnızca Wails katmanı | Bütün akış penceresiz test edilebilsin |
 | K-14 | 2026-12-27 | Oturum eşlemede worktree yolu `KULE_TASK_ID`'den önce gelir; Codex `--no-daemon` ile açılır | Codex'in ortak sunucusu her hook'a ilk oturumun ortamını veriyor |
 | K-15 | 2026-12-27 | `kulectl task done` çağrısı araç hook'undan da tanınır | Komut agent'ın sandbox'ı içinde kule'ye ulaşamayabilir, hook her zaman ulaşır |
+| K-16 | 2026-12-27 | Bildirim ve tepsi menüsü metinleri Go tarafında durur | Bunları arayüz değil sistem çiziyor; `tr.ts` Go'dan okunamıyor |
 
 ## Varsayılanlar (değiştirmek istersen kodlamadan önce söyle)
 

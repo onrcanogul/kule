@@ -24,7 +24,7 @@ Karşılaştırma görüntüsü: `design/menu-cubugu.png`. Kaynak: `design/kayna
 - **Not:** Pencere kapatma, tepsiye tıklama, boy değişimi, sayı ve Dock'tan geri açma paketlenmiş uygulamada programla sınandı; dışına tıklama ve `esc` Wails'in `HideOnFocusLost`/`HideOnEscape` ayarına bırakıldı, elle denenmedi. İkonlar `build/icon/draw.swift` ile üretilir.
 
 ### 4b · Bildirimler
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 3e
 - **Dal:** `task/4b-notifications`
 - **Oku:** `docs/06-arayuz.md` (bildirimler), Wails v3 bildirim servisi dokümanı
@@ -39,7 +39,7 @@ Karşılaştırma görüntüsü: `design/menu-cubugu.png`. Kaynak: `design/kayna
   - Bastırma kuralı sahte saatle test edilmiştir.
   - Plan duraklatılmışken de bildirim gelir (duraklatma yalnızca başlatmayı durdurur).
 - **Doğrula:** `go test ./internal/app/... ./internal/...`
-- **Not:**
+- **Not:** Metin ve bastırma kuralı `internal/engine/notice.go` içinde, sahte saatle test edildi. Bildirim servisi paketlenmiş uygulamada hatasız açılıyor; sistem izin sorusu ve bildirime tıklama elle denenmedi (izin kullanıcıya ait).
 
 ### 4c · Sessizlik tespiti
 - **Durum:** bekliyor

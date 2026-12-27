@@ -58,7 +58,7 @@ func (e *Engine) interpret(in collector.Incoming) (state.Event, store.Task, erro
 	if err != nil {
 		return ev, task, err
 	}
-	e.perform(applied, in.At)
+	e.perform(applied, ev, in.At)
 	return ev, applied.Task, nil
 }
 
@@ -161,13 +161,13 @@ func (e *Engine) emit(taskID int64, ev state.Event) (store.Applied, error) {
 	if err != nil {
 		return applied, err
 	}
-	e.perform(applied, now)
+	e.perform(applied, ev, now)
 	return applied, nil
 }
 
 // perform carries out what the state machine asked for. at is when the event
 // happened, which can be long ago for events that waited in the spool.
-func (e *Engine) perform(a store.Applied, at time.Time) {
+func (e *Engine) perform(a store.Applied, ev state.Event, at time.Time) {
 	for _, effect := range a.Effects {
 		switch effect {
 		case state.EffectUnblockDependents:
@@ -175,13 +175,9 @@ func (e *Engine) perform(a store.Applied, at time.Time) {
 				e.log.Error("dependents not unblocked", "task", a.Task.Key, "error", err)
 			}
 		case state.EffectNotify:
-			e.notify(a.Task, at)
+			e.notify(a.Task, ev.Summary, at)
 		default:
 			e.log.Info("effect not implemented", "effect", effect, "task", a.Task.Key)
 		}
 	}
-}
-
-func (e *Engine) notify(t store.Task, at time.Time) {
-	e.log.Info("needs attention", "task", t.Key, "status", t.State.Status, "reason", t.State.Reason, "at", at)
 }

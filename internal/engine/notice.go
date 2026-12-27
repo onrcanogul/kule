@@ -1,0 +1,168 @@
+package engine
+
+import (
+	"fmt"
+	"time"
+
+	"kule/internal/config"
+	"kule/internal/state"
+	"kule/internal/store"
+)
+
+const (
+	noticeGap    = 60 * time.Second // per task
+	noticeMaxAge = time.Minute      // older events waited in the spool; the window shows the result
+	noticeLength = 120              // characters of body text
+	staleStep    = 30 * time.Second
+)
+
+// Notice is one system notification.
+type Notice struct {
+	TaskID  int64
+	Project string // path, so a click can open the right project
+	TaskKey string
+	Title   string
+	Body    string
+}
+
+// Notification texts. They are sent by the system, not drawn by the frontend,
+// so they live here instead of frontend/src/i18n/tr.ts.
+var agentNames = map[string]string{"claude": "claude code", "codex": "codex"}
+
+// compose writes the notification for a task that waits for the user, as
+// listed in docs/06-arayuz.md. detail belongs to the event that caused it.
+func compose(t store.Task, detail string) (title, body string) {
+	agent := agentNames[t.Agent]
+	switch {
+	case t.State.Status == state.Review:
+		return t.Key + " bitti, kontrol sende", t.Title
+	case t.State.Status == state.Failed:
+		return t.Key + " kontrol kaldı", or(detail, t.Title)
+	case t.State.Reason == state.ReasonPermission || t.State.Reason == state.ReasonPermissionTerminal:
+		return t.Key + " izin bekliyor", or(detail, t.Title)
+	case t.State.Reason == state.ReasonSessionClosed:
+		return t.Key + " cevap bekliyor", agent + " oturumu kapandı"
+	default:
+		return t.Key + " cevap bekliyor", or(t.State.LastMessage, agent+" durdu, cevabını bekliyor")
+	}
+}
+
+func or(text, fallback string) string {
+	if text = state.OneLine(text, noticeLength); text != "" {
+		return text
+	}
+	return fallback
+}
+
+// notify reports that a task started waiting for the user at the given time.
+func (e *Engine) notify(t store.Task, detail string, at time.Time) {
+	if e.now().Sub(at) > noticeMaxAge {
+		return
+	}
+	title, body := compose(t, detail)
+	e.send(t, title, body, config.NotifyAttention)
+}
+
+// send delivers a notification unless the user chose a quieter level or the
+// task had one a moment ago.
+func (e *Engine) send(t store.Task, title, body, level string) {
+	plan, err := e.store.Plan(t.PlanID)
+	if err != nil {
+		e.log.Error("notification", "task", t.Key, "error", err)
+		return
+	}
+	project, err := e.projectByID(plan.ProjectID)
+	if err != nil {
+		e.log.Error("notification", "task", t.Key, "error", err)
+		return
+	}
+	now := e.now()
+	e.mu.Lock()
+	wanted := e.cfg.Notifications == config.NotifyAll || e.cfg.Notifications == level
+	last, seen := e.noticed[t.ID]
+	allowed := wanted && (!seen || now.Sub(last) >= noticeGap)
+	if allowed {
+		e.noticed[t.ID] = now
+	}
+	e.mu.Unlock()
+	if allowed && e.opts.Notify != nil {
+		e.opts.Notify(Notice{TaskID: t.ID, Project: project.Path, TaskKey: t.Key, Title: title, Body: body})
+	}
+}
+
+func (e *Engine) projectByID(id int64) (store.Project, error) {
+	projects, err := e.store.Projects()
+	if err != nil {
+		return store.Project{}, err
+	}
+	for _, p := range projects {
+		if p.ID == id {
+			return p, nil
+		}
+	}
+	return store.Project{}, store.ErrNotFound
+}
+
+// SetNotifications records whether the system lets kule notify: granted,
+// denied or unknown.
+func (e *Engine) SetNotifications(status string) {
+	e.mu.Lock()
+	e.notifications = status
+	e.mu.Unlock()
+	e.touch()
+}
+
+func (e *Engine) watchSilence() {
+	tick := time.NewTicker(staleStep)
+	defer tick.Stop()
+	for {
+		select {
+		case <-e.ctx.Done():
+			return
+		case <-tick.C:
+			if err := e.checkSilence(true); err != nil {
+				e.log.Error("silence check", "error", err)
+			}
+		}
+	}
+}
+
+// checkSilence finds running agents that stopped reporting and says so once
+// per silence. The flag itself is part of every snapshot.
+func (e *Engine) checkSilence(announce bool) error {
+	plans, err := e.store.Plans()
+	if err != nil {
+		return err
+	}
+	e.mu.Lock()
+	after := e.cfg.StaleAfter
+	e.mu.Unlock()
+	now, changed := e.now(), false
+	for _, p := range plans {
+		tasks, err := e.store.Tasks(p.ID)
+		if err != nil {
+			return err
+		}
+		for _, t := range tasks {
+			last := t.State.LastEventAt
+			e.mu.Lock()
+			known := e.silent[t.ID].Equal(last) && !last.IsZero()
+			e.mu.Unlock()
+			if known || !state.IsStale(t.State, now, after) {
+				continue
+			}
+			e.mu.Lock()
+			e.silent[t.ID] = last
+			e.mu.Unlock()
+			changed = true
+			if announce {
+				minutes := int(now.Sub(last).Minutes())
+				e.send(t, fmt.Sprintf("%s %d dakikadır sessiz", t.Key, minutes), t.Title, config.NotifyAll)
+			}
+		}
+	}
+	if changed {
+		e.touch()
+	}
+	return nil
+}

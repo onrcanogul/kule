@@ -246,7 +246,11 @@ Bir görev "sıra sende" durumlarından birine girdiğinde sistem bildirimi:
 | inceleme | `1b bitti, kontrol sende` | görev başlığı |
 | kaldı | `4a kontrol kaldı` | kontrol özeti |
 
-Bildirime tıklamak pencereyi açar ve görevi seçer. Aynı görev için 60 sn içinde ikinci bildirim gönderilmez.
+Bildirime tıklamak pencereyi açar ve görevi seçer. Aynı görev için 60 sn içinde ikinci bildirim gönderilmez. Bir dakikadan eski olaylar (uygulama kapalıyken birikenler) bildirim üretmez; pencere sonucu zaten gösterir.
+
+Sessizlik: çalışan bir görev `stale_after` boyunca olay göndermezse bir kez `3a 12 dakikadır sessiz` bildirimi gider. `config.yaml` içinde `notifications: attention_only` yalnızca yukarıdaki dört türü bırakır, `off` hepsini kapatır.
+
+Sistem izni ilk bildirimde istenir. İzin durumu yardım penceresinde (`?`) yazar. Bildirim metinleri sistem tarafından çizildiği için `tr.ts` yerine `internal/engine/notice.go` içindedir; tepsinin sağ tık menüsü de `internal/app/windows.go` içindedir.
 
 ## Kenar durumları
 

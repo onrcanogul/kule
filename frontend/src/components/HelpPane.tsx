@@ -1,7 +1,8 @@
 import { t } from '../i18n/tr';
+import type { PlanSnapshot } from '../types/snapshot';
 import { Button, Kbd, Pane } from './primitives';
 
-export function HelpPane({ onClose }: { onClose: () => void }) {
+export function HelpPane({ onClose, notifications }: { onClose: () => void; notifications: PlanSnapshot['environment']['notifications'] }) {
   const rows: [string[], string][] = [
     [['j', 'k'], t('help.move')],
     [['h', 'l'], t('help.row')],
@@ -22,6 +23,7 @@ export function HelpPane({ onClose }: { onClose: () => void }) {
               <div key={text}><dt>{keys.map((k) => <Kbd key={k}>{k}</Kbd>)}</dt><dd>{text}</dd></div>
             ))}
           </dl>
+          <p className="help-note dim">{t(`help.notifications.${notifications}`)}</p>
           <Button autoFocus onClick={onClose}>{t('help.close')}</Button>
         </Pane>
       </div>

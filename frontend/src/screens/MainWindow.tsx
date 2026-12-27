@@ -54,7 +54,7 @@ export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date 
         </div>
       )}
       <StatusBar snapshot={snapshot} ui={ui} />
-      {ui.help && <HelpPane onClose={() => store.toggleHelp(false)} />}
+      {ui.help && <HelpPane notifications={snapshot.environment.notifications} onClose={() => store.toggleHelp(false)} />}
     </div>
   );
 }

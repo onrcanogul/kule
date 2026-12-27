@@ -42,7 +42,7 @@ func Decode(raw []byte) (Payload, error) {
 
 // Make builds a normalized event of the given kind from the payload.
 func (p Payload) Make(kind state.Kind, summary string) state.Event {
-	ev := state.Event{Kind: kind, AgentSession: p.SessionID, Cwd: p.Cwd, Tool: p.ToolName, Summary: OneLine(summary)}
+	ev := state.Event{Kind: kind, AgentSession: p.SessionID, Cwd: p.Cwd, Tool: p.ToolName, Summary: state.OneLine(summary, maxLine)}
 	if kind == state.TurnCompleted {
 		ev.Message = p.LastMessage
 	}
@@ -99,15 +99,6 @@ func text(raw json.RawMessage) string {
 }
 
 const maxLine = 300
-
-// OneLine folds whitespace and cuts very long text.
-func OneLine(s string) string {
-	s = strings.Join(strings.Fields(s), " ")
-	if r := []rune(s); len(r) > maxLine {
-		return string(r[:maxLine-1]) + "…"
-	}
-	return s
-}
 
 // Decision is the stdout of a PermissionRequest hook that decided.
 func Decision(allow bool, message string) []byte {

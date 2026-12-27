@@ -2,7 +2,6 @@ package hookjson
 
 import (
 	"encoding/json"
-	"strings"
 	"testing"
 )
 
@@ -37,15 +36,6 @@ func TestDetail(t *testing.T) {
 		if got := (Payload{ToolName: c.tool, ToolInput: json.RawMessage(c.input)}).Detail(); got != c.want {
 			t.Errorf("%s: got %q, want %q", c.tool, got, c.want)
 		}
-	}
-}
-
-func TestOneLine(t *testing.T) {
-	if got := OneLine(" a\n\tb  c "); got != "a b c" {
-		t.Error(got)
-	}
-	if got := OneLine(strings.Repeat("ş", 500)); len([]rune(got)) != maxLine || !strings.HasSuffix(got, "…") {
-		t.Error(len([]rune(got)))
 	}
 }
 

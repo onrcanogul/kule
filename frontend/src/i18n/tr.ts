@@ -190,6 +190,9 @@ export const tr = {
   'help.list': 'bu listeyi aç / kapat',
   'help.escape': 'aramadan ya da pencereden çık',
   'help.close': 'kapat',
+  'help.notifications.granted': 'bildirimler açık.',
+  'help.notifications.denied': 'bildirimler kapalı. sistem ayarları > bildirimler > kule içinden açabilirsin.',
+  'help.notifications.unknown': 'bildirim izni ilk bildirimde sorulur.',
 
   // problems and strips
   'problem.no_project.title': 'proje yok',

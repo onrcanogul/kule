@@ -26,6 +26,8 @@ type Options struct {
 	Now   func() time.Time
 	// OpenFile shows a file in the user's editor.
 	OpenFile func(path string) error
+	// Notify shows a system notification.
+	Notify func(Notice)
 }
 
 type Engine struct {
@@ -52,6 +54,10 @@ type Engine struct {
 
 	server       *collector.Server // nil while the port is not open
 	collectorErr string
+
+	notifications string              // what the system allows
+	noticed       map[int64]time.Time // task id -> last notification
+	silent        map[int64]time.Time // task id -> last event before an announced silence
 }
 
 // New opens the database and the last project. Nothing runs until Start.
@@ -74,7 +80,8 @@ func New(opts Options) (*Engine, error) {
 	if err != nil {
 		return nil, err
 	}
-	e := &Engine{opts: opts, paths: opts.Paths, log: opts.Log, store: st, cfg: cfg, changed: make(chan struct{}, 1)}
+	e := &Engine{opts: opts, paths: opts.Paths, log: opts.Log, store: st, cfg: cfg, changed: make(chan struct{}, 1),
+		notifications: "unknown", noticed: map[int64]time.Time{}, silent: map[int64]time.Time{}}
 	e.ctx, e.cancel = context.WithCancel(context.Background())
 	st.Subscribe(e.touch)
 	if err := e.openLast(); err != nil {
@@ -93,6 +100,10 @@ func (e *Engine) Start(onChange func(snapshot.PlanSnapshot)) {
 	e.loop(e.publish)
 	e.loop(e.watchPlan)
 	e.loop(e.watchSpool)
+	if err := e.checkSilence(false); err != nil { // old silences are on screen already
+		e.log.Error("silence check", "error", err)
+	}
+	e.loop(e.watchSilence)
 	e.touch()
 }
 
@@ -158,7 +169,7 @@ func (e *Engine) publish() {
 func (e *Engine) Snapshot() (snapshot.PlanSnapshot, error) {
 	e.mu.Lock()
 	project, planID, problem, cfg := e.project, e.planID, e.problem, e.cfg
-	online, collectorErr := e.server != nil, e.collectorErr
+	online, collectorErr, notifications := e.server != nil, e.collectorErr, e.notifications
 	e.mu.Unlock()
 
 	snap := snapshot.Empty(e.now())
@@ -181,6 +192,6 @@ func (e *Engine) Snapshot() (snapshot.PlanSnapshot, error) {
 	snap.Project = snapshot.Project{Name: project.Name, Path: project.Path}
 	snap.Problem = problem
 	snap.Collector = snapshot.Collector{Online: online, Port: cfg.Port, Error: collectorErr}
-	snap.Environment = snapshot.Environment{KulectlInPath: true, Tmux: true, Notifications: "unknown"}
+	snap.Environment = snapshot.Environment{KulectlInPath: true, Tmux: true, Notifications: notifications}
 	return snap, nil
 }

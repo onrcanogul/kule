@@ -56,3 +56,15 @@ func (s *Service) ShowMain(taskKey, action string) {
 
 // FitMenu is called by the menu bar window with its content height.
 func (s *Service) FitMenu(height int) { s.windows.fitMenu(height) }
+
+// reveal shows a task in the main window, opening its project if needed.
+func (s *Service) reveal(project, taskKey string) {
+	snap, err := s.engine.Snapshot()
+	if err == nil && project != "" && snap.Project.Path != project {
+		err = s.engine.OpenProject(project)
+	}
+	if err != nil {
+		s.windows.app.Logger.Error("project not opened", "project", project, "error", err)
+	}
+	s.windows.open(Selection{TaskKey: taskKey})
+}
