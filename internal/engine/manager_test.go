@@ -402,3 +402,25 @@ func TestChatOpenElsewhereGoesOnInACopy(t *testing.T) {
 		}
 	}
 }
+
+func TestUnansweredQuestionIsAskedAfterARestart(t *testing.T) {
+	broken := true
+	f, _ := managedBy(t, func(string) (string, error) {
+		if broken {
+			return "", errors.New("no network")
+		}
+		return `{"note":"fine","messages":[]}`, nil
+	})
+	if err := f.ConnectManager("t1", "game", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the failure", func() bool { return f.snap().Manager.Error != "" })
+	f.run.set(func() { broken = false })
+	f.askAgain()
+	eventually(t, "the answer", func() bool { m := f.snap().Manager; return m.Unasked == 0 && m.Error == "" })
+	asked := len(f.run.argsOfAll())
+	f.askAgain()
+	if m := f.snap().Manager; m.AskedAt != "" || len(f.run.argsOfAll()) != asked {
+		t.Errorf("nothing was left to ask: %+v", m)
+	}
+}

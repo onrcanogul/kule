@@ -159,6 +159,7 @@ func (e *Engine) Start(onChange func(snapshot.PlanSnapshot)) {
 	}
 	e.loop(e.watchSilence)
 	e.background(e.resume)
+	e.background(e.askAgain)
 	e.loop(e.watchSessions)
 	e.loop(e.watchListings)
 	e.loop(e.watchEnvironment)

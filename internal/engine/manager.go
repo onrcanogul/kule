@@ -263,6 +263,17 @@ func (e *Engine) consult(p store.Project) {
 	e.touch()
 }
 
+// askAgain sends what the manager had not heard when kule was closed.
+func (e *Engine) askAgain() {
+	p, err := e.following()
+	if err != nil {
+		return // no project is open
+	}
+	if m, err := e.store.Manager(p.ID); err == nil && m.Link == "" && e.unheard(p.ID) {
+		e.consult(p)
+	}
+}
+
 // chatHosts are where a chat of the user can be.
 var chatHosts = []string{"chatgpt.com", "www.chatgpt.com", "chat.openai.com"}
 
