@@ -183,6 +183,7 @@ type Hook struct {
 	Event   string
 	Args    string // appended to the command
 	Timeout int    // seconds; zero keeps the agent's default
+	Wakes   bool   // runs in the background and can wake the session up again
 }
 
 // Config renders the "hooks" object of a settings file.
@@ -191,13 +192,14 @@ func Config(command string, hooks []Hook) []byte {
 		Type    string `json:"type"`
 		Command string `json:"command"`
 		Timeout int    `json:"timeout,omitempty"`
+		Wakes   bool   `json:"asyncRewake,omitempty"`
 	}
 	type group struct {
 		Hooks []handler `json:"hooks"`
 	}
 	out := map[string][]group{}
 	for _, h := range hooks {
-		out[h.Event] = []group{{[]handler{{"command", command + h.Args, h.Timeout}}}}
+		out[h.Event] = append(out[h.Event], group{[]handler{{"command", command + h.Args, h.Timeout, h.Wakes}}})
 	}
 	return encode(out)
 }

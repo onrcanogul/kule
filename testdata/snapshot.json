@@ -19,6 +19,13 @@
     "totalCount": 9,
     "startedAt": "2026-12-27T09:30:00Z"
   },
+  "decisions": [],
+  "workSheet": {
+    "own": false,
+    "open": 0,
+    "total": 0,
+    "found": []
+  },
   "phases": [
     {
       "key": "1",

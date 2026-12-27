@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -42,6 +43,9 @@ func (e *Engine) interpret(in collector.Incoming, live bool) (state.Event, store
 		_, err := e.store.AppendEvent(row)
 		return state.Event{Kind: state.Ignored}, store.Session{}, store.Task{}, err
 	}
+	if live {
+		e.leaveListening(in.Agent, ev)
+	}
 	session, task, err := e.attach(in, &ev)
 	if err != nil {
 		return ev, session, task, err
@@ -78,7 +82,7 @@ func (e *Engine) interpret(in collector.Incoming, live bool) (state.Event, store
 	if ev, err = e.refine(ev, session, task); err != nil {
 		return ev, session, task, err
 	}
-	applied, err := e.store.Apply(task.ID, ev, row)
+	applied, err := e.apply(task.ID, ev, row)
 	if err != nil {
 		return ev, session, task, err
 	}
@@ -111,7 +115,7 @@ func (e *Engine) interpretDone(in collector.Incoming, row store.EventRow) (state
 	if ev, err = e.refine(ev, store.Session{}, task); err != nil {
 		return ev, task, err
 	}
-	applied, err := e.store.Apply(id, ev, row)
+	applied, err := e.apply(id, ev, row)
 	if err != nil {
 		return ev, task, err
 	}
@@ -232,11 +236,28 @@ func (e *Engine) refine(ev state.Event, session store.Session, task store.Task) 
 // emit applies an event that kule itself produced.
 func (e *Engine) emit(taskID int64, ev state.Event) (store.Applied, error) {
 	now := e.now()
-	applied, err := e.store.Apply(taskID, ev, store.EventRow{ReceivedAt: now, Agent: self})
+	applied, err := e.apply(taskID, ev, store.EventRow{ReceivedAt: now, Agent: self})
 	if err != nil {
 		return applied, err
 	}
 	e.perform(applied, ev, now)
+	return applied, nil
+}
+
+// apply records an event. A task whose session is about to be opened is marked
+// in the same step, so that findDead never sees it without its mark.
+func (e *Engine) apply(taskID int64, ev state.Event, row store.EventRow) (store.Applied, error) {
+	e.starting.Lock()
+	defer e.starting.Unlock()
+	applied, err := e.store.Apply(taskID, ev, row)
+	if err != nil {
+		return applied, err
+	}
+	if slices.Contains(applied.Effects, state.EffectLaunch) || slices.Contains(applied.Effects, state.EffectSendPrompt) {
+		e.mu.Lock()
+		e.launching[taskID] = func() {}
+		e.mu.Unlock()
+	}
 	return applied, nil
 }
 
@@ -259,10 +280,8 @@ func (e *Engine) perform(a store.Applied, ev state.Event, at time.Time) {
 		case state.EffectSchedule:
 			e.schedule(a.Task.PlanID)
 		case state.EffectLaunch:
-			e.opening(a.Task.ID)
 			e.inOrder(a.Task.ID, func() { e.launch(a.Task) })
 		case state.EffectSendPrompt:
-			e.opening(a.Task.ID)
 			e.inOrder(a.Task.ID, func() { e.sendFailure(a.Task) })
 		case state.EffectRunVerify:
 			e.background(func() { e.verify(a.Task) })

@@ -4,9 +4,11 @@ import { ApprovalPane } from '../components/ApprovalPane';
 import { AttentionPane } from '../components/AttentionPane';
 import { BoardPane } from '../components/BoardPane';
 import { DraftPane } from '../components/DraftPane';
+import { ManagerInbox, ManagerPane } from '../components/ManagerPane';
 import { HelpPane } from '../components/HelpPane';
 import { PlanPane } from '../components/PlanPane';
 import { ProblemPane } from '../components/ProblemPane';
+import { DecisionsPane, WorkSheetPane } from '../components/RecordPane';
 import { ProgressPane } from '../components/ProgressPane';
 import { ProjectMenu } from '../components/ProjectMenu';
 import { SessionDetailPane } from '../components/SessionDetailPane';
@@ -20,7 +22,7 @@ import { TrustPane } from '../components/TrustPane';
 import { ViewerPane } from '../components/ViewerPane';
 import { t } from '../i18n';
 import { useKeyboard } from '../keyboard';
-import { findSession, sessionKey } from '../lib/sessions';
+import { findSession, managerWaits, needsUser, sessionKey } from '../lib/sessions';
 import { openRequests } from '../lib/tasks';
 import { selectedTask, useNow, useStore, viewOf, type Store } from '../store';
 
@@ -55,6 +57,7 @@ export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date 
   const session = findSession(snapshot, ui.session);
   const common = { snapshot, store, ui: session ? { ...ui, selected: undefined } : ui, now };
   const sessions = { sessions: snapshot.unmatchedSessions, ...common };
+  const calls = snapshot.attention.length > 0 || snapshot.unmatchedSessions.some(needsUser);
   // Following sessions takes a project, not a plan.
   const stuck = problem?.kind === 'no_project' || problem?.kind === 'project_missing';
   return (
@@ -76,11 +79,15 @@ export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date 
       {view === 'sessions' && !stuck && (
         <div className="columns">
           <main className="column">
-            <AttentionPane {...common} />
+            {(calls || managerWaits(snapshot) === 0) && <AttentionPane {...common} />}
+            <ManagerInbox snapshot={snapshot} store={store} />
             <CurrentSessions {...sessions} />
             <OldSessions {...sessions} />
           </main>
           <div className="column">
+            <ManagerPane snapshot={snapshot} store={store} now={now} />
+            {(snapshot.manager || snapshot.workSheet.name) && <WorkSheetPane snapshot={snapshot} store={store} now={now} />}
+            {(snapshot.manager || snapshot.decisions.length > 0) && <DecisionsPane snapshot={snapshot} store={store} now={now} />}
             <ApprovalPane {...common} />
             {session ? <SessionDetailPane key={session.id} session={session} store={store} now={now} /> : snapshot.unmatchedSessions.length > 0 && <p className="pane-note">{t('session.choose')}</p>}
           </div>

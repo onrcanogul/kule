@@ -114,6 +114,14 @@
 .detail-extra { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 -2px -8px; }
 .detail-extra .btn { padding: 0 14px; }
 
+/* manager */
+.relays { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.relays > li { display: grid; gap: 4px; min-width: 0; font-size: var(--fs-small); }
+.inbox { padding: 4px 8px 6px; }
+.conversations { max-height: 15em; overflow-y: auto; }
+.choice-line { display: grid; min-width: 0; }
+.choice-line .dim { font-size: var(--fs-small); font-weight: 400; }
+
 /* status bar */
 .bar { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 18px; padding: 5px 12px; background: var(--surface); border-radius: var(--r-ctl); color: var(--dim); font-size: var(--fs-small); }
 .bar-keys { display: inline-flex; flex-wrap: wrap; gap: 6px 16px; }

@@ -11,6 +11,7 @@ import (
 
 	"kule/internal/i18n"
 	"kule/internal/snapshot"
+	"kule/internal/store"
 )
 
 //go:embed tray.png
@@ -128,6 +129,16 @@ func (w *windows) update(s snapshot.PlanSnapshot) {
 			n++
 		}
 		open = open || x.Request != nil
+	}
+	if s.Manager != nil {
+		if s.Manager.Web && s.Manager.Unasked > 0 {
+			n++
+		}
+		for _, r := range s.Manager.Relays {
+			if r.Status == store.RelayProposed {
+				n++
+			}
+		}
 	}
 	for _, phase := range s.Phases {
 		for _, t := range phase.Tasks {

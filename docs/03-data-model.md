@@ -217,6 +217,76 @@ CREATE TABLE verify_runs (
   finished_at TEXT
 );
 CREATE INDEX verify_task ON verify_runs(task_id, id);
+
+-- The manager is a conversation with another agent that decides what the user's
+-- sessions do next. thread is that agent's id for it, empty before the first answer.
+CREATE TABLE managers (
+  project_id INTEGER PRIMARY KEY REFERENCES projects(id),
+  thread     TEXT NOT NULL DEFAULT '',
+  name       TEXT NOT NULL DEFAULT '',
+  auto       INTEGER NOT NULL DEFAULT 0,
+  asked_at   TEXT,
+  link       TEXT NOT NULL DEFAULT '', -- of a chat the user carries the messages to; else empty
+  copied_at  TEXT,                     -- when that chat's question was last handed out
+  told       TEXT NOT NULL DEFAULT ''  -- what it has seen of the work sheet: a JSON object from row to checksum
+);
+
+-- What went back and forth. kind: report (a session to the manager), user (the
+-- user to the manager), message (the manager to a session), note (the manager
+-- to the user). status: proposed, queued, done, dropped or replaced.
+CREATE TABLE relays (
+  id         INTEGER PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id),
+  session_id INTEGER REFERENCES sessions(id),
+  kind       TEXT NOT NULL,
+  text       TEXT NOT NULL,
+  status     TEXT NOT NULL,
+  auto       INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  settled_at TEXT
+);
+CREATE INDEX relays_project ON relays(project_id, id);
+
+-- What was decided for a project, by the manager or the user. A decision is never
+-- deleted: one that was changed or taken back keeps its place with settled_at.
+-- replaced_by is the decision that took its place, empty for one taken back.
+CREATE TABLE decisions (
+  id          INTEGER PRIMARY KEY,
+  project_id  INTEGER NOT NULL REFERENCES projects(id),
+  text        TEXT NOT NULL,
+  why         TEXT NOT NULL DEFAULT '',
+  by_user     INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL,
+  settled_at  TEXT,
+  replaced_by INTEGER REFERENCES decisions(id)
+);
+CREATE INDEX decisions_project ON decisions(project_id, id);
+
+-- The Excel file that says what is done in a project and what is left. kule only
+-- writes into one it has made itself (own).
+CREATE TABLE worksheets (
+  project_id INTEGER PRIMARY KEY REFERENCES projects(id),
+  path       TEXT NOT NULL,
+  own        INTEGER NOT NULL DEFAULT 0
+);
+
+-- What the manager said about the work, in the order it has to be written into
+-- kule's own file. Kept afterwards, so that a lost file can be made again. item
+-- is the id of a row, empty for a new one.
+CREATE TABLE work_updates (
+  id         INTEGER PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES projects(id),
+  item       TEXT NOT NULL,
+  area       TEXT NOT NULL,
+  title      TEXT NOT NULL,
+  status     TEXT NOT NULL,
+  priority   TEXT NOT NULL,
+  depends    TEXT NOT NULL,
+  note       TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  written_at TEXT
+);
+CREATE INDEX work_updates_project ON work_updates(project_id, id);
 ```
 
 Notes:
@@ -224,6 +294,8 @@ Notes:
 - An event is two rows: first the raw row with `kind = 'raw'`, then the normalized row derived from it (`uid = 'raw:<id>'`). Because the table is never updated, the interpretation goes into a separate row; the uniqueness of `uid` prevents the same event from being processed twice.
 - `file_settings`: the last `settings` values in the file. A setting changed from the interface is kept until that setting changes in the file.
 - `agent_override`: the agent chosen with `change agent`; it is not written to `kule.yaml`.
+- `relays`: a newer report or proposal for the same session replaces the open one (`replaced`). `auto` marks a message that went out without the user.
+- `work_updates` only carries the manager's rows into the file. What the work looks like now is in the file (K-44); if it is lost, a new one is filled from this table.
 - Times are UTC, as RFC 3339 text.
 - `tasks.status` is derived data: it must be possible to recompute it by replaying the `events` table from the start. The test for this is written in task 1c.
 - When the plan file changes, tasks are matched by `key`: existing tasks keep their status, new tasks are added, and tasks deleted from the file are not deleted from the database but marked as `removed`.
@@ -253,6 +325,9 @@ export interface PlanSnapshot {
   problem?: Problem;
   plan: PlanView;
   draft?: PlanDraft;
+  manager?: Manager;
+  decisions: Decision[]; // oldest first
+  workSheet: WorkSheet;
   phases: PhaseView[];
   attention: string[];
   agents: AgentView[];
@@ -272,6 +347,49 @@ export interface PlanSnapshot {
 export type HookStatus = 'missing' | 'waiting' | 'ok';
 
 // A request for new tasks and what came of it (K-38). Kept in memory, not in the database.
+export interface Manager {
+  name?: string;
+  auto: boolean; // its messages go out without the user's approval
+  listening: boolean; // false: the sessions' hooks cannot take messages yet
+  askedAt?: string; // while its answer is awaited
+  web: boolean; // a chat on chatgpt.com, the user carries question and answer
+  unasked: number; // how much it has not heard yet
+  copied: boolean; // the question was handed out
+  error?: string;
+  relays: Relay[]; // oldest first
+}
+
+export interface Relay {
+  id: number; // goes back with the answer
+  kind: 'report' | 'user' | 'message' | 'note';
+  session?: number;
+  sessionName?: string;
+  text: string;
+  status: 'proposed' | 'queued' | 'done' | 'dropped' | 'replaced';
+  auto: boolean;
+  at: string;
+}
+
+export interface Decision {
+  id: number;
+  text: string;
+  why?: string;
+  by: 'manager' | 'user';
+  status: 'holds' | 'changed' | 'takenBack';
+  at: string;
+  replacedBy?: number; // the id of the one that changed it
+}
+
+export interface WorkSheet {
+  name?: string; // empty while none is connected
+  own: boolean; // made by kule, which keeps it up to date
+  open: number;
+  total: number;
+  at?: string; // when it was last changed
+  error?: string;
+  found: string[]; // files that could be connected
+}
+
 export interface PlanDraft {
   id: number; // goes back with the answer
   status: 'working' | 'ready' | 'failed';

@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"time"
 
@@ -29,6 +30,9 @@ type Runner interface {
 	Output(ctx context.Context, args ...string) (string, error)
 	// Ask does the same in a folder, with text on the standard input.
 	Ask(ctx context.Context, dir, text string, args ...string) (string, error)
+	// Talk keeps a program open after writing text to it and returns the first
+	// line it prints that contains mark.
+	Talk(ctx context.Context, text, mark string, args ...string) (string, error)
 	ShellPath() string
 	Diff(ctx context.Context, project, worktree, base, branch string) (string, error)
 }
@@ -168,14 +172,6 @@ func (e *Engine) interrupt(taskID int64) {
 			r.CancelVerify(taskID)
 		}
 	})
-}
-
-// opening marks a task whose session is about to be opened, so that reconcile
-// does not take it for dead.
-func (e *Engine) opening(taskID int64) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.launching[taskID] = func() {}
 }
 
 // open runs one session-opening step and records where the task runs now.
@@ -349,31 +345,13 @@ func (e *Engine) reconcile() {
 	if err := e.findDead(); err != nil && e.ctx.Err() == nil {
 		e.log.Error("sessions", "error", err)
 	}
+	e.keepSheets()
 }
 
 func (e *Engine) findDead() error {
-	plans, err := e.store.Plans()
-	if err != nil {
+	open, err := e.withSessions()
+	if err != nil || len(open) == 0 {
 		return err
-	}
-	var open []store.Task
-	for _, p := range plans {
-		tasks, err := e.store.Tasks(p.ID)
-		if err != nil {
-			return err
-		}
-		e.mu.Lock()
-		for _, t := range tasks {
-			launching := t.State.Status == state.Ready && t.State.Reason == state.ReasonLaunching
-			session := t.State.Status == state.Running || t.State.Status == state.Waiting && t.State.Reason != state.ReasonSessionClosed
-			if e.launching[t.ID] == nil && (launching || session && t.TmuxName != "") {
-				open = append(open, t)
-			}
-		}
-		e.mu.Unlock()
-	}
-	if len(open) == 0 {
-		return nil
 	}
 	r, err := e.runner()
 	if err != nil {
@@ -399,4 +377,34 @@ func (e *Engine) findDead() error {
 		}
 	}
 	return nil
+}
+
+// withSessions lists the tasks that should have a session and are not being
+// opened right now. The marks are read first: a task that finishes opening
+// meanwhile is left for the next look.
+func (e *Engine) withSessions() ([]store.Task, error) {
+	e.starting.Lock()
+	defer e.starting.Unlock()
+	e.mu.Lock()
+	launching := maps.Clone(e.launching)
+	e.mu.Unlock()
+	plans, err := e.store.Plans()
+	if err != nil {
+		return nil, err
+	}
+	var open []store.Task
+	for _, p := range plans {
+		tasks, err := e.store.Tasks(p.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range tasks {
+			starts := t.State.Status == state.Ready && t.State.Reason == state.ReasonLaunching
+			session := t.State.Status == state.Running || t.State.Status == state.Waiting && t.State.Reason != state.ReasonSessionClosed
+			if launching[t.ID] == nil && (starts || session && t.TmuxName != "") {
+				open = append(open, t)
+			}
+		}
+	}
+	return open, nil
 }

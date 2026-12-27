@@ -1,9 +1,12 @@
 package runner
 
 import (
+	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,6 +28,9 @@ type Command struct {
 // Exec runs programs. Tests replace it.
 type Exec interface {
 	Run(ctx context.Context, c Command) (string, error)
+	// Talk keeps the program's input open and stops it after the first line
+	// that contains mark.
+	Talk(ctx context.Context, c Command, mark string) (string, error)
 	// LookPath finds a program the way the user's shell would.
 	LookPath(name string) (string, error)
 }
@@ -82,6 +88,44 @@ func (s System) Run(ctx context.Context, c Command) (string, error) {
 	}
 	return out.String(), nil
 }
+
+func (s System) Talk(ctx context.Context, c Command, mark string) (string, error) {
+	path, err := s.LookPath(c.Args[0])
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, path, c.Args[1:]...)
+	cmd.Dir, cmd.Env = c.Dir, s.Env
+	var errOut bytes.Buffer
+	cmd.Stderr = &errOut
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		return "", err
+	}
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return "", err
+	}
+	if err := cmd.Start(); err != nil {
+		return "", err
+	}
+	_, writeErr := io.WriteString(in, c.Stdin)
+	lines := bufio.NewReader(out)
+	for err == nil {
+		var line string
+		if line, err = lines.ReadString('\n'); strings.Contains(line, mark) {
+			cancel()
+			cmd.Wait() // it was stopped on purpose
+			return line, nil
+		}
+	}
+	ended := cmd.Wait() // only then is errOut complete
+	return "", &ExitError{Args: c.Args, Output: errOut.String(), Err: errors.Join(ended, writeErr, errNoAnswer)}
+}
+
+var errNoAnswer = i18n.Err("the program ended without an answer")
 
 // ErrNotInstalled means a program is on none of the user's paths.
 var ErrNotInstalled = i18n.Err("is not installed")

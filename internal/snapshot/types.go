@@ -32,6 +32,9 @@ type PlanSnapshot struct {
 	Problem     *Problem           `json:"problem,omitempty"`
 	Plan        Plan               `json:"plan"`
 	Draft       *Draft             `json:"draft,omitempty"`
+	Manager     *Manager           `json:"manager,omitempty"`
+	Decisions   []Decision         `json:"decisions"` // oldest first
+	WorkSheet   WorkSheet          `json:"workSheet"`
 	Phases      []PhaseView        `json:"phases"`
 	Attention   []string           `json:"attention"`
 	Agents      []AgentView        `json:"agents"`
@@ -79,6 +82,79 @@ type DraftTask struct {
 	Prompt    string   `json:"prompt"`
 	VerifyCmd string   `json:"verifyCmd,omitempty"`
 	Needs     []string `json:"needs"`
+}
+
+// Manager is the conversation that decides what the user's sessions do next.
+type Manager struct {
+	Name string `json:"name,omitempty"`
+	Auto bool   `json:"auto"` // its messages go out without the user's approval
+	// Listening is false when the sessions' hooks cannot take messages yet.
+	Listening bool   `json:"listening"`
+	AskedAt   string `json:"askedAt,omitempty"` // while its answer is awaited
+	// Web is a chat on chatgpt.com: the user carries the question there and the
+	// answer back. Unasked is how much it has not heard yet.
+	Web     bool    `json:"web"`
+	Unasked int     `json:"unasked"`
+	Copied  bool    `json:"copied"` // the question was handed out
+	Error   string  `json:"error,omitempty"`
+	Relays  []Relay `json:"relays"` // oldest first
+}
+
+type Relay struct {
+	ID          int64  `json:"id"` // goes back with the answer
+	Kind        string `json:"kind"`
+	Session     int64  `json:"session,omitempty"`
+	SessionName string `json:"sessionName,omitempty"`
+	Text        string `json:"text"`
+	Status      string `json:"status"`
+	Auto        bool   `json:"auto"`
+	At          string `json:"at"`
+}
+
+// Decision was made by the manager or the user. It stays in the list when it no
+// longer holds.
+type Decision struct {
+	ID         int64          `json:"id"`
+	Text       string         `json:"text"`
+	Why        string         `json:"why,omitempty"`
+	By         DecisionBy     `json:"by"`
+	Status     DecisionStatus `json:"status"`
+	At         string         `json:"at"`
+	ReplacedBy int64          `json:"replacedBy,omitempty"` // the id of the one that changed it
+}
+
+type DecisionBy string
+
+const (
+	ByManager DecisionBy = "manager"
+	ByUser    DecisionBy = "user"
+)
+
+type DecisionStatus string
+
+const (
+	DecisionHolds     DecisionStatus = "holds"
+	DecisionChanged   DecisionStatus = "changed"
+	DecisionTakenBack DecisionStatus = "takenBack"
+)
+
+// WorkSheet is the Excel file that says what is done and what is left.
+type WorkSheet struct {
+	Name  string   `json:"name,omitempty"` // empty while none is connected
+	Own   bool     `json:"own"`            // made by kule, which keeps it up to date
+	Open  int      `json:"open"`
+	Total int      `json:"total"`
+	At    string   `json:"at,omitempty"` // when it was last changed
+	Error string   `json:"error,omitempty"`
+	Found []string `json:"found"` // files that could be connected
+}
+
+// Conversation can be chosen as the manager.
+type Conversation struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Dir  string `json:"dir"`
+	At   string `json:"at"`
 }
 
 // Problem explains why a plan cannot be shown or reloaded. Running tasks are

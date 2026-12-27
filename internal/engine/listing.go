@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"slices"
 	"time"
@@ -149,7 +150,7 @@ func (e *Engine) judge(x store.Session, d state.SessionDetail) error {
 	if err != nil || !news || e.now().Sub(x.SeenAt) > noticeMaxAge {
 		return err
 	}
-	return e.notifySession(x, o)
+	return errors.Join(e.notifySession(x, o), e.report(x, d, o))
 }
 
 // ShelveSession moves a session between the current and the old ones.

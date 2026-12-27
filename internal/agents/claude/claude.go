@@ -5,6 +5,7 @@ package claude
 import (
 	"path/filepath"
 	"slices"
+	"time"
 
 	"kule/internal/agents/hookjson"
 	"kule/internal/state"
@@ -79,6 +80,13 @@ func (Adapter) PermissionResponse(allow bool, message string) []byte {
 	return hookjson.Decision(allow, message)
 }
 
+// ListenArg makes the hook wait for a message instead of reporting an event,
+// for at most ListenFor.
+const (
+	ListenArg = "--listen"
+	ListenFor = 24 * time.Hour
+)
+
 // HookConfig is the "hooks" object for the settings file.
 func (Adapter) HookConfig(command string, permissionTimeout int) []byte {
 	hooks := []hookjson.Hook{{Event: "PermissionRequest", Args: " --decide", Timeout: permissionTimeout}}
@@ -86,6 +94,11 @@ func (Adapter) HookConfig(command string, permissionTimeout int) []byte {
 		"SessionStart", "UserPromptSubmit", "PostToolUse", "PostToolUseFailure", "Notification", "Stop", "StopFailure", "Interrupt", "SessionEnd",
 	} {
 		hooks = append(hooks, hookjson.Hook{Event: event})
+	}
+	// Waits next to an idle session for a message from the manager: after a
+	// turn, and when the session is opened again.
+	for _, event := range []string{"Stop", "SessionStart"} {
+		hooks = append(hooks, hookjson.Hook{Event: event, Args: " " + ListenArg, Timeout: int(ListenFor.Seconds()), Wakes: true})
 	}
 	return hookjson.Config(command, hooks)
 }

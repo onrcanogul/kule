@@ -70,12 +70,24 @@ type Answer struct {
 	Decision Decision `json:"decision"`
 }
 
+// Mail is the answer to a session that waits for a message.
+type Mail struct {
+	Text string `json:"text,omitempty"`
+	// Over ends the wait without a message. With neither, kule went away and
+	// the session asks again.
+	Over bool `json:"over,omitempty"`
+}
+
 // Handler interprets events after they are stored.
 type Handler interface {
 	HandleEvent(Incoming) error
 	// HandlePermission blocks until the user decides, the request expires or
 	// ctx ends because the agent went away.
 	HandlePermission(context.Context, Incoming) Decision
+	// HandleListen blocks until there is a message for the session that sent
+	// the hook payload, or ctx ends because the session went away. The payload
+	// is not an event: the session reports the end of its turn on its own.
+	HandleListen(ctx context.Context, agent string, body []byte) Mail
 }
 
 type Options struct {
@@ -130,6 +142,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "ok\n") })
 	mux.HandleFunc("POST /v1/events/{agent}", s.event)
 	mux.HandleFunc("POST /v1/permission/{agent}", s.permission)
+	mux.HandleFunc("POST /v1/listen/{agent}", s.listen)
 	mux.HandleFunc("POST /v1/tasks/done", s.done)
 	return s.authorized(mux)
 }
@@ -208,6 +221,28 @@ func (s *Server) permission(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(answer); err != nil && r.Context().Err() == nil {
 		s.opts.Log.Error("permission answer", "error", err)
+	}
+}
+
+// listen holds the request of an idle session open until there is a message.
+func (s *Server) listen(w http.ResponseWriter, r *http.Request) {
+	agent := r.PathValue("agent")
+	if !slices.Contains(s.opts.Agents, agent) {
+		http.Error(w, "unknown agent", http.StatusNotFound)
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxBody))
+	if err != nil || !json.Valid(body) {
+		http.Error(w, "unreadable body", http.StatusBadRequest)
+		return
+	}
+	if err := http.NewResponseController(w).SetReadDeadline(time.Time{}); err != nil { // as for a permission
+		s.opts.Log.Error("listening session", "error", err)
+	}
+	mail := s.opts.Handler.HandleListen(r.Context(), agent, body)
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(mail); err != nil && r.Context().Err() == nil {
+		s.opts.Log.Error("message not delivered", "error", err)
 	}
 }
 

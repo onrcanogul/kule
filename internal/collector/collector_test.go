@@ -42,6 +42,10 @@ func (r *recorder) HandlePermission(ctx context.Context, in Incoming) Decision {
 	return r.decide(ctx, in)
 }
 
+func (r *recorder) HandleListen(_ context.Context, agent string, body []byte) Mail {
+	return Mail{Text: agent + " " + string(body)}
+}
+
 func setup(t *testing.T) (Options, *recorder) {
 	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "kule.db"))
@@ -276,5 +280,23 @@ func TestPermissionWaitsForTheAnswer(t *testing.T) {
 	}
 	if code := send(t, s, "POST", "/v1/permission/other", "secret", "{}"); code != http.StatusNotFound {
 		t.Error(code)
+	}
+}
+
+func TestListen(t *testing.T) {
+	opts, _ := setup(t)
+	s := listen(t, opts)
+	for name, c := range map[string]struct {
+		path, token, body string
+		want              int
+	}{
+		"message":       {"/v1/listen/claude", "secret", `{"session_id":"s"}`, http.StatusOK},
+		"no token":      {"/v1/listen/claude", "", `{}`, http.StatusUnauthorized},
+		"unknown agent": {"/v1/listen/other", "secret", `{}`, http.StatusNotFound},
+		"not json":      {"/v1/listen/claude", "secret", `x`, http.StatusBadRequest},
+	} {
+		if got := send(t, s, http.MethodPost, c.path, c.token, c.body); got != c.want {
+			t.Errorf("%s: %d", name, got)
+		}
 	}
 }

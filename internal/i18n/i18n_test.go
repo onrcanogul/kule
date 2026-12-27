@@ -63,7 +63,7 @@ func TestEveryTextIsTranslated(t *testing.T) {
 	}
 }
 
-// literal is the text written in a call such as i18n.T("…"), i18n.Err("…")
+// literal is the text written in a call such as i18n.T("…"), i18n.In(l, "…")
 // or, in the plan parser, p.fail(line, "…").
 func literal(n ast.Node) (string, bool) {
 	call, ok := n.(*ast.CallExpr)
@@ -79,7 +79,7 @@ func literal(n ast.Node) (string, bool) {
 	case pkg == nil:
 		return "", false
 	case pkg.Name == "i18n" && (f.Sel.Name == "T" || f.Sel.Name == "Err"):
-	case pkg.Name == "p" && f.Sel.Name == "fail":
+	case pkg.Name == "p" && f.Sel.Name == "fail", pkg.Name == "i18n" && f.Sel.Name == "In":
 		at = 1
 	default:
 		return "", false

@@ -23,6 +23,9 @@ export interface PlanSnapshot {
   problem?: Problem;
   plan: PlanView;
   draft?: PlanDraft;
+  manager?: Manager;
+  decisions: Decision[]; // oldest first
+  workSheet: WorkSheet;
   phases: PhaseView[];
   attention: string[];
   agents: AgentView[];
@@ -37,6 +40,60 @@ export interface PlanSnapshot {
     hooks: Record<AgentName, HookStatus>;
   };
   generatedAt: string;
+}
+
+// The Codex conversation that decides what the user's sessions do next.
+export interface Manager {
+  name?: string;
+  auto: boolean; // its messages go out without the user's approval
+  listening: boolean; // false: the sessions' hooks cannot take messages yet
+  askedAt?: string; // while its answer is awaited
+  web: boolean; // a chat on chatgpt.com, the user carries question and answer
+  unasked: number; // how much it has not heard yet
+  copied: boolean; // the question was handed out
+  error?: string;
+  relays: Relay[]; // oldest first
+}
+
+export interface Relay {
+  id: number; // goes back with the answer
+  kind: 'report' | 'user' | 'message' | 'note';
+  session?: number;
+  sessionName?: string;
+  text: string;
+  status: 'proposed' | 'queued' | 'done' | 'dropped' | 'replaced';
+  auto: boolean;
+  at: string;
+}
+
+// Made by the manager or the user. It stays in the list when it no longer holds.
+export interface Decision {
+  id: number;
+  text: string;
+  why?: string;
+  by: 'manager' | 'user';
+  status: 'holds' | 'changed' | 'takenBack';
+  at: string;
+  replacedBy?: number; // the id of the one that changed it
+}
+
+// The Excel file that says what is done and what is left.
+export interface WorkSheet {
+  name?: string; // empty while none is connected
+  own: boolean; // made by kule, which keeps it up to date
+  open: number;
+  total: number;
+  at?: string; // when it was last changed
+  error?: string;
+  found: string[]; // files that could be connected
+}
+
+// A conversation that can be chosen as the manager.
+export interface Conversation {
+  id: string;
+  name: string;
+  dir: string;
+  at: string;
 }
 
 // A request for new tasks and what came of it. Nothing of it is in the plan

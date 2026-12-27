@@ -38,7 +38,7 @@ When the task is done, give a short summary: what was done, what was verified, w
 - **The state machine is a pure function:** no file, network or clock access in `internal/state`. Time comes in as a parameter.
 - **Events are written first:** when a hook event arrives, it is added to the `events` table in its raw form and only then interpreted. The event table is only ever added to, never updated.
 - **Agent differences stay in the adapter:** everything specific to Claude Code or Codex is in `internal/agents/<name>`. Other packages see normalized events.
-- **Do not swallow errors:** an error is either returned or logged with its context. The hook path is the exception: the hook command must never block the agent and never exit with a code other than zero (see `docs/05`).
+- **Do not swallow errors:** an error is either returned or logged with its context. The hook path is the exception: the hook command must never block the agent and never exit with a code other than zero, except to wake an idle session in `--listen` mode (see `docs/05`).
 - **Tests:** every `internal/` package has table-driven tests. A task that touches the state machine or the plan validator is not done without tests.
 - **Interface contract:** the only data shape between the backend and the interface is `PlanSnapshot` (`docs/03`). If you change the Go type, update the TypeScript type and `testdata/snapshot.json` in the same commit.
 

@@ -70,6 +70,15 @@ func T(format string, args ...any) string {
 	return fmt.Sprintf(format, args...)
 }
 
+// In is a text in a certain language, for a file that keeps its own whatever
+// the window speaks.
+func In(language, text string) string {
+	if translated, ok := tables[language][text]; ok {
+		return translated
+	}
+	return text
+}
+
 func translate(format string) string {
 	if text, ok := tables[Current()][format]; ok {
 		return text

@@ -19,6 +19,7 @@ import (
 // fakeRunner opens no sessions; it remembers what it was asked to do.
 type fakeRunner struct {
 	asked    []string                               // texts given to Ask
+	askArgs  [][]string                             // with what each question was asked
 	answers  func(dir, text string) (string, error) // nil waits until it is cancelled
 	lacks    map[string]bool                        // programs the shell does not find
 	mu       sync.Mutex
@@ -33,6 +34,7 @@ type fakeRunner struct {
 	asideErr error
 	prints   string   // by any program
 	printed  []string // the programs asked to
+	talks    string   // the line a program that stays open answers with
 }
 
 func (r *fakeRunner) note(call string, j runner.Job) {
@@ -363,9 +365,16 @@ func (r *fakeRunner) Output(_ context.Context, args ...string) (string, error) {
 	return r.prints, nil
 }
 
+func (r *fakeRunner) Talk(_ context.Context, text, mark string, args ...string) (string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.talks, nil
+}
+
 func (r *fakeRunner) Ask(ctx context.Context, dir, text string, args ...string) (string, error) {
 	r.mu.Lock()
 	r.asked = append(r.asked, text)
+	r.askArgs = append(r.askArgs, args)
 	answer := r.answers
 	r.mu.Unlock()
 	if answer == nil {
@@ -373,4 +382,55 @@ func (r *fakeRunner) Ask(ctx context.Context, dir, text string, args ...string) 
 		return "", ctx.Err()
 	}
 	return answer(dir, text)
+}
+
+func (r *fakeRunner) argsOfAll() [][]string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.askArgs)
+}
+
+func (r *fakeRunner) lastArgs() []string {
+	all := r.argsOfAll()
+	return all[len(all)-1]
+}
+
+func TestLaunchIsNotTakenForDeadWhileItStarts(t *testing.T) {
+	f := online(t, testPlan)
+	id := mustTask(t, f, "1a").ID
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				if err := f.findDead(); err != nil {
+					t.Error(err)
+					return
+				}
+			}
+		}
+	}()
+	defer func() { close(stop); <-stopped }()
+	for range 15 {
+		if _, err := f.emit(id, state.Event{Kind: state.UserAction, Action: state.Start}); err != nil {
+			t.Fatal(err)
+		}
+		eventually(t, "the launch to end", func() bool {
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			return f.launching[id] == nil
+		})
+		if x := mustTask(t, f, "1a"); x.State.Reason == state.ReasonLaunchFailed {
+			t.Fatalf("a session that was starting was taken for dead: %+v", x.State)
+		}
+		if _, err := f.emit(id, state.Event{Kind: state.UserAction, Action: state.Reset}); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.store.SetWorkspace(id, "", "", "", ""); err != nil { // as before the first start
+			t.Fatal(err)
+		}
+	}
 }

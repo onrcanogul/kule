@@ -35,6 +35,12 @@ In `--decide` mode:
 2. If the answer is `allow` or `deny`, it writes the JSON the agent expects to stdout.
 3. If the app is closed, the time runs out, or the user chooses "ask in the terminal", it **exits with 0 without writing anything**. The agent then shows its own usual permission prompt in the terminal.
 
+In `--listen` mode (Claude Code only, K-39) the command runs in the background, next to a session whose turn has ended:
+
+1. It sends `POST /v1/listen/<agent>` and waits. While kule is closed it tries again every 5 seconds.
+2. If the answer has a message, it writes it to stderr and **exits with 2**. This is the only exception to rule 5; Claude Code then starts a new turn with that text.
+3. It exits with 0 when the user went on in the session, a newer listener took its place, or the agent that started it is gone.
+
 ### Path of the hook command
 
 The examples say `kulectl` for brevity; the settings file gets the full path: `~/.kule/bin/kulectl hook <agent>`. This is a copy of the binary inside the app, refreshed at every start (K-24). That way the hooks keep working even if the app is moved or deleted, and the Codex trust hash does not change. In sessions opened by kule, the same directory comes first in `PATH`.
@@ -56,12 +62,14 @@ By default kule writes to **`.claude/settings.local.json`**: only projects manag
 ```json
 {
   "hooks": {
-    "SessionStart":     [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
+    "SessionStart":     [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] },
+                         { "hooks": [{ "type": "command", "command": "kulectl hook claude --listen", "timeout": 86400, "asyncRewake": true }] }],
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
     "PostToolUse":      [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
     "PostToolUseFailure": [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
     "Notification":     [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
-    "Stop":             [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
+    "Stop":             [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] },
+                         { "hooks": [{ "type": "command", "command": "kulectl hook claude --listen", "timeout": 86400, "asyncRewake": true }] }],
     "StopFailure":      [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
     "Interrupt":        [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
     "SessionEnd":       [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
@@ -165,6 +173,12 @@ claude --print --safe-mode --tools Read,Glob,Grep --permission-mode dontAsk --no
 
 Runs in the project folder with the request on standard input (`internal/agents/claude/planner.go`, K-38). `--safe-mode` leaves out hooks, plugins and MCP servers, so the run does not report to kule as a session (`claude agents` still lists it as an interactive one, so kule skips the name `kule-planner`); `CLAUDE.md` is left out too, which is why the instructions tell Claude to read it. `--tools` leaves only reading. The answer is in `structured_output`; with `is_error` the reason is in `result`. The run is stopped after 10 minutes. It uses the account and the default model of the user.
 
+### Messages to an idle session
+
+A `Stop` hook with `asyncRewake` keeps running after the turn has ended. When it exits with 2, Claude Code shows its stderr to the session as a system reminder and starts a new turn; the end of that turn starts the hook again (tested on 2.1.357 in print mode with streaming input, which the desktop app uses too). The wait ends after 24 hours.
+
+The Claude app closes the process of a session that is left alone, sometimes after a few minutes, and the listener ends with it. The same hook therefore runs on `SessionStart` too: when the session is opened again, its process starts and takes the message although nobody typed anything (tested on a session resumed without a prompt). If the user sends a message to such a session, kule opens it in the Claude app. With automatic sending it does not, because the user may be writing there; it notifies instead (K-42).
+
 ## 3. Codex
 
 ### Settings file
@@ -228,6 +242,21 @@ codex --no-daemon "<prompt>"
 ```
 
 `--no-daemon` is required: Codex runs interactive sessions in a shared background server, and hooks see the environment of that server. If the session that first started the server came with `KULE_TASK_ID=1a`, the hooks of every later session say `1a` too (measured on 0.180.0). This is why the worktree path takes precedence over the environment variable when matching (`docs/04`).
+
+### The manager
+
+```
+codex exec --sandbox read-only --disable hooks --config approval_policy="never" -C <project> --json --skip-git-repo-check --output-schema <file> -
+codex exec --sandbox read-only --disable hooks --config approval_policy="never" resume --json --skip-git-repo-check --output-schema <file> <thread> -
+```
+
+The first line starts a conversation, the second goes on with one (`internal/agents/codex/manager.go`, K-39). The question is on standard input. The output is one JSON object per line: `thread.started` has the id, the last `item.completed` of type `agent_message` has the answer, `turn.failed` the reason; an item of type `error` is only a warning. kule uses the Codex inside the ChatGPT app if there is one, else `codex` on the `PATH`.
+
+Only one program may write to a conversation. While it is open in the ChatGPT app, `resume` fails with `already has an active writer` (measured on 0.180.0-alpha.5.1). kule then asks again with `fork` in place of `resume`: a copy that knows everything said so far, with an id of its own, which is the manager from there on (K-41). The chat in the app does not see what follows.
+
+The user's conversations come from `codex app-server` (`thread/list`, JSON lines on standard input and output, which has to stay open until the answer is there). Chats on chatgpt.com are not among them, and there is no supported way to read or continue those from a program. For such a chat the user carries the messages (K-40): kule copies the question, which then also asks for a JSON code block, opens the address in the browser, and reads the answer from the clipboard when the user presses the button. The clipboard is never read otherwise.
+
+When a session outside the plan ends its turn with a result or a question, kule sends its last message (the final 6000 characters) together with the list of current sessions. The manager answers with `note` (for the user) and `messages` (`session`, `text`). One question runs at a time; what arrives meanwhile goes into the next one, and a report that could not be delivered is sent again with it. Without the user, a session gets 5 messages in a row at most.
 
 ## 4. Starting a session (runner, version 2)
 

@@ -174,7 +174,7 @@ func (e *Engine) SetApproval(mode string) error {
 	if !approval.Mode(mode).Valid() {
 		return i18n.Err("unknown approval mode: %s", mode)
 	}
-	project, _, err := e.current()
+	project, err := e.following()
 	if err != nil {
 		return err
 	}

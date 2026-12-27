@@ -250,6 +250,16 @@ func (e *Engine) projectAt(path string) (store.Project, error) {
 	return store.Project{}, i18n.Err("the project is not in the list")
 }
 
+// following returns the open project. Following sessions takes no plan.
+func (e *Engine) following() (store.Project, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.project.ID == 0 {
+		return store.Project{}, i18n.Err("no project is open")
+	}
+	return e.project, nil
+}
+
 // current returns the open project and its plan.
 func (e *Engine) current() (store.Project, store.Plan, error) {
 	e.mu.Lock()

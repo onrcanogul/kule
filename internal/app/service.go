@@ -60,6 +60,33 @@ func (s *Service) DraftPlan(text string) error { return s.engine.DraftPlan(text)
 func (s *Service) AcceptDraft(id int64, start bool) error { return s.engine.AcceptDraft(id, start) }
 func (s *Service) DropDraft(id int64) error               { return s.engine.DropDraft(id) }
 
+// The manager is a Codex conversation that directs the user's sessions.
+func (s *Service) Conversations() ([]snapshot.Conversation, error) { return s.engine.Conversations() }
+func (s *Service) ConnectManager(thread, name, brief, link string) error {
+	return s.engine.ConnectManager(thread, name, brief, link)
+}
+func (s *Service) DisconnectManager() error      { return s.engine.DisconnectManager() }
+func (s *Service) SetManagerAuto(on bool) error  { return s.engine.SetManagerAuto(on) }
+func (s *Service) TellManager(text string) error { return s.engine.TellManager(text) }
+
+// For a chat on chatgpt.com the user carries the question there and the answer back.
+func (s *Service) ManagerQuestion() (string, error)    { return s.engine.ManagerQuestion() }
+func (s *Service) OpenManagerChat() error              { return s.engine.OpenManagerChat() }
+func (s *Service) TakeManagerAnswer(text string) error { return s.engine.TakeManagerAnswer(text) }
+
+// The decisions of the open project, and the Excel file with its work.
+func (s *Service) AddDecision(text string) error { return s.engine.AddDecision(text) }
+func (s *Service) TakeBackDecision(id int64, back bool) error {
+	return s.engine.TakeBackDecision(id, back)
+}
+func (s *Service) DecisionsFile() (string, error) { return s.engine.DecisionsFile() }
+func (s *Service) UseWorkSheet(name string) error { return s.engine.UseWorkSheet(name) }
+func (s *Service) DropWorkSheet() error           { return s.engine.DropWorkSheet() }
+func (s *Service) OpenWorkSheet() error           { return s.engine.OpenWorkSheet() }
+
+// AnswerRelay decides about a message of the manager: "send", "drop" or "taken".
+func (s *Service) AnswerRelay(id int64, answer string) error { return s.engine.AnswerRelay(id, answer) }
+
 func (s *Service) OpenProject(path string) error   { return s.engine.OpenProject(path) }
 func (s *Service) RemoveProject(path string) error { return s.engine.RemoveProject(path) }
 
