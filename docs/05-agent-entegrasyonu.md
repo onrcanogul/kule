@@ -25,7 +25,8 @@ Bu komut agent'ın her adımında çalışır; yanlış davranırsa agent'ı yav
 1. stdin'i sonuna kadar okur.
 2. Ortamdan `KULE_TASK_ID` ve `KULE_PLAN_ID` değerlerini alır, başlık olarak ekler.
 3. Collector'a `POST /v1/events/<agent>` atar. Zaman aşımı 300 ms.
-4. Bağlanamazsa olayı `~/.kule/spool/events.jsonl` dosyasına ekler (dosya kilidiyle). Uygulama açılışta bu dosyayı içeri alır ve boşaltır.
+4. Bağlanamazsa ya da collector kabul etmezse olayı `~/.kule/spool/events.jsonl` dosyasına ekler (dosya kilidiyle). Uygulama açılışta bu dosyayı içeri alır ve boşaltır.
+   Her olay rastgele bir kimlik taşır (`X-Kule-Event`, spool'da `uid`); aynı olay iki yoldan gelirse bir kez sayılır. 1 MB'ı aşan yükten önce `tool_response`, sonra `tool_input` atılır.
 5. **Her durumda 0 ile çıkar ve stdout'a hiçbir şey yazmaz.** Hata olursa `~/.kule/logs/hook.log` dosyasına yazar.
 
 `--decide` kipinde:
@@ -33,6 +34,10 @@ Bu komut agent'ın her adımında çalışır; yanlış davranırsa agent'ı yav
 1. `POST /v1/permission/<agent>` atar ve cevabı bekler (varsayılan en çok 60 sn, `config.yaml` → `permission_wait`).
 2. Cevap `allow` ya da `deny` ise agent'ın beklediği JSON'u stdout'a yazar.
 3. Uygulama kapalıysa, süre dolarsa ya da kullanıcı "terminalde sor" derse **hiçbir şey yazmadan 0 ile çıkar**. Bu durumda agent kendi olağan izin sorusunu terminalde gösterir.
+
+### Hook komutunun yolu
+
+Örneklerde kısalık için `kulectl` yazıyor; ayar dosyasına tam yol yazılır: `~/.kule/bin/kulectl hook <agent>`. Bu, uygulamanın içindeki ikiliye giden sabit bir bağlantıdır ve her açılışta tazelenir. Böylece uygulama taşınsa da hook'lar bozulmaz ve Codex'in güven özeti değişmez. Kule'nin açtığı oturumlarda aynı dizin `PATH`'in başındadır.
 
 ## 2. Claude Code
 

@@ -16,15 +16,16 @@ const usage = `kullanım: kulectl <komut>
   status             planın durumunu yazar
   plan validate      kule.yaml dosyasını denetler
   install-hooks      agent hook'larını kurar
+  uninstall-hooks    kule'nin eklediği hook'ları kaldırır
   task done          görevin bittiğini bildirir
   --version          sürümü yazar
 `
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-func run(args []string, stdout, stderr io.Writer) int {
+func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		fmt.Fprint(stdout, usage)
 		return 0
@@ -42,7 +43,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return planValidate(args[2:], stdout, stderr)
 	case "status":
 		return status(args[1:], stdout, stderr)
-	case "hook", "run", "install-hooks", "task":
+	case "hook":
+		return hook(args[1:], stdin, stdout)
+	case "run":
+		return runTask(args[1:], stdout, stderr)
+	case "install-hooks", "uninstall-hooks":
+		return installHooks(args[0] == "install-hooks", args[1:], stdout, stderr)
+	case "task":
 		fmt.Fprintln(stderr, "henüz yok")
 	default:
 		fmt.Fprintf(stderr, "bilinmeyen komut: %s\n\n%s", args[0], usage)

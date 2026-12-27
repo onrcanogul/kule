@@ -59,7 +59,7 @@ Adaptör görevlerine (3b, 3c) başlamadan önce `docs/05` başındaki resmi dok
 - **Not:** Bu makinedeki Codex girişi geçersiz ve `/opt/homebrew` kurulumunun yerel ikilisi eksik; yükler ayrı bir `codex` 0.180.0 kopyasından, yerel sahte model sunucusuyla alındı. Hook ve klasör güveni etkileşimli kipte sınandı, worktree'lerde yeniden sorulmuyor (V-05 geçerli).
 
 ### 3d · `kulectl hook`, `run`, `install-hooks`
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 3a
 - **Dal:** `task/3d-kulectl-hook`
 - **Oku:** `docs/05-agent-entegrasyonu.md` (bölüm 1, 2, 3; `kulectl hook` sözleşmesi)
@@ -75,7 +75,7 @@ Adaptör görevlerine (3b, 3c) başlamadan önce `docs/05` başındaki resmi dok
   - `install-hooks` iki kez çalıştırıldığında girdiler yinelenmez; `uninstall-hooks` dosyayı kurulum öncesi haline getirir (kullanıcının kendi hook'ları dahil).
   - Ortam değişkeninin hook'a ulaşıp ulaşmadığı gerçek oturumla sınanmış, sonuç `docs/05` bölüm 5'e yazılmıştır.
 - **Doğrula:** `go test ./cmd/kulectl/... && echo '{}' | go run ./cmd/kulectl hook claude; test $? -eq 0`
-- **Not:**
+- **Not:** `kulectl hook` uygulama kapalıyken ortanca 6 ms. Hook komutu `PATH`'e değil `~/.kule/bin/kulectl` bağlantısına bakar. Ayar dosyası işlemleri `internal/hooks` içinde (7b de kullanacak). Uygulama açıkken 300 ms'yi aşan olay spool'a düşer, 3e onu düzenli boşaltır.
 
 ### 3e · Olay hattı
 - **Durum:** bekliyor
