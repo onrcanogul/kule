@@ -22,7 +22,7 @@ Amaç: arayüz ve agent olmadan test edilebilen iş mantığı. 1a, 1b ve 1c bir
 - **Not:** Kimliklerde yol karakterleri (`/`, `..`) reddedilir: kimlik dizin, dal ve oturum adına dönüşüyor. En uzun zincir için `LongestChain()` eklendi.
 
 ### 1b · Veritabanı katmanı
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 0b
 - **Dal:** `task/1b-store`
 - **Oku:** `docs/03-veri-modeli.md` (bölüm 2), `docs/02-mimari.md` (yerel dosyalar)
@@ -37,7 +37,7 @@ Amaç: arayüz ve agent olmadan test edilebilen iş mantığı. 1a, 1b ve 1c bir
   - `events` tablosunda güncelleme ya da silme yapan bir işlev yoktur.
   - İki bağlantı aynı anda yazıp okuyabilir (eşzamanlılık testi).
 - **Doğrula:** `go test -race ./internal/store/...`
-- **Not:**
+- **Not:** `~/.kule` yolları ve `config.yaml` için `internal/config` eklendi. Test ve deneme için veri dizini `KULE_HOME` ile değiştirilebilir. `events` tablosu tetikleyiciyle de korunur.
 
 ### 1c · Durum makinesi
 - **Durum:** bitti
