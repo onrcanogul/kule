@@ -1,0 +1,194 @@
+package engine
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"kule/internal/plan"
+	"kule/internal/snapshot"
+	"kule/internal/store"
+)
+
+const (
+	planName  = "kule.yaml"
+	watchStep = 500 * time.Millisecond
+)
+
+// fileStamp tells whether kule.yaml changed since it was last read.
+type fileStamp struct {
+	exists bool
+	size   int64
+	mod    time.Time
+}
+
+func stampOf(path string) fileStamp {
+	info, err := os.Stat(path)
+	if err != nil {
+		return fileStamp{}
+	}
+	return fileStamp{exists: true, size: info.Size(), mod: info.ModTime()}
+}
+
+func (e *Engine) openLast() error {
+	p, err := e.store.LastProject()
+	if errors.Is(err, store.ErrNotFound) {
+		e.mu.Lock()
+		e.project, e.planID, e.planFile = store.Project{}, 0, fileStamp{}
+		e.problem = &snapshot.Problem{Kind: snapshot.ProblemNoProject, Errors: []snapshot.PlanError{}}
+		e.mu.Unlock()
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return e.load(p)
+}
+
+// load reads the project's plan file and makes the project current. A broken
+// file is not an error: the last valid plan stays and the problem is shown.
+func (e *Engine) load(p store.Project) error {
+	path := filepath.Join(p.Path, planName)
+	stamp := stampOf(path)
+	var problem *snapshot.Problem
+	var planID int64
+
+	parsed, err := plan.Load(path)
+	var invalid plan.Errors
+	switch {
+	case err == nil:
+		row, err := e.store.SyncPlan(p.ID, parsed, e.now())
+		if err != nil {
+			return err
+		}
+		planID = row.ID
+	case errors.As(err, &invalid):
+		problem = &snapshot.Problem{Kind: snapshot.ProblemPlanInvalid}
+		for _, x := range invalid {
+			problem.Errors = append(problem.Errors, snapshot.PlanError{File: planName, Line: x.Line, Message: x.Message})
+		}
+	case !isDir(p.Path):
+		problem = &snapshot.Problem{Kind: snapshot.ProblemProjectMissing, Errors: []snapshot.PlanError{}}
+	case errors.Is(err, os.ErrNotExist):
+		problem = &snapshot.Problem{Kind: snapshot.ProblemPlanMissing, Errors: []snapshot.PlanError{}}
+	default:
+		problem = &snapshot.Problem{Kind: snapshot.ProblemPlanInvalid, Errors: []snapshot.PlanError{{File: planName, Message: err.Error()}}}
+	}
+	if problem != nil {
+		row, err := e.store.PlanByProject(p.ID)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return err
+		}
+		planID = row.ID
+	}
+	e.mu.Lock()
+	e.project, e.planID, e.planFile, e.problem = p, planID, stamp, problem
+	e.mu.Unlock()
+	e.touch()
+	return nil
+}
+
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
+}
+
+// watchPlan reloads the plan when kule.yaml is saved, created or removed.
+func (e *Engine) watchPlan() {
+	tick := time.NewTicker(watchStep)
+	defer tick.Stop()
+	for {
+		select {
+		case <-e.ctx.Done():
+			return
+		case <-tick.C:
+		}
+		if err := e.reloadIfChanged(); err != nil {
+			e.log.Error("plan reload", "error", err)
+		}
+	}
+}
+
+func (e *Engine) reloadIfChanged() error {
+	e.mu.Lock()
+	p, known, problem := e.project, e.planFile, e.problem
+	e.mu.Unlock()
+	if p.ID == 0 {
+		return nil
+	}
+	missing := problem != nil && problem.Kind == snapshot.ProblemProjectMissing
+	if stampOf(filepath.Join(p.Path, planName)) == known && missing != isDir(p.Path) {
+		return nil
+	}
+	return e.load(p)
+}
+
+// AddProject registers the git repository containing dir and opens it.
+func (e *Engine) AddProject(dir string) error {
+	out, err := exec.Command("git", "-C", dir, "rev-parse", "--show-toplevel").Output()
+	if err != nil {
+		return fmt.Errorf("%s bir git deposu değil. kule her görevi ayrı dalda yürüttüğü için git gerekiyor", filepath.Base(dir))
+	}
+	root := strings.TrimSpace(string(out))
+	if real, err := filepath.EvalSymlinks(root); err == nil {
+		root = real
+	}
+	p, err := e.store.AddProject(filepath.Base(root), root, e.now())
+	if err != nil {
+		return err
+	}
+	return e.load(p)
+}
+
+// OpenProject switches to a known project.
+func (e *Engine) OpenProject(path string) error {
+	p, err := e.projectAt(path)
+	if err != nil {
+		return err
+	}
+	if err := e.store.OpenProject(p.ID, e.now()); err != nil {
+		return err
+	}
+	return e.load(p)
+}
+
+// RemoveProject takes a project off the list. Its files are not touched.
+func (e *Engine) RemoveProject(path string) error {
+	p, err := e.projectAt(path)
+	if err != nil {
+		return err
+	}
+	if err := e.store.RemoveProject(p.ID); err != nil {
+		return err
+	}
+	return e.openLast()
+}
+
+func (e *Engine) projectAt(path string) (store.Project, error) {
+	projects, err := e.store.Projects()
+	if err != nil {
+		return store.Project{}, err
+	}
+	for _, p := range projects {
+		if p.Path == path {
+			return p, nil
+		}
+	}
+	return store.Project{}, errors.New("proje listede yok")
+}
+
+// current returns the open project and its plan.
+func (e *Engine) current() (store.Project, store.Plan, error) {
+	e.mu.Lock()
+	project, planID := e.project, e.planID
+	e.mu.Unlock()
+	if planID == 0 {
+		return project, store.Plan{}, errors.New("yüklü plan yok")
+	}
+	row, err := e.store.Plan(planID)
+	return project, row, err
+}

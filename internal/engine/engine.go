@@ -1,0 +1,166 @@
+// Package engine is kule without a window: it owns the store, the loaded
+// project and everything that happens to it. internal/app puts Wails on top.
+package engine
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"sync"
+	"time"
+
+	"kule/internal/config"
+	"kule/internal/snapshot"
+	"kule/internal/store"
+)
+
+// changeDelay groups bursts of database writes into one snapshot.
+const changeDelay = 30 * time.Millisecond
+
+// Options configure an engine. Zero values mean the real thing.
+type Options struct {
+	Paths config.Paths
+	Log   *slog.Logger
+	Now   func() time.Time
+	// OpenFile shows a file in the user's editor.
+	OpenFile func(path string) error
+}
+
+type Engine struct {
+	opts  Options
+	paths config.Paths
+	log   *slog.Logger
+	store *store.Store
+
+	ctx    context.Context
+	cancel context.CancelFunc
+	wg     sync.WaitGroup
+
+	changed chan struct{}
+
+	mu       sync.Mutex // guards everything below
+	cfg      config.Config
+	project  store.Project // zero when none is open
+	planID   int64
+	planFile fileStamp
+	problem  *snapshot.Problem
+	listener func(snapshot.PlanSnapshot)
+}
+
+// New opens the database and the last project. Nothing runs until Start.
+func New(opts Options) (*Engine, error) {
+	if opts.Log == nil {
+		opts.Log = slog.Default()
+	}
+	if opts.Now == nil {
+		opts.Now = time.Now
+	}
+	if err := opts.Paths.Ensure(); err != nil {
+		return nil, err
+	}
+	cfg, err := config.Load(opts.Paths)
+	if err != nil {
+		// A typo in config.yaml must not keep the app from opening.
+		opts.Log.Error("config", "error", err)
+	}
+	st, err := store.Open(opts.Paths.DB())
+	if err != nil {
+		return nil, err
+	}
+	e := &Engine{opts: opts, paths: opts.Paths, log: opts.Log, store: st, cfg: cfg, changed: make(chan struct{}, 1)}
+	e.ctx, e.cancel = context.WithCancel(context.Background())
+	st.Subscribe(e.touch)
+	if err := e.openLast(); err != nil {
+		return nil, errors.Join(err, e.Close())
+	}
+	return e, nil
+}
+
+// Start begins background work. onChange receives a fresh snapshot after every
+// change and must not block for long.
+func (e *Engine) Start(onChange func(snapshot.PlanSnapshot)) {
+	e.mu.Lock()
+	e.listener = onChange
+	e.mu.Unlock()
+	e.loop(e.publish)
+	e.loop(e.watchPlan)
+	e.touch()
+}
+
+func (e *Engine) loop(fn func()) {
+	e.wg.Add(1)
+	go func() {
+		defer e.wg.Done()
+		fn()
+	}()
+}
+
+// Close stops background work and closes the database.
+func (e *Engine) Close() error {
+	e.cancel()
+	e.wg.Wait()
+	return e.store.Close()
+}
+
+func (e *Engine) now() time.Time { return e.opts.Now() }
+
+// touch requests a new snapshot.
+func (e *Engine) touch() {
+	select {
+	case e.changed <- struct{}{}:
+	default:
+	}
+}
+
+func (e *Engine) publish() {
+	for {
+		select {
+		case <-e.ctx.Done():
+			return
+		case <-e.changed:
+		}
+		select {
+		case <-e.ctx.Done():
+			return
+		case <-time.After(changeDelay):
+		}
+		snap, err := e.Snapshot()
+		if err != nil {
+			e.log.Error("snapshot", "error", err)
+			continue
+		}
+		e.mu.Lock()
+		fn := e.listener
+		e.mu.Unlock()
+		if fn != nil {
+			fn(snap)
+		}
+	}
+}
+
+// Snapshot builds the current view of the open project.
+func (e *Engine) Snapshot() (snapshot.PlanSnapshot, error) {
+	e.mu.Lock()
+	project, planID, problem, cfg := e.project, e.planID, e.problem, e.cfg
+	e.mu.Unlock()
+
+	snap := snapshot.Empty(e.now())
+	if planID != 0 {
+		var err error
+		if snap, err = snapshot.Build(e.store, planID, e.now(), cfg.StaleAfter); err != nil {
+			return snap, err
+		}
+	}
+	projects, err := e.store.Projects()
+	if err != nil {
+		return snap, err
+	}
+	for _, p := range projects {
+		snap.Projects = append(snap.Projects, snapshot.Project{Name: p.Name, Path: p.Path})
+	}
+	snap.Project = snapshot.Project{Name: project.Name, Path: project.Path}
+	snap.Problem = problem
+	snap.Collector = snapshot.Collector{Online: true, Port: cfg.Port}
+	snap.Environment = snapshot.Environment{KulectlInPath: true, Tmux: true, Notifications: "unknown"}
+	return snap, nil
+}

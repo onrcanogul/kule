@@ -61,7 +61,7 @@ Her görevde ekran görüntüsüyle karşılaştır: `design/ana-pencere.png`. �
 - **Not:** Etkileşim kodu 2b ile aynı commit'te, testleri burada. Bitmiş planda duraklat düğmesi gizli. Araması olan alan ve düğme odağı kısayolları yutar; boşluk odaktaki düğmeyi çalıştırır.
 
 ### 2d · Canlı veri
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 2c, 1d
 - **Dal:** `task/2d-live-data`
 - **Oku:** `docs/03-veri-modeli.md` (bölüm 3, arayüze açılan metotlar), `docs/02-mimari.md` (app paketi)
@@ -76,4 +76,4 @@ Her görevde ekran görüntüsüyle karşılaştır: `design/ana-pencere.png`. �
   - Uygulama kapatılıp açıldığında aynı durum görünür.
   - Arayüz arka uçtan `PlanSnapshot` dışında veri şekli almaz (`GetTaskEvents` hariç).
 - **Doğrula:** `go test ./internal/app/... && (cd frontend && npm test -- --run && npm run build) && task build`
-- **Not:**
+- **Not:** Geçici `config.yaml` proje yolu yazılmadı; proje ekleme (klasör seçici ve veritabanı) doğrudan burada yapıldı, menüsü 7a'da. Bağlamalar üretilmiyor, arayüz metotları adla çağırıyor. `-tags server` derlemesiyle tarayıcıda denendi: ayarlar kalıcı, başarısız eylem alt çubukta görünüyor.

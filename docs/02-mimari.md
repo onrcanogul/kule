@@ -106,9 +106,13 @@ Sürüm 2. Zamanlayıcı ve oturum yöneticisi:
 
 Veritabanından arayüzün ihtiyacı olan tek veri şeklini üretir: `PlanSnapshot`. Arayüz başka hiçbir şey sorgulamaz.
 
+### engine (`internal/engine`)
+
+Pencere dışındaki her şey: açık proje, `kule.yaml` izleme, olay hattı, etkilerin yürütülmesi, eylemler, snapshot'ın yayınlanması. Wails'e bağlı değildir; uçtan uca testler buradadır.
+
 ### app (`internal/app`)
 
-Wails'e dokunan tek paket. Servisleri bağlar, pencereyi ve menü çubuğunu kurar, snapshot değiştiğinde arayüze `snapshot:changed` olayı yollar, arayüzden gelen eylemleri runner'a iletir.
+Wails'e dokunan tek paket. `engine` üstünde ince bir katmandır: servisleri bağlar, pencereyi ve menü çubuğunu kurar, snapshot değiştiğinde arayüze `snapshot:changed` olayı yollar, arayüzden gelen eylemleri `engine`'e iletir. `go build -tags server` ile aynı uygulama tarayıcıda açılabilir; arayüz böyle denenir.
 
 ## Teknoloji seçimi
 
@@ -137,6 +141,7 @@ kule/
 │   │   └── codex/
 │   ├── app/             # Wails bağlama (Wails'i import eden tek paket)
 │   ├── collector/
+│   ├── engine/          # proje, olay hattı, etkiler, eylemler
 │   ├── config/          # ~/.kule yolları ve config.yaml
 │   ├── plan/
 │   ├── runner/

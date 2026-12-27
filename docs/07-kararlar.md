@@ -18,6 +18,7 @@ Bir karar değiştiğinde satırı silme; yeni satır ekle ve eskisine "geçersi
 | K-10 | 2026-12-27 | Snapshot cümle yerine tür + ayrıntı taşır | Arayüz metinlerinin tek yeri `tr.ts` |
 | K-11 | 2026-12-27 | Geçiş tablosuna eksik satırlar eklendi (terminalde verilen izin, `bitti say`, `yeniden başlat`, `launching`) | `docs/06` düğmeleri ve gerçek hook sırası bu geçişleri gerektiriyor |
 | K-12 | 2026-12-27 | En düşük macOS sürümü 13 | Go 1.27 daha eskisini desteklemiyor |
+| K-13 | 2026-12-27 | Uygulama mantığı `internal/engine` içinde, `internal/app` yalnızca Wails katmanı | Bütün akış penceresiz test edilebilsin |
 
 ## Varsayılanlar (değiştirmek istersen kodlamadan önce söyle)
 
