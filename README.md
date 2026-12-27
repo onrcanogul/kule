@@ -4,7 +4,39 @@ Birden fazla kodlama agent'ını (Claude Code, Codex) bir plana göre paralel y�
 
 `1a → 1b → 1c` gibi sıralı görevleri fazlara bölersin; kule sırası gelen görevi uygun agent'ta başlatır, hangi agent'ın ne durumda olduğunu gösterir ve senden bir şey beklendiğinde haber verir.
 
-> "kule" çalışma adıdır. Bu klasörde henüz kod yok: burası Claude Code'un uygulamayı sıfırdan yazması için hazırlanmış doküman, tasarım ve görev planıdır.
+> "kule" çalışma adıdır. Yalnızca macOS.
+
+## Sürüm 1 nasıl kullanılır
+
+Sürüm 1'de agent'ları sen başlatırsın, kule durumlarını izler ve sıra sana gelince söyler.
+
+1. **Derle ve aç** (gerekenler `CLAUDE.md` içinde):
+
+   ```sh
+   task build && open bin/kule.app
+   ```
+
+2. **Plan yaz.** Projenin kök dizinine `kule.yaml` koy; biçimi `docs/03-veri-modeli.md` içinde, küçük bir örnek `testdata/demo/kule.yaml` içinde. Uygulamada projeyi ekle.
+
+3. **Hook'ları kur** (proje dizininde, bir kez):
+
+   ```sh
+   /Applications/kule.app/Contents/MacOS/kulectl install-hooks
+   ```
+
+   Claude Code için projedeki `.claude/settings.local.json`, Codex için `~/.codex/hooks.json` değişir; önceki hali yanına yedeklenir. Codex açılışta yeni hook'ları sorar: gözden geçirip güven, yoksa çalışmazlar. Geri almak için `kulectl uninstall-hooks`.
+
+4. **Görevi başlat:**
+
+   ```sh
+   ~/.kule/bin/kulectl run 1a
+   ```
+
+   Görevin agent'ı, görevin prompt'uyla açılır ve oturum göreve bağlanır. Kendi komutunu vermek istersen: `kulectl run 1a -- claude --model opus`.
+
+5. **Pencereye bak.** İzin ya da cevap bekleyen görev "sıra sende" listesine çıkar. İş bitince kontrol komutunu çalıştır, `bitti say` de; sıradaki görev açılır.
+
+Kule kapalıyken de agent'lar etkilenmez; olaylar `~/.kule/spool` içinde birikir ve açılışta okunur. Terminalden durum görmek için `kulectl status`.
 
 ## Klasörde ne var
 
@@ -23,19 +55,6 @@ Birden fazla kodlama agent'ını (Claude Code, Codex) bir plana göre paralel y�
 | `tasks/faz-*.md` | Her görev: amaç, kabul kriterleri, doğrulama komutu |
 | `tasks/plan.yaml` | Aynı planın kule formatındaki hali |
 
-## Nasıl başlanır
+## Geliştirme
 
-1. Bu klasörde bir git deposu aç: `git init && git add -A && git commit -m "docs: project brief"`.
-2. Claude Code'u bu klasörde başlat ve ilk görevi ver:
-
-   ```
-   tasks/faz-0-iskelet.md içindeki 0a görevini yap.
-   ```
-
-   `CLAUDE.md` görevin nasıl yürütüleceğini zaten anlatıyor; ek açıklama gerekmez.
-3. Faz 0 bitince `tasks/PLAN.md` içindeki paralel çalışma düzenine göre birden fazla agent'a aynı anda görev verebilirsin.
-4. Genel durumu görmek için: `sh tasks/durum.sh`
-
-## Önce bunlara karar ver
-
-`docs/07-kararlar.md` içindeki "açık sorular" bölümünde senin karar vermen gereken birkaç nokta var (oturumların tmux ile yönetilmesi, ilk sürümde yalnızca macOS, uygulamanın adı). Varsayılanlar yazılı; değiştirmek istersen kodlamaya başlamadan önce orayı güncelle.
+Komutlar ve kurallar `CLAUDE.md` içinde. Görevlerin durumu: `sh tasks/durum.sh`. Verilen kararlar ve açık sorular: `docs/07-kararlar.md`.

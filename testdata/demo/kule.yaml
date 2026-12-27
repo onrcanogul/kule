@@ -1,0 +1,25 @@
+version: 1
+name: selam
+defaults:
+  agent: claude
+phases:
+  - id: 1
+    name: metin
+    tasks:
+      - id: 1a
+        title: Selam metni
+        prompt: selam.txt adında bir dosya oluştur; içinde tek satır "merhaba" yazsın.
+        verify: sh kontrol.sh selam.txt merhaba
+      - id: 1b
+        title: İsimli selam
+        prompt: selam.txt dosyasına ikinci satır olarak "merhaba kule" ekle.
+        verify: sh kontrol.sh selam.txt "merhaba kule"
+  - id: 2
+    name: belge
+    after: []
+    tasks:
+      - id: 2a
+        title: Kullanım notu
+        agent: codex
+        prompt: KULLANIM.md dosyası oluştur; ilk satırı "# selam" olsun, altında selam.txt dosyasının ne işe yaradığını bir cümleyle anlat.
+        verify: sh kontrol.sh KULLANIM.md "# selam"

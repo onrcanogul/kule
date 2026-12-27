@@ -96,7 +96,7 @@ Adaptör görevlerine (3b, 3c) başlamadan önce `docs/05` başındaki resmi dok
 - **Not:** Yeniden oturum açan eski oturumun gecikmiş kapanışı yok sayılır. Port doluysa uygulama açık kalır, olaylar spool'dan 2 sn'de bir alınır. Eşlenmeyen oturumlardan yalnızca projenin dizinindekiler gösterilir. `UnmatchedSessions` alanı 1d'de zaten vardı.
 
 ### 3f · Uçtan uca deneme
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 3d, 3e, 2d
 - **Dal:** `task/3f-e2e`
 - **Oku:** `docs/01-urun.md` (kullanım akışı, başarı ölçütü), `docs/05-agent-entegrasyonu.md` (bölüm 5)
@@ -111,4 +111,4 @@ Adaptör görevlerine (3b, 3c) başlamadan önce `docs/05` başındaki resmi dok
   - Uygulama kapalıyken yapılan bir tur, uygulama açıldığında doğru duruma yansır.
   - `docs/05` bölüm 5'te sınanmamış madde kalmışsa nedeni yazılıdır.
 - **Doğrula:** `go test ./... && (cd frontend && npm test -- --run) && task build`
-- **Not:**
+- **Not:** Claude Code: gerçek `claude -p` (haiku) ile `testdata/demo` kopyasında izin isteği, tur sonu, uygulama kapalıyken tur ve bitti say denendi; etkileşimli oturum klasör güveni istediği için denenmedi. Codex: gerçek 0.180.0 ikilisi, etkileşimli oturum, sahte yerel model (bu makinedeki giriş geçersiz). Pencere, aynı arka ucun sunucu derlemesiyle tarayıcıda izlendi.

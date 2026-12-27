@@ -225,9 +225,11 @@ Bu noktalar dokümanlardan kesinleştirilemedi; ilgili görevde gerçek oturumla
 
 - [x] Hook komutları agent sürecinin ortam değişkenlerini (`KULE_TASK_ID`) devralıyor mu? Claude Code 2.1.357: evet. Codex 0.180.0: yalnızca `--no-daemon` ve `exec` ile; ortak sunucuda ilk oturumun değeri görünür. (3b, 3c)
 - [x] `Stop` yükünde agent'ın son mesajı iki agent'ta da `last_assistant_message` alanında geliyor; transcript okunmuyor. (3b, 3c)
-- [ ] `PermissionRequest` hook'u karar vermeden (boş çıktı, 0) çıktığında terminalde olağan soru hemen görünüyor mu? Bekleme süresince terminal ne gösteriyor? (6a)
+- [ ] `PermissionRequest` hook'u karar vermeden (boş çıktı, 0) çıktığında terminalde olağan soru hemen görünüyor mu? Codex 0.180.0: evet. Claude Code etkileşimli kipte sınanmadı. Bekleme süresince terminal ne gösteriyor? (6a)
 - [x] Claude Code'da `"async": true` hook'u arka planda çalıştırır. Kule kullanmıyor: olayların sırası bozulabilir ve `kulectl hook` zaten birkaç milisaniye sürüyor. (3b)
-- [ ] `claude` ve `codex` komutlarının etkileşimli kipte ilk prompt'u konumsal argüman olarak aldığı. (5b)
+- [x] `claude` ve `codex` etkileşimli kipte ilk prompt'u konumsal argüman olarak alıyor. Codex 0.180.0'da sınandı; Claude Code için `claude --help` (`claude [options] [command] [prompt]`). (3f)
 - [x] Codex'te kullanıcı düzeyi hook güveni bir kez verilince worktree'lerde de geçerli. Güven, dosya yolu + olay + hook özetiyle `config.toml` içinde saklanıyor; hook komutu değişirse yeniden sorulur. Ayrıca klasör güveni var: ana depoya verilen güven worktree'leri kapsıyor. (3c)
 
 Örnek yükler `testdata/hooks/` altında. Claude Code yükleri gerçek `claude -p` oturumundan; `notification_*`, `stop_failure` ve `interrupt` resmi dokümandaki örneklerden. Codex yükleri gerçek `codex exec` 0.180.0 ikilisinden, yerel sahte bir model sunucusuyla alındı (bu makinedeki Codex girişi geçersizdi); `interrupt` dokümandan.
+
+Sınanmayan: Claude Code'un etkileşimli oturumu. Yeni bir klasörde "bu klasöre güveniyor musun" sorusu çıkıyor ve bu onay kullanıcıya ait; bunun yerine gerçek `claude -p` oturumları kullanıldı. `idle_prompt` ve `Interrupt` olayları bu yüzden yalnızca dokümandaki örneklerle test edildi.
