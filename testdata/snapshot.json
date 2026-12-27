@@ -238,8 +238,7 @@
       "taskKeys": [
         "1b",
         "2b"
-      ],
-      "hook": "ok"
+      ]
     },
     {
       "name": "codex",
@@ -247,8 +246,7 @@
       "taskKeys": [
         "3a",
         "4a"
-      ],
-      "hook": "ok"
+      ]
     }
   ],
   "unmatchedSessions": [],
@@ -259,7 +257,11 @@
   "environment": {
     "kulectlInPath": true,
     "tmux": true,
-    "notifications": "granted"
+    "notifications": "granted",
+    "hooks": {
+      "claude": "ok",
+      "codex": "ok"
+    }
   },
   "generatedAt": "2026-12-27T11:04:00Z"
 }

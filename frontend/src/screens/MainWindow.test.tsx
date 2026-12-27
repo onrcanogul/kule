@@ -308,3 +308,34 @@ test('check commands are shown and approved as shown', async () => {
   await user.click(screen.getByText('okudum, onayla'));
   expect(trustCommands).toHaveBeenCalledExactlyOnceWith(samples.untrusted.plan.pendingCommands);
 });
+
+test('a missing agent is connected from the strip and the changed file is shown', async () => {
+  const installHooks = vi.fn(async () => ({ path: '/h/.codex/hooks.json', backup: '/h/yedek', changed: true }));
+  const uninstallHooks = vi.fn(async () => ({ path: '/w/.claude/settings.local.json', changed: true }));
+  const tryNextPort = vi.fn(async () => {});
+  const { user, push, store } = await open(samples.offline, { installHooks, uninstallHooks, tryNextPort });
+  expect(screen.getByText('4317 portu kullanımda')).toBeTruthy();
+  await user.click(screen.getByText('başka port dene'));
+  expect(tryNextPort).toHaveBeenCalledOnce();
+  await user.click(within(screen.getByText('codex bağlı değil').closest<HTMLElement>('.strip')!).getByText('bağla'));
+  expect(installHooks).toHaveBeenCalledExactlyOnceWith('codex');
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByText(/değişen dosya: \/h\/.codex\/hooks.json/).textContent).toContain('yedek: /h/yedek');
+  push({ ...samples.offline, environment: { ...samples.offline.environment, hooks: { claude: 'waiting', codex: 'waiting' } } });
+  expect(dialog.getByText(/\/hooks yaz ve kule hook'larına güven/)).toBeTruthy();
+  await user.click(dialog.getAllByText('bağlantıyı kaldır')[0]);
+  expect(uninstallHooks).toHaveBeenCalledExactlyOnceWith('claude');
+  expect(dialog.getByText('brew install tmux', { exact: false })).toBeTruthy();
+  const before = store.getState().selected;
+  await user.keyboard('j');
+  expect(store.getState().selected).toBe(before);
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('nothing is reported when everything is connected', async () => {
+  const { user } = await open();
+  expect(document.querySelector('.strip')).toBeNull();
+  await user.click(screen.getByText('bağlantı açık'));
+  expect(within(screen.getByRole('dialog')).getAllByText('bağlı')).toHaveLength(2);
+});

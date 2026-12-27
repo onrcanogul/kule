@@ -56,6 +56,15 @@ func (s *Service) TrustCommands(shown []string) error { return s.engine.TrustCom
 func (s *Service) BindSession(id int64, taskKey string) error {
 	return s.engine.BindSession(id, taskKey)
 }
+
+// InstallHooks connects an agent, UninstallHooks takes that back.
+func (s *Service) InstallHooks(agent string) (snapshot.HookChange, error) {
+	return s.engine.InstallHooks(agent)
+}
+func (s *Service) UninstallHooks(agent string) (snapshot.HookChange, error) {
+	return s.engine.UninstallHooks(agent)
+}
+
 func (s *Service) TryNextPort() error { return s.engine.TryNextPort() }
 
 // ShowMain opens the main window and, when taskKey is given, selects the task.

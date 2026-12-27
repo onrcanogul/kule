@@ -262,8 +262,16 @@ Sistem izni ilk bildirimde istenir. İzin durumu yardım penceresinde (`?`) yaza
 | Plan başlamadı | Tüm kartlar kesikli; plan panelinde birincil `planı başlat` |
 | Hepsi bitti | Sıra sende paneli: `plan tamamlandı. {n} görev, {süre}.` |
 | Hook'lar kurulu değil | Üst satırın altında şerit: `{agent} bağlı değil` + `bağla` |
+| Hook kurulu, olay gelmedi | Şerit: `{agent} bağlantısı bekleniyor` + `ne yapmalı` |
+| tmux yok | Şerit: `tmux kurulu değil` + `ne yapmalı` |
 | Eşlenmemiş oturum | agent'lar panelinde `--dim` satır: `görevsiz oturum · {cwd}` + `göreve bağla` |
 | Collector portu dolu | Şerit: `4317 portu kullanımda` + `başka port dene` |
+
+### Bağlantılar penceresi
+
+Sağ üstteki bağlantı göstergesi bir düğmedir ve `bağlantılar` penceresini açar: olay dinleyici, claude code, codex, tmux, kulectl alt alta; her birinde durum ve gerekiyorsa tek düğme. `bağla` ve `bağlantıyı kaldır` sonrası değişen dosyanın ve yedeğin yolu burada yazar.
+
+Hook durumu: ayar dosyasında kule girdisi yoksa `bağlı değil`; varsa ama dosya değiştiğinden beri olay gelmediyse (ve son 24 saatte de gelmediyse) `bekleniyor`; aksi halde `bağlı`.
 
 ## Daralma
 

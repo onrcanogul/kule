@@ -1,4 +1,4 @@
-import type { ActionId, AgentName, PlanSnapshot, RunState, TaskEvent } from './types/snapshot';
+import type { ActionId, AgentName, HookChange, PlanSnapshot, RunState, TaskEvent } from './types/snapshot';
 
 // Backend is everything the UI may ask of the Go side. The live one talks to
 // Wails; tests and the gallery use createFakeBackend.
@@ -20,8 +20,8 @@ export interface Backend {
   openProject(path: string): Promise<void>;
   removeProject(path: string): Promise<void>;
   bindSession(id: number, taskKey: string): Promise<void>;
-  installHooks(agent: AgentName): Promise<string>;
-  uninstallHooks(agent: AgentName): Promise<string>;
+  installHooks(agent: AgentName): Promise<HookChange>;
+  uninstallHooks(agent: AgentName): Promise<HookChange>;
   linkKulectl(): Promise<string>;
   tryNextPort(): Promise<void>;
   // showMain opens the main window, selects the task and runs action there.

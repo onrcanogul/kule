@@ -242,9 +242,12 @@ export interface PlanSnapshot {
     kulectlInPath: boolean;
     tmux: boolean;
     notifications: 'granted' | 'denied' | 'unknown';
+    hooks: Record<AgentName, HookStatus>;
   };
   generatedAt: string;
 }
+
+export type HookStatus = 'missing' | 'waiting' | 'ok';
 
 export interface Project {
   name: string;
@@ -314,7 +317,6 @@ export interface AgentView {
   name: AgentName;
   openSessions: number;
   taskKeys: string[];
-  hook: 'missing' | 'waiting' | 'ok';
 }
 
 export interface UnmatchedSession {

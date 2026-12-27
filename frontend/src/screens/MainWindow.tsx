@@ -6,7 +6,9 @@ import { HelpPane } from '../components/HelpPane';
 import { PlanPane } from '../components/PlanPane';
 import { ProblemPane } from '../components/ProblemPane';
 import { ProjectMenu } from '../components/ProjectMenu';
+import { SetupPane } from '../components/SetupPane';
 import { StatusBar } from '../components/StatusBar';
+import { Strips } from '../components/Strips';
 import { TaskDetailPane } from '../components/TaskDetailPane';
 import { TopBar } from '../components/TopBar';
 import { TrustPane } from '../components/TrustPane';
@@ -41,7 +43,9 @@ export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date 
         onSearch={store.search}
         searchRef={search}
         project={<ProjectMenu snapshot={snapshot} store={store} />}
+        onSetup={() => store.toggleSetup(true)}
       />
+      <Strips snapshot={snapshot} store={store} ui={ui} />
       {problem ? <ProblemPane snapshot={snapshot} problem={problem} store={store} /> : <PlanPane snapshot={snapshot} store={store} />}
       {!problem && snapshot.plan.pendingCommands && <TrustPane commands={snapshot.plan.pendingCommands} store={store} />}
       {hasPlan && (
@@ -61,6 +65,7 @@ export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date 
         </div>
       )}
       <StatusBar snapshot={snapshot} ui={ui} />
+      {ui.setup && <SetupPane snapshot={snapshot} store={store} ui={ui} />}
       {ui.help && <HelpPane notifications={snapshot.environment.notifications} onClose={() => store.toggleHelp(false)} />}
     </div>
   );

@@ -22,6 +22,7 @@ type Runner interface {
 	Verify(ctx context.Context, project string, c runner.Check) (runner.CheckResult, error)
 	CancelVerify(taskID int64)
 	OpenTerminal(ctx context.Context, j runner.Job, terminal string) error
+	Has(program string) bool
 	Diff(ctx context.Context, project, worktree, base, branch string) (string, error)
 }
 

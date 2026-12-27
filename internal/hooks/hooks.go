@@ -350,10 +350,6 @@ func rawSlices(items []json.RawMessage) [][]byte {
 	return out
 }
 
-// UserScope reports whether the agent's hooks belong in the user's own
-// settings by default (V-05 in docs/07-kararlar.md).
-func UserScope(a agents.Adapter) bool { return a.Name() == "codex" }
-
 // PermissionTimeout is the hook timeout, in seconds, that leaves kule room to
 // answer within wait.
 func PermissionTimeout(wait time.Duration) int { return int(wait.Seconds()) + 30 }

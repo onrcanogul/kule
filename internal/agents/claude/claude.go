@@ -88,6 +88,9 @@ func (Adapter) HookConfig(command string, permissionTimeout int) []byte {
 	return hookjson.Config(command, hooks)
 }
 
+// UserHooks is false: each project and worktree gets its own.
+func (Adapter) UserHooks() bool { return false }
+
 // SettingsPath is where the hooks go: next to the project, not shared, unless
 // the user asks for all projects.
 func (Adapter) SettingsPath(home, project string, user bool) string {

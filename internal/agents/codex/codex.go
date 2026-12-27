@@ -72,6 +72,9 @@ func (Adapter) HookConfig(command string, permissionTimeout int) []byte {
 	return hookjson.Config(command, hooks)
 }
 
+// UserHooks is true, see SettingsPath.
+func (Adapter) UserHooks() bool { return true }
+
 // SettingsPath prefers the user level: trust is given once per hook file, and
 // a file per worktree would need it every time.
 func (Adapter) SettingsPath(home, project string, user bool) string {

@@ -20,7 +20,7 @@ Amaç: başkasının da kurup kullanabileceği hale getirmek. 7a ve 7c sürüm 1
 - **Not:** Onay plan bazında ve komutların özetiyle tutulur; komut değişince yeniden sorulur. Onaysız planda yalnızca kontroller değil görev başlatma da kapalıdır, çünkü görev metinleri de aynı dosyadan gelir. Klasör seçici penceresi elle denenmedi (sistem penceresi).
 
 ### 7b · İlk kurulum
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 3d, 7a
 - **Dal:** `task/7b-onboarding`
 - **Oku:** `docs/05-agent-entegrasyonu.md` (ayar dosyaları, Codex güven adımı), `docs/06-arayuz.md` (kenar durumları: hook'lar kurulu değil)
@@ -35,7 +35,7 @@ Amaç: başkasının da kurup kullanabileceği hale getirmek. 7a ve 7c sürüm 1
   - Temiz bir kullanıcı hesabında (agent ayar dosyaları yokken) akış hatasız tamamlanır.
   - Kullanıcının mevcut hook'ları bozulmaz; `bağlantıyı kaldır` kurulum öncesi hale döner.
 - **Doğrula:** `go test ./... && (cd frontend && npm test -- --run && npm run build)`
-- **Not:**
+- **Not:** Temiz bir ev dizininde (agent ayar dosyaları yokken) bağla ve bağlantıyı kaldır pencereden denendi; dosyalar kurulum öncesine döndü. `hook` alanı `agents` yerine `environment.hooks` altında: plan yokken de iki agent'ın durumu gerekiyor. Codex'in /hooks güven adımı kullanıcıya ait, daha önce yalıtılmış bir CODEX_HOME'da doğrulandı.
 
 ### 7c · Paketleme
 - **Durum:** bekliyor

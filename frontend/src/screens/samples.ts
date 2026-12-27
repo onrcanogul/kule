@@ -44,8 +44,8 @@ export const samples: Record<string, PlanSnapshot> = {
   },
   offline: {
     ...base,
-    collector: { online: false, port: 4317, error: '4317' },
-    agents: base.agents.map((a) => (a.name === 'codex' ? { ...a, hook: 'missing' as const } : a)),
+    collector: { online: false, port: 4317, error: '4317 portu kullanımda' },
+    environment: { ...base.environment, tmux: false, kulectlInPath: false, hooks: { claude: 'waiting', codex: 'missing' } },
     unmatchedSessions: [{ id: 7, agent: 'codex', cwd: '/Users/demo/notes', startedAt: '2026-12-27T10:00:00Z' }],
   },
 };

@@ -3,7 +3,7 @@ import type { Backend } from './backend';
 import { t } from './i18n/tr';
 import { agentLabel } from './lib/status';
 import { actionsFor, allTasks, findTask } from './lib/tasks';
-import type { ActionId, PlanSnapshot, TaskView } from './types/snapshot';
+import type { ActionId, AgentName, HookChange, PlanSnapshot, TaskView } from './types/snapshot';
 
 export interface Viewer {
   taskKey: string;
@@ -19,6 +19,9 @@ export interface UiState {
   confirm?: string; // blocked task waiting for a "start anyway" answer
   viewer?: Viewer;
   help: boolean;
+  setup: boolean;
+  connecting?: AgentName;
+  hookChanges: Partial<Record<AgentName, HookChange>>; // shown in the setup pane
   error?: string;
   notice?: string;
 }
@@ -30,7 +33,7 @@ export type Store = ReturnType<typeof createStore>;
 // createStore is the single source of UI state: the latest snapshot plus what
 // the user is looking at.
 export function createStore(backend: Backend) {
-  let state: UiState = { query: '', busy: {}, help: false };
+  let state: UiState = { query: '', busy: {}, help: false, setup: false, hookChanges: {} };
   const listeners = new Set<() => void>();
   let messageTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -92,6 +95,9 @@ export function createStore(backend: Backend) {
     },
     search: (query: string) => set({ query }),
     toggleHelp: (help = !state.help) => set({ help }),
+    toggleSetup: (setup = !state.setup) => set({ setup, hookChanges: setup ? state.hookChanges : {} }),
+    connectAgent: (agent: AgentName) => changeHooks(agent, backend.installHooks),
+    disconnectAgent: (agent: AgentName) => changeHooks(agent, backend.uninstallHooks),
     closeViewer: () => set({ viewer: undefined }),
     cancelConfirm: () => set({ confirm: undefined }),
 
@@ -149,6 +155,14 @@ export function createStore(backend: Backend) {
       if (first) store.select(first);
     },
   };
+
+  // changeHooks opens the setup pane, where the touched files are listed.
+  async function changeHooks(agent: AgentName, change: (agent: AgentName) => Promise<HookChange>) {
+    if (state.connecting) return;
+    set({ connecting: agent, setup: true });
+    const result = await run(change(agent));
+    set({ connecting: undefined, hookChanges: { ...state.hookChanges, [agent]: result } });
+  }
 
   function stepWithin(tasks: TaskView[], step: 1 | -1) {
     const next = tasks[tasks.findIndex((x) => x.key === state.selected) + step];

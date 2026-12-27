@@ -18,6 +18,7 @@ import (
 
 // fakeRunner opens no sessions; it remembers what it was asked to do.
 type fakeRunner struct {
+	lacks    map[string]bool // programs the shell does not find
 	mu       sync.Mutex
 	calls    []string
 	jobs     []runner.Job
@@ -314,4 +315,10 @@ func (r *fakeRunner) OpenTerminal(_ context.Context, j runner.Job, terminal stri
 
 func (r *fakeRunner) Diff(_ context.Context, project, worktree, base, branch string) (string, error) {
 	return strings.Join([]string{"diff", base, branch}, " "), nil
+}
+
+func (r *fakeRunner) Has(program string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return !r.lacks[program]
 }

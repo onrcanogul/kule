@@ -42,6 +42,12 @@ func NewLauncher(ctx context.Context, paths config.Paths) (Launcher, error) {
 	}, nil
 }
 
+// Has reports whether the user's shell would find a program.
+func (l Launcher) Has(program string) bool {
+	_, err := l.Exec.LookPath(program)
+	return err == nil
+}
+
 // Job is everything needed to open a task.
 type Job struct {
 	Project string // project root
@@ -89,8 +95,8 @@ func (l Launcher) launch(ctx context.Context, j Job, note string) (w Workspace, 
 	if err != nil {
 		return w, err
 	}
-	if hooks.UserScope(adapter) && !hooks.Installed(adapter, adapter.SettingsPath(l.Home, j.Project, true)) {
-		return w, fmt.Errorf("%s hook'u kurulu değil. kurmak için: kulectl install-hooks %s", j.Agent, j.Agent)
+	if adapter.UserHooks() && !hooks.Installed(adapter, adapter.SettingsPath(l.Home, j.Project, true)) {
+		return w, fmt.Errorf("%s kule'ye bağlı değil. bağlantılar penceresinden bağla (sağ üst) ya da: kulectl install-hooks --agent %s", j.Agent, j.Agent)
 	}
 
 	w.Tmux = j.Session()
@@ -112,7 +118,7 @@ func (l Launcher) launch(ctx context.Context, j Job, note string) (w Workspace, 
 			err = errors.Join(err, l.Tmux.Kill(clean, w.Tmux), l.Git.Undo(clean, j.Project, w.Worktree))
 		}
 	}()
-	if !hooks.UserScope(adapter) {
+	if !adapter.UserHooks() {
 		if err := l.installHooks(ctx, adapter, j, w.Path); err != nil {
 			return w, err
 		}

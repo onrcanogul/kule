@@ -44,7 +44,7 @@ const Self = "kule"
 var ErrNoTask = errors.New("event matches no task")
 
 // ErrPortBusy means another process listens on the configured port.
-var ErrPortBusy = errors.New("port dolu")
+var ErrPortBusy = errors.New("kullanımda")
 
 // Incoming is one stored raw event.
 type Incoming struct {
@@ -97,7 +97,7 @@ type Server struct {
 func Listen(port int, opts Options) (*Server, error) {
 	ln, err := net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 	if errors.Is(err, syscall.EADDRINUSE) {
-		return nil, fmt.Errorf("%w: %d", ErrPortBusy, port)
+		return nil, fmt.Errorf("%d portu %w", port, ErrPortBusy)
 	}
 	if err != nil {
 		return nil, err

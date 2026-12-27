@@ -142,8 +142,7 @@ type Attention struct {
 type AgentView struct {
 	Name         string   `json:"name"`
 	OpenSessions int      `json:"openSessions"`
-	TaskKeys     []string `json:"taskKeys"`
-	Hook         string   `json:"hook"` // missing | waiting | ok
+	TaskKeys     []string `json:"taskKeys"` // missing | waiting | ok
 }
 
 type UnmatchedSession struct {
@@ -163,4 +162,21 @@ type Environment struct {
 	KulectlInPath bool   `json:"kulectlInPath"`
 	Tmux          bool   `json:"tmux"`
 	Notifications string `json:"notifications"` // granted | denied | unknown
+	// Hooks says for every supported agent whether it is connected to kule.
+	Hooks map[string]HookStatus `json:"hooks"`
+}
+
+type HookStatus string
+
+const (
+	HookMissing HookStatus = "missing" // not in the agent's settings
+	HookWaiting HookStatus = "waiting" // written there, nothing heard yet
+	HookOK      HookStatus = "ok"
+)
+
+// HookChange says what connecting or disconnecting did to a settings file.
+type HookChange struct {
+	Path    string `json:"path"`
+	Backup  string `json:"backup,omitempty"`
+	Changed bool   `json:"changed"`
 }

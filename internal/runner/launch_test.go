@@ -127,7 +127,7 @@ func TestLaunchCleansUp(t *testing.T) {
 		"no tmux":       {func(_ *Launcher, w *world, _ *Job) { w.missing = []string{"tmux"} }, "brew install tmux", []string{"-V"}},
 		"unknown agent": {func(_ *Launcher, _ *world, j *Job) { j.Agent = "x" }, "tanınmayan agent", nil},
 		"codex without hooks": {func(_ *Launcher, _ *world, j *Job) { j.Agent = "codex"; t.Setenv("CODEX_HOME", "") },
-			"install-hooks codex", []string{"-V"}},
+			"install-hooks --agent codex", []string{"-V"}},
 		"hook file broken": {func(_ *Launcher, _ *world, j *Job) {
 			p := filepath.Join(j.Project, ".claude")
 			os.MkdirAll(p, 0o755)

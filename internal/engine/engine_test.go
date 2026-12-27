@@ -72,7 +72,7 @@ func write(t *testing.T, path, text string) {
 func start(t *testing.T, planText string) *fixture {
 	t.Helper()
 	f := &fixture{t: t, repo: repository(t, planText), opts: Options{
-		Paths: config.Paths{Dir: t.TempDir()}, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Paths: config.Paths{Dir: t.TempDir()}, Home: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}}
 	f.run = &fakeRunner{alive: map[string]bool{}}
 	f.opts.Runner = f.run

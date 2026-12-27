@@ -18,7 +18,10 @@
 .menu-item:hover, .menu-item[aria-current='true'] { background: var(--surface-sel); }
 .menu-text { padding: 0 14px 6px; }
 .search { flex: 1 1 240px; max-width: 360px; min-height: 40px; padding: 0 14px; background: var(--surface); border: 1px solid transparent; border-radius: var(--r-ctl); }
-.top-link { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; color: var(--dim); }
+.top-link { margin-left: auto; min-height: 40px; padding: 0 4px; background: none; border: 0; display: inline-flex; align-items: center; gap: 8px; color: var(--dim); }
+
+/* strips */
+.strip { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin-bottom: -10px; padding: 6px 6px 6px 14px; background: var(--surface); border-radius: var(--r-ctl); }
 
 /* plan */
 .plan-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 2px 8px; }
@@ -95,13 +98,19 @@
 .problem .pane-head { align-self: stretch; margin-bottom: -4px; }
 .problem .pane-title { margin: 0 -2px; }
 .errors { margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
-.overlay { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--bg) 80%, transparent); }
+.overlay { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; overflow-y: auto; background: color-mix(in srgb, var(--bg) 80%, transparent); }
 .overlay-body { width: 100%; max-width: 560px; background: var(--bg); border-radius: var(--r-pane); }
 .overlay .btn { margin: 0 8px 4px; }
 .help { padding: 4px 8px 12px; }
 .help > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; min-height: 32px; }
 .help-note { padding: 0 8px 12px; }
 .help dt { display: flex; gap: 6px; }
+.setup { margin: 0; padding: 4px 8px 12px; list-style: none; display: grid; gap: 14px; }
+.setup-head { display: flex; justify-content: space-between; gap: 12px; }
+.setup-body { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-top: 4px; }
+.setup-body .command { width: 100%; color: var(--text); }
+.setup-body .btn { margin: 0; color: var(--text); }
+.setup-body .btn[data-variant='primary'] { color: var(--on-accent); }
 .viewer { flex: 1; display: flex; flex-direction: column; gap: 8px; }
 .viewer-text { flex: 1 1 0; min-height: 320px; overflow: auto; padding: 4px 0; font-size: var(--fs-small); }
 .viewer-text > div { display: flex; width: max-content; min-width: 100%; white-space: pre; }

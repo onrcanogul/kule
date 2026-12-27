@@ -74,7 +74,7 @@ func Build(st *store.Store, planID int64, now time.Time, staleAfter time.Duratio
 			waiting = append(waiting, t)
 		}
 		if agents[t.Agent] == nil {
-			agents[t.Agent] = &AgentView{Name: t.Agent, TaskKeys: []string{}, Hook: "ok"}
+			agents[t.Agent] = &AgentView{Name: t.Agent, TaskKeys: []string{}}
 		}
 		if state.HoldsSlot(t.State.Status) || state.IsAttention(t.State.Status) {
 			agents[t.Agent].TaskKeys = append(agents[t.Agent].TaskKeys, t.Key)
@@ -108,7 +108,8 @@ func Build(st *store.Store, planID int64, now time.Time, staleAfter time.Duratio
 func Empty(now time.Time) PlanSnapshot {
 	return PlanSnapshot{
 		Projects: []Project{}, Phases: []PhaseView{}, Attention: []string{}, Agents: []AgentView{},
-		Unmatched: []UnmatchedSession{}, Plan: Plan{RunState: store.Idle, MaxParallel: 3, AutoAdvance: true},
+		Environment: Environment{Hooks: map[string]HookStatus{}},
+		Unmatched:   []UnmatchedSession{}, Plan: Plan{RunState: store.Idle, MaxParallel: 3, AutoAdvance: true},
 		GeneratedAt: store.FormatTime(now),
 	}
 }

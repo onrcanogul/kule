@@ -6,7 +6,8 @@ export const TASK_STATUSES = [
 ] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
-export type AgentName = 'claude' | 'codex';
+export const AGENT_NAMES = ['claude', 'codex'] as const;
+export type AgentName = (typeof AGENT_NAMES)[number];
 
 export type ActionId =
   | 'allow' | 'deny' | 'askInTerminal' | 'runVerify' | 'openDiff' | 'retry' | 'openLog'
@@ -28,8 +29,18 @@ export interface PlanSnapshot {
     kulectlInPath: boolean;
     tmux: boolean;
     notifications: 'granted' | 'denied' | 'unknown';
+    hooks: Record<AgentName, HookStatus>;
   };
   generatedAt: string;
+}
+
+export type HookStatus = 'missing' | 'waiting' | 'ok';
+
+// What connecting or disconnecting an agent did to its settings file.
+export interface HookChange {
+  path: string;
+  backup?: string;
+  changed: boolean;
 }
 
 export interface Project {
@@ -100,7 +111,6 @@ export interface AgentView {
   name: AgentName;
   openSessions: number;
   taskKeys: string[];
-  hook: 'missing' | 'waiting' | 'ok';
 }
 
 export interface UnmatchedSession {

@@ -18,13 +18,14 @@ export function useKeyboard(store: Store, search: RefObject<HTMLInputElement | n
           store.search('');
           target.blur();
         } else if (s.help) store.toggleHelp(false);
+        else if (s.setup) store.toggleSetup(false);
         else if (s.confirm) store.cancelConfirm();
         else if (s.viewer) store.closeViewer();
         return;
       }
       if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
 
-      if (store.getState().help && e.key !== '?') return;
+      if (store.getState().setup || (store.getState().help && e.key !== '?')) return;
 
       // Enter and space belong to a focused control, except on elements that
       // only select the task that is already selected.

@@ -77,7 +77,7 @@ func changeHooks(install bool, only, scope string, stdout io.Writer) error {
 			continue
 		}
 		a := agents.All[name]
-		user := scope == "user" || (scope == "" && hooks.UserScope(a))
+		user := scope == "user" || (scope == "" && a.UserHooks())
 		project := ""
 		if !user {
 			if project, err = projectDir(); err != nil {

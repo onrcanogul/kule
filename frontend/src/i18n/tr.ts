@@ -219,6 +219,36 @@ export const tr = {
   'trust.text': 'bu plan aşağıdaki kontrol komutlarını bilgisayarında çalıştıracak. sen onaylamadan hiçbir görev başlamaz. komutlar değişirse yeniden sorulur.',
   'trust.approve': 'okudum, onayla',
 
+  // strips under the top bar
+  'strip.missing': '{agent} bağlı değil',
+  'strip.waiting': '{agent} bağlantısı bekleniyor: henüz hiç olay gelmedi',
+  'strip.tmux': 'tmux kurulu değil: görevler kule içinden başlatılamaz',
+  'strip.nextPort': 'başka port dene',
+  'strip.details': 'ne yapmalı',
+
+  // setup
+  'setup.title': 'bağlantılar',
+  'setup.listener': 'olay dinleyici',
+  'setup.listening': 'açık · port {port}',
+  'setup.closed': 'kapalı · port {port}',
+  'setup.hook.ok': 'bağlı',
+  'setup.hook.waiting': 'bekleniyor',
+  'setup.hook.missing': 'bağlı değil',
+  'setup.why.claude': "bağla, projenin .claude/settings.local.json dosyasına kule'nin hook'larını ekler. kule'nin açtığı görevler bu adım olmadan da çalışır; kendi terminalinde açtığın oturumlar ancak bağlıyken görünür.",
+  'setup.why.codex': "bağla, codex'in kullanıcı ayarındaki hooks.json dosyasına kule'nin hook'larını ekler. codex görevleri bu adım olmadan başlamaz.",
+  'setup.next.claude': 'hook yazıldı. ilk oturumdan olay gelince bağlı görünür.',
+  'setup.next.codex': "hook yazıldı ama codex onu sen güvenmeden çalıştırmaz: codex'i aç, /hooks yaz ve kule hook'larına güven. ilk olay gelince bağlı görünür.",
+  'setup.connect': 'bağla',
+  'setup.disconnect': 'bağlantıyı kaldır',
+  'setup.changed': 'değişen dosya: {path}',
+  'setup.unchanged': 'dosya zaten öyleydi: {path}',
+  'setup.backup': 'yedek: {path}',
+  'setup.found': 'kurulu',
+  'setup.notFound': 'kurulu değil',
+  'setup.optional': "terminal PATH'inde değil",
+  'setup.tmuxWhy': 'kule görevleri tmux içinde açar. olmadan da kendi açtığın oturumları izleyebilirsin.',
+  'setup.kulectlWhy': "gerekli değil: hook'lar ve kule'nin açtığı görevler kendi yolunu kullanır. yalnızca terminalde elle kulectl yazmak istersen lazım olur.",
+
   // viewer
   'viewer.diff': '{key} · diff',
   'viewer.log': '{key} · kontrol logu',

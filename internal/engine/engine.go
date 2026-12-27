@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
 	"slices"
 	"sync"
 	"time"
@@ -29,6 +30,8 @@ type Options struct {
 	OpenFile func(path string) error
 	// Notify shows a system notification.
 	Notify func(Notice)
+	// Home is where agents keep the user's own settings.
+	Home string
 	// Runner opens sessions and runs checks.
 	Runner Runner
 }
@@ -61,6 +64,7 @@ type Engine struct {
 	collectorErr string
 
 	notifications string              // what the system allows
+	tools         tools               // assumed present until the user's shell has been asked
 	noticed       map[int64]time.Time // task id -> last notification
 	silent        map[int64]time.Time // task id -> last event before an announced silence
 
@@ -79,6 +83,13 @@ func New(opts Options) (*Engine, error) {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
+	if opts.Home == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil, err
+		}
+		opts.Home = home
+	}
 	if err := opts.Paths.Ensure(); err != nil {
 		return nil, err
 	}
@@ -92,7 +103,7 @@ func New(opts Options) (*Engine, error) {
 		return nil, err
 	}
 	e := &Engine{opts: opts, paths: opts.Paths, log: opts.Log, store: st, cfg: cfg, changed: make(chan struct{}, 1),
-		notifications: "unknown", noticed: map[int64]time.Time{}, silent: map[int64]time.Time{},
+		notifications: "unknown", tools: tools{tmux: true, kulectl: true}, noticed: map[int64]time.Time{}, silent: map[int64]time.Time{},
 		launching: map[int64]context.CancelFunc{}, asked: map[int64]*question{}, last: map[int64]chan struct{}{}}
 	e.ctx, e.cancel = context.WithCancel(context.Background())
 	// Asking the login shell for PATH takes a moment, so it waits until needed.
@@ -128,6 +139,7 @@ func (e *Engine) Start(onChange func(snapshot.PlanSnapshot)) {
 	e.loop(e.watchSilence)
 	e.background(e.resume)
 	e.loop(e.watchSessions)
+	e.loop(e.watchEnvironment)
 	e.touch()
 }
 
@@ -203,7 +215,7 @@ func (e *Engine) publish() {
 func (e *Engine) Snapshot() (snapshot.PlanSnapshot, error) {
 	e.mu.Lock()
 	project, planID, problem, cfg := e.project, e.planID, e.problem, e.cfg
-	online, collectorErr, notifications := e.server != nil, e.collectorErr, e.notifications
+	online, collectorErr, notifications, tools := e.server != nil, e.collectorErr, e.notifications, e.tools
 	e.mu.Unlock()
 
 	snap := snapshot.Empty(e.now())
@@ -229,6 +241,10 @@ func (e *Engine) Snapshot() (snapshot.PlanSnapshot, error) {
 	snap.Project = snapshot.Project{Name: project.Name, Path: project.Path}
 	snap.Problem = problem
 	snap.Collector = snapshot.Collector{Online: online, Port: cfg.Port, Error: collectorErr}
-	snap.Environment = snapshot.Environment{KulectlInPath: true, Tmux: true, Notifications: notifications}
+	statuses, err := e.hookStatuses(project.Path, e.now())
+	if err != nil {
+		return snap, err
+	}
+	snap.Environment = snapshot.Environment{KulectlInPath: tools.kulectl, Tmux: tools.tmux, Notifications: notifications, Hooks: statuses}
 	return snap, nil
 }

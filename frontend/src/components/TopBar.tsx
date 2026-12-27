@@ -4,12 +4,13 @@ import { planLook } from '../lib/plan';
 import type { PlanSnapshot } from '../types/snapshot';
 import { Dot } from './primitives';
 
-export function TopBar({ snapshot, query, onSearch, searchRef, project }: {
+export function TopBar({ snapshot, query, onSearch, searchRef, project, onSetup }: {
   snapshot: PlanSnapshot;
   query: string;
   onSearch: (query: string) => void;
   searchRef: RefObject<HTMLInputElement | null>;
   project: ReactNode;
+  onSetup: () => void;
 }) {
   const online = snapshot.collector.online;
   return (
@@ -25,10 +26,10 @@ export function TopBar({ snapshot, query, onSearch, searchRef, project }: {
         value={query}
         onChange={(e) => onSearch(e.target.value)}
       />
-      <span className="top-link">
+      <button type="button" className="top-link" title={t('setup.title')} onClick={onSetup}>
         <span className="dot" style={{ color: online ? 'var(--ok)' : 'var(--fail)' }} aria-hidden="true" />
         {t(online ? 'top.online' : 'top.offline')}
-      </span>
+      </button>
     </header>
   );
 }

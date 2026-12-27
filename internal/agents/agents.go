@@ -23,6 +23,9 @@ type Adapter interface {
 	// HookConfig is the "hooks" object of the agent's settings file. command
 	// is the hook command line; permissionTimeout is in seconds.
 	HookConfig(command string, permissionTimeout int) []byte
+	// UserHooks reports whether hooks belong in the user's own settings by
+	// default (V-05 in docs/07-kararlar.md), not next to the project.
+	UserHooks() bool
 	SettingsPath(home, project string, user bool) string
 	// DefaultCommand is the argument list that opens an interactive session;
 	// "{prompt}" stands for the first prompt.
