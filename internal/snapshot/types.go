@@ -87,10 +87,15 @@ type Manager struct {
 	Name string `json:"name,omitempty"`
 	Auto bool   `json:"auto"` // its messages go out without the user's approval
 	// Listening is false when the sessions' hooks cannot take messages yet.
-	Listening bool    `json:"listening"`
-	AskedAt   string  `json:"askedAt,omitempty"` // while its answer is awaited
-	Error     string  `json:"error,omitempty"`
-	Relays    []Relay `json:"relays"` // oldest first
+	Listening bool   `json:"listening"`
+	AskedAt   string `json:"askedAt,omitempty"` // while its answer is awaited
+	// Web is a chat on chatgpt.com: the user carries the question there and the
+	// answer back. Unasked is how much it has not heard yet.
+	Web     bool    `json:"web"`
+	Unasked int     `json:"unasked"`
+	Copied  bool    `json:"copied"` // the question was handed out
+	Error   string  `json:"error,omitempty"`
+	Relays  []Relay `json:"relays"` // oldest first
 }
 
 type Relay struct {

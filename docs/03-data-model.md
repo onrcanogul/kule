@@ -225,7 +225,9 @@ CREATE TABLE managers (
   thread     TEXT NOT NULL DEFAULT '',
   name       TEXT NOT NULL DEFAULT '',
   auto       INTEGER NOT NULL DEFAULT 0,
-  asked_at   TEXT
+  asked_at   TEXT,
+  link       TEXT NOT NULL DEFAULT '', -- of a chat the user carries the messages to; else empty
+  copied_at  TEXT                      -- when that chat's question was last handed out
 );
 
 -- What went back and forth. kind: report (a session to the manager), user (the
@@ -305,6 +307,9 @@ export interface Manager {
   auto: boolean; // its messages go out without the user's approval
   listening: boolean; // false: the sessions' hooks cannot take messages yet
   askedAt?: string; // while its answer is awaited
+  web: boolean; // a chat on chatgpt.com, the user carries question and answer
+  unasked: number; // how much it has not heard yet
+  copied: boolean; // the question was handed out
   error?: string;
   relays: Relay[]; // oldest first
 }

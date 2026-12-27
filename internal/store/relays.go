@@ -13,6 +13,8 @@ type Manager struct {
 	Name      string
 	Auto      bool // its messages go out without the user's approval
 	AskedAt   time.Time
+	Link      string    // of a chat the user carries the messages to; else empty
+	CopiedAt  time.Time // when that chat's question was last handed out
 }
 
 // Kinds of a relay.
@@ -48,8 +50,8 @@ type Relay struct {
 // Manager returns ErrNotFound for a project that has none.
 func (s *Store) Manager(projectID int64) (Manager, error) {
 	var m Manager
-	return m, one(s.db.QueryRow(`SELECT project_id, thread, name, auto, asked_at FROM managers WHERE project_id = ?`, projectID).
-		Scan(&m.ProjectID, &m.Thread, &m.Name, &m.Auto, stamp{&m.AskedAt}))
+	return m, one(s.db.QueryRow(`SELECT project_id, thread, name, auto, asked_at, link, copied_at FROM managers WHERE project_id = ?`, projectID).
+		Scan(&m.ProjectID, &m.Thread, &m.Name, &m.Auto, stamp{&m.AskedAt}, &m.Link, stamp{&m.CopiedAt}))
 }
 
 // SetManager connects a manager. What was said with an earlier one is settled.
@@ -58,8 +60,8 @@ func (s *Store) SetManager(m Manager, now time.Time) error {
 		if err := closeRelays(tx, m.ProjectID, now); err != nil {
 			return err
 		}
-		_, err := tx.Exec(`INSERT INTO managers (project_id, thread, name) VALUES (?, ?, ?)
-			ON CONFLICT (project_id) DO UPDATE SET thread = excluded.thread, name = excluded.name, auto = 0, asked_at = NULL`, m.ProjectID, m.Thread, m.Name)
+		_, err := tx.Exec(`INSERT INTO managers (project_id, thread, name, link) VALUES (?, ?, ?, ?)
+			ON CONFLICT (project_id) DO UPDATE SET thread = excluded.thread, name = excluded.name, link = excluded.link, auto = 0, asked_at = NULL, copied_at = NULL`, m.ProjectID, m.Thread, m.Name, m.Link)
 		return err
 	})
 }
@@ -84,12 +86,17 @@ func (s *Store) SetManagerAuto(projectID int64, on bool) error {
 	return s.exec(`UPDATE managers SET auto = ? WHERE project_id = ?`, on, projectID)
 }
 
+// ManagerCopied notes that the question was handed out.
+func (s *Store) ManagerCopied(projectID int64, now time.Time) error {
+	return s.exec(`UPDATE managers SET copied_at = ? WHERE project_id = ?`, FormatTime(now), projectID)
+}
+
 // ManagerAnswered keeps the conversation's id and when it was asked, unless
 // the user has connected another one meanwhile.
 func (s *Store) ManagerAnswered(projectID int64, before, thread string, asked time.Time) (bool, error) {
 	var n int64
 	err := s.write(func(tx *sql.Tx) error {
-		res, err := tx.Exec(`UPDATE managers SET thread = ?, asked_at = ? WHERE project_id = ? AND thread = ?`, thread, FormatTime(asked), projectID, before)
+		res, err := tx.Exec(`UPDATE managers SET thread = ?, asked_at = ?, copied_at = NULL WHERE project_id = ? AND thread = ?`, thread, FormatTime(asked), projectID, before)
 		if err != nil {
 			return err
 		}

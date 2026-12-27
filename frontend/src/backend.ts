@@ -35,17 +35,23 @@ export interface Backend {
   // answerSession answers the request with this id, of a session outside the plan.
   answerSession(permission: number, allow: boolean): Promise<void>;
   setApproval(mode: ApprovalMode): Promise<void>;
-  // conversations lists what can be connected as the manager; an empty thread
-  // starts a new conversation with brief.
+  // conversations lists what can be connected as the manager; without a thread
+  // a new conversation starts, or link is a chat on chatgpt.com.
   conversations(): Promise<Conversation[]>;
-  connectManager(thread: string, name: string, brief: string): Promise<void>;
+  connectManager(thread: string, name: string, brief: string, link: string): Promise<void>;
   disconnectManager(): Promise<void>;
   setManagerAuto(on: boolean): Promise<void>;
   // tellManager with an empty text tries again to send what is waiting.
   tellManager(text: string): Promise<void>;
   // answerRelay: "taken" says that the user passes the message on themselves.
   answerRelay(id: number, answer: 'send' | 'drop' | 'taken'): Promise<void>;
+  // The user takes managerQuestion to the chat on chatgpt.com and brings its
+  // answer back.
+  managerQuestion(): Promise<string>;
+  openManagerChat(): Promise<void>;
+  takeManagerAnswer(text: string): Promise<void>;
   copy(text: string): Promise<void>;
+  paste(): Promise<string>;
   getSessionDetail(id: number): Promise<SessionDetail>;
   // openSession shows the session in the agent's own app.
   openSession(id: number): Promise<void>;

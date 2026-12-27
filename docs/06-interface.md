@@ -236,8 +236,10 @@ For a `blocked` task, `start now` skips the dependency, so it asks for a one-lin
 
 **Manager pane** (sessions screen only, K-39): above the permissions pane.
 
-- Not connected: one line on what it does and `connect a manager`. The form lists the user's Codex conversations as radio buttons, those of this project first, under `start a new conversation`; a new one needs a text to start from. The form says that messages go to OpenAI.
+- Not connected: one line on what it does and `connect a manager`. The form has radio buttons: `my chat on chatgpt.com` (with a field for its address), `a new codex conversation`, then the user's Codex conversations, those of this project first. A text to start from is optional; a new conversation reads the project's documents. The form says what goes to OpenAI.
 - Connected: name, `thinking about what comes next · {time}` or `waits until a session finishes`, the error with `try again`, `connect again` while the sessions' hooks are too old to take messages, the switch `send without asking me`, the last 4 things said (`show everything` opens the rest), a field to write to the manager, `disconnect`.
+
+For a chat on chatgpt.com the pane `ask the manager` appears in the main column when there is news: `copy the question and open the chat`, then `take the copied answer`.
 
 Messages waiting for approval are in the main column below `your turn`: `the manager wants to send` with `send` and `do not send`; `your turn` is left out while it has nothing else to show, and the counts at the bottom and in the menu bar include them. Those on their way are below them; if the session cannot be reached, `copy and open the session` lets the user pass the message on.
 

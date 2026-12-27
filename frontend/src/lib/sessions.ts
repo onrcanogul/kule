@@ -22,6 +22,16 @@ export function proposals(snapshot: PlanSnapshot): Relay[] {
   return snapshot.manager?.relays.filter((r) => r.kind === 'message' && r.status === 'proposed') ?? [];
 }
 
+// managerWaits counts what the manager needs the user for: messages to approve
+// and a question to carry to its chat.
+export function managerWaits(snapshot: PlanSnapshot): number {
+  return proposals(snapshot).length + (toCarry(snapshot) ? 1 : 0);
+}
+
+export function toCarry({ manager }: PlanSnapshot): boolean {
+  return !!manager?.web && manager.unasked > 0;
+}
+
 // needsUser tells the sessions that cannot go on without the user.
 export function needsUser(x: UnmatchedSession): boolean {
   return x.status === 'waiting' || (x.current && x.outcome?.kind === 'asks');

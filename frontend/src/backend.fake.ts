@@ -48,7 +48,11 @@ export function createFakeBackend(initial: PlanSnapshot, log: (...args: unknown[
     setManagerAuto: note('setManagerAuto'),
     tellManager: note('tellManager'),
     answerRelay: note('answerRelay'),
+    managerQuestion: async () => 'what comes next?',
+    openManagerChat: note('openManagerChat'),
+    takeManagerAnswer: note('takeManagerAnswer'),
     copy: note('copy'),
+    paste: async () => '{}',
     getSessionDetail: async () => ({
       branch: 'main', activity: 'Bash: run the tests', prompt: 'add the tests too', reply: 'i fixed the payment flow and am writing the tests now.',
       steps: [{ text: 'look into the flow', status: 'done' }, { text: 'write the tests', status: 'active' }, { text: 'run them all', status: 'pending' }],

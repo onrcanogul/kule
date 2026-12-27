@@ -131,6 +131,9 @@ func (w *windows) update(s snapshot.PlanSnapshot) {
 		open = open || x.Request != nil
 	}
 	if s.Manager != nil {
+		if s.Manager.Web && s.Manager.Unasked > 0 {
+			n++
+		}
 		for _, r := range s.Manager.Relays {
 			if r.Status == store.RelayProposed {
 				n++

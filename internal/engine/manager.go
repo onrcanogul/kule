@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -62,6 +63,14 @@ const managerSchema = `{"type":"object","additionalProperties":false,"required":
 	`"note":{"type":"string"},"messages":{"type":"array","items":{"type":"object","additionalProperties":false,` +
 	`"required":["session","text"],"properties":{"session":{"type":"string"},"text":{"type":"string"}}}}}}`
 
+// webRules is added for a chat that knows neither the files nor the schema.
+const webRules = `
+You cannot see the files of the project here, only what you are told.
+
+Answer with exactly one code block and nothing else, in this form:
+` + "```json\n" + `{"note": "...", "messages": [{"session": "s12", "text": "..."}]}
+` + "```\n"
+
 type managerAnswer struct {
 	Note     string `json:"note"`
 	Messages []struct {
@@ -116,23 +125,28 @@ func (e *Engine) Conversations() ([]snapshot.Conversation, error) {
 }
 
 // ConnectManager makes a conversation the manager of the open project: an
-// existing one, or a new one when thread is empty. brief is what the user wants
-// it to know.
-func (e *Engine) ConnectManager(thread, name, brief string) error {
+// existing one, a new one when thread is empty, or a chat on chatgpt.com when
+// there is a link. brief is what the user wants it to know.
+func (e *Engine) ConnectManager(thread, name, brief, link string) error {
 	p, err := e.following()
 	if err != nil {
 		return err
 	}
 	brief = strings.TrimSpace(brief)
-	if thread == "" && brief == "" {
-		return i18n.Err("tell the manager about the project first")
+	if link = strings.TrimSpace(link); link != "" {
+		if u, err := url.Parse(link); err != nil || u.Scheme != "https" || !slices.Contains(chatHosts, u.Hostname()) || u.User != nil {
+			return i18n.Err("this is not the address of a chat on chatgpt.com")
+		}
+	}
+	if brief == "" && thread == "" && link == "" {
+		brief = i18n.T("from now on you manage the sessions of this project. read its documents first (readme, roadmap, claude.md and the like), then look at the list and say what should happen next.")
 	}
 	if brief == "" {
 		brief = i18n.T("from now on you manage the sessions of this project. look at the list and say what should happen next.")
 	}
 	e.forgetManager(p.ID)
 	now := e.now()
-	if err := e.store.SetManager(store.Manager{ProjectID: p.ID, Thread: thread, Name: state.OneLine(name, 80)}, now); err != nil {
+	if err := e.store.SetManager(store.Manager{ProjectID: p.ID, Thread: thread, Name: state.OneLine(name, 80), Link: link}, now); err != nil {
 		return err
 	}
 	return e.TellManager(brief)
@@ -205,6 +219,10 @@ type consultation struct {
 // consult asks the manager about everything it has not heard yet. While an
 // answer is on its way, new reports wait for the round after it.
 func (e *Engine) consult(p store.Project) {
+	if m, err := e.store.Manager(p.ID); err == nil && m.Link != "" {
+		e.askUser(p)
+		return
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.closed {
@@ -243,6 +261,133 @@ func (e *Engine) consult(p store.Project) {
 		}
 	})
 	e.touch()
+}
+
+// chatHosts are where a chat of the user can be.
+var chatHosts = []string{"chatgpt.com", "www.chatgpt.com", "chat.openai.com"}
+
+// askUser tells that there is something to carry to the chat. More of it
+// before the user got to it needs no second notice.
+func (e *Engine) askUser(p store.Project) {
+	news, err := e.store.ForManager(p.ID)
+	if err != nil {
+		e.log.Error("manager", "project", p.Path, "error", err)
+	}
+	if len(news) == 1 && news[0].Kind == store.RelayReport {
+		e.tell(config.NotifyAttention, Notice{Project: p.Path, Title: i18n.T("ask the manager what comes next"), Body: state.OneLine(news[0].Text, noticeLength)})
+	}
+	e.touch()
+}
+
+var errNoChat = i18n.Err("no chat on chatgpt.com is connected")
+
+func (e *Engine) chat() (store.Project, store.Manager, error) {
+	p, err := e.following()
+	if err != nil {
+		return p, store.Manager{}, err
+	}
+	m, err := e.store.Manager(p.ID)
+	if errors.Is(err, store.ErrNotFound) || err == nil && m.Link == "" {
+		err = errNoChat
+	}
+	return p, m, err
+}
+
+// ManagerQuestion is what the user takes to the chat.
+func (e *Engine) ManagerQuestion() (string, error) {
+	p, m, err := e.chat()
+	if err != nil {
+		return "", err
+	}
+	now := e.now() // what arrives from here on belongs to the next question
+	news, err := e.store.ForManager(p.ID)
+	if err != nil {
+		return "", err
+	}
+	sessions, err := e.managed(p)
+	if err != nil {
+		return "", err
+	}
+	refused, err := e.store.Refused(p.ID, m.AskedAt)
+	if err != nil {
+		return "", err
+	}
+	if err := e.store.ManagerCopied(p.ID, now); err != nil {
+		return "", err
+	}
+	e.touch()
+	return managerQuestion(sessions, news, refused) + webRules, nil
+}
+
+// OpenManagerChat shows the chat in the user's browser.
+func (e *Engine) OpenManagerChat() error {
+	_, m, err := e.chat()
+	if err != nil {
+		return err
+	}
+	return e.opts.OpenFile(m.Link)
+}
+
+// TakeManagerAnswer reads the answer the user brought back from the chat.
+func (e *Engine) TakeManagerAnswer(text string) error {
+	p, m, err := e.chat()
+	if err != nil {
+		return err
+	}
+	if m.CopiedAt.IsZero() {
+		return i18n.Err("copy the question first and paste it into the chat")
+	}
+	answer, ok := findAnswer(text)
+	if !ok {
+		return i18n.Err("what you copied is not the manager's answer. copy the whole code block")
+	}
+	sessions, err := e.managed(p)
+	if err != nil {
+		return err
+	}
+	news, err := e.store.ForManager(p.ID)
+	if err != nil {
+		return err
+	}
+	if ok, err := e.store.ManagerAnswered(p.ID, m.Thread, m.Thread, m.CopiedAt); err != nil || !ok {
+		return err
+	}
+	for _, n := range news {
+		if n.CreatedAt.After(m.CopiedAt) {
+			continue
+		}
+		if _, err := e.store.MoveRelay(n.ID, store.RelayQueued, store.RelayDone, e.now()); err != nil {
+			return err
+		}
+	}
+	return e.takeAnswer(p, sessions, answer)
+}
+
+// findAnswer looks for the answer in copied text: the code block alone, or the
+// whole reply around it. The question itself has an example in it, which is
+// not an answer.
+func findAnswer(text string) (managerAnswer, bool) {
+	var found managerAnswer
+	if strings.Contains(text, managerRules[:40]) {
+		return found, false
+	}
+	for i := range text {
+		if text[i] != '{' {
+			continue
+		}
+		var fields struct {
+			Note     *string          `json:"note"`
+			Messages *json.RawMessage `json:"messages"`
+		}
+		var raw json.RawMessage
+		if json.NewDecoder(strings.NewReader(text[i:])).Decode(&raw) != nil || json.Unmarshal(raw, &fields) != nil {
+			continue
+		}
+		if (fields.Note != nil || fields.Messages != nil) && json.Unmarshal(raw, &found) == nil {
+			return found, true
+		}
+	}
+	return found, false
 }
 
 func (e *Engine) unheard(projectID int64) bool {
@@ -628,7 +773,12 @@ func (e *Engine) managerView(p store.Project) (*snapshot.Manager, error) {
 	if err != nil {
 		return nil, err
 	}
-	view := &snapshot.Manager{Name: m.Name, Auto: m.Auto, Relays: []snapshot.Relay{}}
+	view := &snapshot.Manager{Name: m.Name, Auto: m.Auto, Web: m.Link != "", Copied: !m.CopiedAt.IsZero(), Relays: []snapshot.Relay{}}
+	news, err := e.store.ForManager(p.ID)
+	if err != nil {
+		return nil, err
+	}
+	view.Unasked = len(news)
 	for _, path := range e.hookPaths(claude.Adapter{}, p.Path) {
 		view.Listening = view.Listening || hooks.Runs(claude.Adapter{}, path, claude.ListenArg)
 	}

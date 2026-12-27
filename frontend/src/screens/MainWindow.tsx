@@ -21,7 +21,7 @@ import { TrustPane } from '../components/TrustPane';
 import { ViewerPane } from '../components/ViewerPane';
 import { t } from '../i18n';
 import { useKeyboard } from '../keyboard';
-import { findSession, needsUser, proposals, sessionKey } from '../lib/sessions';
+import { findSession, managerWaits, needsUser, sessionKey } from '../lib/sessions';
 import { openRequests } from '../lib/tasks';
 import { selectedTask, useNow, useStore, viewOf, type Store } from '../store';
 
@@ -78,7 +78,7 @@ export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date 
       {view === 'sessions' && !stuck && (
         <div className="columns">
           <main className="column">
-            {(calls || proposals(snapshot).length === 0) && <AttentionPane {...common} />}
+            {(calls || managerWaits(snapshot) === 0) && <AttentionPane {...common} />}
             <ManagerInbox snapshot={snapshot} store={store} />
             <CurrentSessions {...sessions} />
             <OldSessions {...sessions} />

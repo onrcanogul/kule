@@ -80,7 +80,7 @@ export const samples: Record<string, PlanSnapshot> = {
       { ...session, id: 4, title: 'load test', agent: 'codex', outcome: { kind: 'done', text: 'The run is over.' } },
     ],
     manager: {
-      name: 'shop roadmap', auto: false, listening: false, askedAt: '2026-12-27T11:03:00Z',
+      name: 'shop roadmap', web: false, unasked: 0, copied: false, auto: false, listening: false, askedAt: '2026-12-27T11:03:00Z',
       relays: [
         { id: 1, kind: 'report', session: 3, sessionName: 'log cleanup', text: 'Old logs are removed after 14 days.', status: 'done', auto: false, at: '2026-12-27T10:12:00Z' },
         { id: 2, kind: 'note', text: 'The login work is complete. The invoices are next.', status: 'done', auto: false, at: '2026-12-27T10:12:20Z' },
@@ -90,6 +90,15 @@ export const samples: Record<string, PlanSnapshot> = {
         { id: 6, kind: 'message', session: 3, sessionName: 'log cleanup', text: 'Do the same for the audit log.', status: 'queued', auto: false, at: '2026-12-27T11:02:00Z' },
         { id: 7, kind: 'message', session: 4, sessionName: 'load test', text: 'Run it again with 200 users.', status: 'queued', auto: false, at: '2026-12-27T11:02:00Z' },
       ],
+    },
+  },
+  chat: {
+    ...noPlan,
+    problem: { kind: 'plan_missing', errors: [] },
+    unmatchedSessions: [{ ...session, id: 1, title: 'invoice pdf layout', outcome: { kind: 'done', text: 'The layout is finished.' } }],
+    manager: {
+      web: true, unasked: 1, copied: false, auto: false, listening: true,
+      relays: [{ id: 1, kind: 'report', session: 1, sessionName: 'invoice pdf layout', text: 'The layout is finished.', status: 'queued', auto: false, at: '2026-12-27T11:02:00Z' }],
     },
   },
   draft: {

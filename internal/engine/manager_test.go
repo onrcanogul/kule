@@ -128,11 +128,8 @@ func TestManagerMessageWaitsForApproval(t *testing.T) {
 	var f *fixture
 	var x store.Session
 	f, x = managedBy(t, func(q string) (string, error) { questions <- q; return message(x.ID, "build the menu"), nil })
-	if err := f.ConnectManager("", "", " "); err == nil {
-		t.Error("a new manager needs to know about the project")
-	}
 	f.ends(x.ID, "nobody asked") // no manager yet
-	if err := f.ConnectManager("t1", "gm", "the game is called X"); err != nil {
+	if err := f.ConnectManager("t1", "gm", "the game is called X", ""); err != nil {
 		t.Fatal(err)
 	}
 	if q := <-questions; !strings.Contains(q, "the game is called X") || strings.Contains(q, "nobody asked") || !strings.Contains(q, sessionMark(x.ID)+" |") {
@@ -183,7 +180,7 @@ func TestAutomaticMessagesStopAfterAWhile(t *testing.T) {
 	var f *fixture
 	var x store.Session
 	f, x = managedBy(t, func(string) (string, error) { return message(x.ID, "go on"), nil })
-	if err := f.ConnectManager("t1", "", ""); err != nil {
+	if err := f.ConnectManager("t1", "", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	f.settled()
@@ -230,7 +227,7 @@ func TestManagerFailureKeepsTheReports(t *testing.T) {
 		}
 		return `{"note":"","messages":[{"session":"s999","text":"hi"}]}`, nil
 	})
-	if err := f.ConnectManager("t1", "", "hello"); err != nil {
+	if err := f.ConnectManager("t1", "", "hello", ""); err != nil {
 		t.Fatal(err)
 	}
 	<-questions
@@ -307,10 +304,60 @@ func TestFollowingSessionsTakesNoPlan(t *testing.T) {
 	if p := f.snap().Problem; p == nil || p.Kind != snapshot.ProblemPlanMissing {
 		t.Fatalf("%+v", p)
 	}
-	if err := f.ConnectManager("", "", "a game"); err != nil {
+	if err := f.ConnectManager("", "", "a game", ""); err != nil {
 		t.Error(err)
 	}
 	if err := f.SetApproval("safe"); err != nil || f.snap().Approvals.Mode != "safe" {
 		t.Error(err, f.snap().Approvals)
+	}
+}
+
+func TestWebChatIsCarriedByTheUser(t *testing.T) {
+	f, x := managedBy(t, func(string) (string, error) { t.Error("codex was asked"); return "", nil })
+	opened := ""
+	f.Engine.opts.OpenFile = func(link string) error { opened = link; return nil }
+	for _, bad := range []string{"http://chatgpt.com/c/1", "https://example.com/c/1", "https://chatgpt.com.example.com/", "file:///etc/hosts", "chat"} {
+		if err := f.ConnectManager("", "", "", bad); err == nil {
+			t.Errorf("%q must be refused", bad)
+		}
+	}
+	const link = "https://chatgpt.com/c/1"
+	if err := f.ConnectManager("", "", "", link); err != nil {
+		t.Fatal(err)
+	}
+	if m := f.snap().Manager; !m.Web || m.Unasked != 1 || m.Copied || m.AskedAt != "" {
+		t.Errorf("%+v", m)
+	}
+	if err := f.TakeManagerAnswer(message(x.ID, "early")); err == nil {
+		t.Error("nothing was asked yet")
+	}
+	f.ends(x.ID, "the lobby works")
+	q, err := f.ManagerQuestion()
+	if err != nil || !strings.Contains(q, "the lobby works") || !strings.Contains(q, "```json") {
+		t.Errorf("%s %v", q, err)
+	}
+	if err := f.OpenManagerChat(); err != nil || opened != link {
+		t.Error(opened, err)
+	}
+	time.Sleep(2 * time.Millisecond)
+	other := f.outside("s-two")
+	f.ends(other.ID, "came later")
+	for _, bad := range []string{"", "hello", q, `{"other":1}`} {
+		if err := f.TakeManagerAnswer(bad); err == nil {
+			t.Errorf("%.40q is no answer", bad)
+		}
+	}
+	if err := f.TakeManagerAnswer("Sure {here}:\n```json\n" + message(x.ID, "build the menu") + "\n```\nGood luck"); err != nil {
+		t.Fatal(err)
+	}
+	open := f.relays(store.RelayMessage, store.RelayProposed)
+	if len(open) != 1 || open[0].Text != "build the menu" {
+		t.Errorf("%+v", open)
+	}
+	if m := f.snap().Manager; m.Unasked != 1 || m.Copied {
+		t.Errorf("what came after the question waits for the next one: %+v", m)
+	}
+	if q, err := f.ManagerQuestion(); err != nil || !strings.Contains(q, "came later") || strings.Contains(q, "the lobby works") {
+		t.Errorf("%s %v", q, err)
 	}
 }

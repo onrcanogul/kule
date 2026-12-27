@@ -46,19 +46,36 @@ test('a session that cannot be reached is opened with the message copied', async
   expect(openSession).toHaveBeenCalledTimes(1);
 });
 
-test('connects an existing conversation or a new one with a summary', async () => {
+test('connects a chat on chatgpt.com, an existing conversation or a new one', async () => {
   const connectManager = vi.fn(async () => {});
   const { user } = await open(without, { connectManager });
   await user.click(screen.getByRole('button', { name: 'connect a manager' }));
-  const connect = screen.getByRole('button', { name: 'connect' }) as HTMLButtonElement;
-  expect(connect.disabled).toBe(true); // a new one has to be told something
+  const connect = screen.getByRole('button', { name: 'connect' });
+  await user.click(connect);
+  expect(connectManager).toHaveBeenLastCalledWith('', '', '', 'https://chatgpt.com/');
+  await user.type(screen.getByLabelText(/address of the chat/), 'https://chatgpt.com/c/1');
+  await user.click(connect);
+  expect(connectManager).toHaveBeenLastCalledWith('', '', '', 'https://chatgpt.com/c/1');
   await user.click(await screen.findByRole('radio', { name: /shop roadmap/ }));
   await user.click(connect);
-  expect(connectManager).toHaveBeenLastCalledWith('c1', 'shop roadmap', '');
-  await user.click(screen.getByRole('radio', { name: 'start a new conversation' }));
-  await user.type(screen.getByLabelText('what should it know'), 'a shop');
+  expect(connectManager).toHaveBeenLastCalledWith('c1', 'shop roadmap', '', '');
+  await user.click(screen.getByRole('radio', { name: /a new codex conversation/ }));
+  await user.type(screen.getByLabelText(/anything to add/), 'a shop');
   await user.click(connect);
-  expect(connectManager).toHaveBeenLastCalledWith('', '', 'a shop');
+  expect(connectManager).toHaveBeenLastCalledWith('', '', 'a shop', '');
+});
+
+test('the question goes to the chat and its answer comes back', async () => {
+  const calls = { copy: vi.fn(async () => {}), openManagerChat: vi.fn(async () => {}), takeManagerAnswer: vi.fn(async () => {}), paste: async () => 'the answer', managerQuestion: async () => 'the question' };
+  let push: (s: PlanSnapshot) => void = () => {};
+  const { user } = await open(samples.chat, { ...calls, onSnapshot: (fn) => { push = fn; return () => {}; } });
+  expect(screen.queryByRole('button', { name: 'take the copied answer' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'copy the question and open the chat' }));
+  expect(calls.copy).toHaveBeenLastCalledWith('the question');
+  expect(calls.openManagerChat).toHaveBeenCalled();
+  act(() => push({ ...samples.chat, manager: { ...samples.chat.manager!, copied: true } }));
+  await user.click(screen.getByRole('button', { name: 'take the copied answer' }));
+  expect(calls.takeManagerAnswer).toHaveBeenLastCalledWith('the answer');
 });
 
 test('the connected manager can be written to, switched and disconnected', async () => {

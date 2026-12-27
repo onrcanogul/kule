@@ -46,6 +46,9 @@ export interface Manager {
   auto: boolean; // its messages go out without the user's approval
   listening: boolean; // false: the sessions' hooks cannot take messages yet
   askedAt?: string; // while its answer is awaited
+  web: boolean; // a chat on chatgpt.com, the user carries question and answer
+  unasked: number; // how much it has not heard yet
+  copied: boolean; // the question was handed out
   error?: string;
   relays: Relay[]; // oldest first
 }
