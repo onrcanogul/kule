@@ -1,15 +1,20 @@
 import type { ReactNode, RefObject } from 'react';
 import { t } from '../i18n/tr';
 import { planLook } from '../lib/plan';
+import type { View } from '../store';
 import type { PlanSnapshot } from '../types/snapshot';
 import { Dot } from './primitives';
 
-export function TopBar({ snapshot, query, onSearch, searchRef, project, onSetup }: {
+const VIEWS: View[] = ['sessions', 'plan'];
+
+export function TopBar({ snapshot, query, onSearch, searchRef, project, view, onView, onSetup }: {
   snapshot: PlanSnapshot;
   query: string;
   onSearch: (query: string) => void;
   searchRef: RefObject<HTMLInputElement | null>;
   project: ReactNode;
+  view: View;
+  onView: (view: View) => void;
   onSetup: () => void;
 }) {
   const online = snapshot.collector.online;
@@ -18,11 +23,14 @@ export function TopBar({ snapshot, query, onSearch, searchRef, project, onSetup 
       <span className="brand">{t('app.name')}</span>
       <span className="dim">/</span>
       {project}
+      <nav className="tabs" aria-label={t('top.views')}>
+        {VIEWS.map((v) => <button key={v} type="button" className="tab" aria-current={v === view ? 'page' : undefined} onClick={() => onView(v)}>{t(`view.${v}`)}</button>)}
+      </nav>
       <input
         ref={searchRef}
         className="search"
         aria-label={t('top.searchLabel')}
-        placeholder={t('top.search')}
+        placeholder={t(view === 'plan' ? 'top.search' : 'top.searchSessions')}
         value={query}
         onChange={(e) => onSearch(e.target.value)}
       />

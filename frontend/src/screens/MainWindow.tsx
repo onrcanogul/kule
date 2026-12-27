@@ -17,10 +17,11 @@ import { TaskDetailPane } from '../components/TaskDetailPane';
 import { TopBar } from '../components/TopBar';
 import { TrustPane } from '../components/TrustPane';
 import { ViewerPane } from '../components/ViewerPane';
+import { t } from '../i18n/tr';
 import { useKeyboard } from '../keyboard';
 import { findSession, sessionKey } from '../lib/sessions';
 import { openRequests } from '../lib/tasks';
-import { selectedTask, useNow, useStore, type Store } from '../store';
+import { selectedTask, useNow, useStore, viewOf, type Store } from '../store';
 
 export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date }) {
   const ui = useStore(store);
@@ -48,10 +49,13 @@ export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date 
 
   if (!snapshot) return <main className="window" aria-busy="true" />;
   const { problem } = snapshot;
+  const view = viewOf(ui);
   const task = selectedTask(ui);
   const session = findSession(snapshot, ui.session);
   const common = { snapshot, store, ui: session ? { ...ui, selected: undefined } : ui, now };
-  const hasPlan = snapshot.phases.length > 0;
+  const sessions = { sessions: snapshot.unmatchedSessions, ...common };
+  // Following sessions takes a project, not a plan.
+  const stuck = problem?.kind === 'no_project' || problem?.kind === 'project_missing';
   return (
     <div className="window">
       <TopBar
@@ -60,26 +64,44 @@ export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date 
         onSearch={store.search}
         searchRef={search}
         project={<ProjectMenu snapshot={snapshot} store={store} />}
+        view={view}
+        onView={store.setView}
         onSetup={() => store.toggleSetup(true)}
       />
       <Strips snapshot={snapshot} store={store} ui={ui} />
-      {problem ? <ProblemPane snapshot={snapshot} problem={problem} store={store} /> : <PlanPane snapshot={snapshot} store={store} />}
-      {!problem && snapshot.plan.changed && <ProgressPane snapshot={snapshot} store={store} />}
-      {!problem && snapshot.plan.pendingCommands && <TrustPane commands={snapshot.plan.pendingCommands} store={store} />}
-      {hasPlan && (
+      {problem && (stuck || view === 'plan') && <ProblemPane snapshot={snapshot} problem={problem} store={store} />}
+      {view === 'sessions' && !stuck && (
         <div className="columns">
           <main className="column">
             <AttentionPane {...common} />
-            <CurrentSessions sessions={snapshot.unmatchedSessions} {...common} />
+            <CurrentSessions {...sessions} />
+            <OldSessions {...sessions} />
+          </main>
+          <div className="column">
+            <ApprovalPane {...common} />
+            {session ? <SessionDetailPane key={session.id} session={session} store={store} now={now} /> : snapshot.unmatchedSessions.length > 0 && <p className="pane-note">{t('session.choose')}</p>}
+          </div>
+        </div>
+      )}
+      {view === 'plan' && !problem && (
+        <>
+          <PlanPane snapshot={snapshot} store={store} />
+          {snapshot.plan.changed && <ProgressPane snapshot={snapshot} store={store} />}
+          {snapshot.plan.pendingCommands && <TrustPane commands={snapshot.plan.pendingCommands} store={store} />}
+        </>
+      )}
+      {view === 'plan' && snapshot.phases.length > 0 && (
+        <div className="columns">
+          <main className="column">
+            <AttentionPane {...common} />
             <BoardPane {...common} />
-            <OldSessions sessions={snapshot.unmatchedSessions} {...common} />
           </main>
           <div className="column">
             {ui.viewer ? <ViewerPane viewer={ui.viewer} onClose={store.closeViewer} /> : (
               <>
                 <AgentsPane {...common} />
                 <ApprovalPane {...common} />
-                {session ? <SessionDetailPane key={session.id} session={session} store={store} now={now} /> : task && <TaskDetailPane {...common} task={task} />}
+                {task && <TaskDetailPane {...common} task={task} />}
               </>
             )}
           </div>

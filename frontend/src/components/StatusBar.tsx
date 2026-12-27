@@ -1,12 +1,18 @@
 import { t } from '../i18n/tr';
+import { needsUser } from '../lib/sessions';
 import { counts } from '../lib/tasks';
-import type { UiState } from '../store';
+import { viewOf, type UiState } from '../store';
 import type { PlanSnapshot } from '../types/snapshot';
 import { Kbd } from './primitives';
 
 export function StatusBar({ snapshot, ui }: { snapshot: PlanSnapshot; ui: UiState }) {
   const c = counts(snapshot);
-  const parts = [
+  const plan = viewOf(ui) === 'plan';
+  const current = snapshot.unmatchedSessions.filter((x) => x.current);
+  const parts: { n: number; label: string; color?: string }[] = !plan ? [
+    { n: current.length, label: t('bar.sessions'), color: 'var(--text)' },
+    { n: current.filter(needsUser).length, label: t('bar.asking'), color: 'var(--accent)' },
+  ] : [
     { n: c.total, label: t('bar.total'), color: 'var(--text)' },
     { n: c.done, label: t('bar.done'), color: 'var(--ok)' },
     { n: c.attention, label: t('bar.attention'), color: 'var(--accent)' },
@@ -27,7 +33,7 @@ export function StatusBar({ snapshot, ui }: { snapshot: PlanSnapshot; ui: UiStat
       <span className="bar-keys">
         <span><Kbd>j</Kbd> <Kbd>k</Kbd> {t('bar.move')}</span>
         <span><Kbd>{t('key.enter')}</Kbd> {t('bar.open')}</span>
-        <span><Kbd>{t('key.space')}</Kbd> {t('bar.pause')}</span>
+        {plan && <span><Kbd>{t('key.space')}</Kbd> {t('bar.pause')}</span>}
         <span><Kbd>?</Kbd> {t('bar.help')}</span>
       </span>
     </footer>

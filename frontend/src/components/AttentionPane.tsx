@@ -4,7 +4,7 @@ import { agentLabel } from '../lib/status';
 import { findTask } from '../lib/tasks';
 import { visible } from '../lib/text';
 import { duration } from '../lib/time';
-import type { Store, UiState } from '../store';
+import { viewOf, type Store, type UiState } from '../store';
 import type { PlanSnapshot, TaskView, UnmatchedSession } from '../types/snapshot';
 import { ActionButton } from './ActionButton';
 import { Button, Marker, Pane } from './primitives';
@@ -23,7 +23,7 @@ export function AttentionPane({ snapshot, store, ui, now }: { snapshot: PlanSnap
       {asking.map((x) => <SessionAttention key={x.id} session={x} store={store} ui={ui} now={now} />)}
       {count === 0 && (
         <p className="pane-note">
-          {plan.finishedAt && plan.startedAt
+          {viewOf(ui) === 'plan' && plan.finishedAt && plan.startedAt
             ? t('attention.planDone', { n: plan.totalCount, duration: duration(plan.startedAt, new Date(plan.finishedAt)) })
             : t('attention.empty')}
         </p>

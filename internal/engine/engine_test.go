@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"kule/internal/collector"
 	"kule/internal/config"
 	"kule/internal/snapshot"
 	"kule/internal/state"
@@ -281,5 +282,17 @@ func TestSwitchingProjectsKeepsEachPlan(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(first, "kule.yaml")); err != nil {
 		t.Fatal("files must stay", err)
+	}
+}
+
+func TestSessionsNeedNoPlan(t *testing.T) {
+	f := start(t, "")
+	body := sample(t, "claude/post_tool_use", map[string]any{"session_id": "11111111-aaaa", "cwd": f.repo})
+	if err := f.HandleEvent(collector.Incoming{RawID: 1, Agent: "claude", At: f.now(), Body: body}); err != nil {
+		t.Fatal(err)
+	}
+	s := f.snap()
+	if s.Problem == nil || s.Problem.Kind != snapshot.ProblemPlanMissing || len(s.Unmatched) != 1 || s.Unmatched[0].Status != state.Running {
+		t.Errorf("%+v %+v", s.Problem, s.Unmatched)
 	}
 }

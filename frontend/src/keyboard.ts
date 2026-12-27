@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 import { sessionKey } from './lib/sessions';
-import type { Store, UiState } from './store';
+import { viewOf, type Store, type UiState } from './store';
 
 const CHORD_MS = 1000;
 
@@ -46,7 +46,7 @@ export function useKeyboard(store: Store, search: RefObject<HTMLInputElement | n
         l: () => store.moveInRow(1),
         t: () => store.actSelected('secondary'),
         Enter: () => store.actSelected('primary'),
-        ' ': () => store.toggleRun(),
+        ' ': () => viewOf(store.getState()) === 'plan' && store.toggleRun(), // never a plan out of sight
         '/': () => search.current?.focus(),
         '?': () => store.toggleHelp(),
       };

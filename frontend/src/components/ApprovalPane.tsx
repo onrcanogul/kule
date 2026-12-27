@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { t } from '../i18n/tr';
 import { agentLabel } from '../lib/status';
 import { clock } from '../lib/time';
 import type { Store } from '../store';
 import type { ApprovalMode, PlanSnapshot } from '../types/snapshot';
-import { Pane } from './primitives';
+import { Button, Pane } from './primitives';
 
 const MODES: ApprovalMode[] = ['ask', 'safe', 'all'];
 
@@ -11,6 +12,7 @@ const MODES: ApprovalMode[] = ['ask', 'safe', 'all'];
 // last requests ended, those nobody was asked about included.
 export function ApprovalPane({ snapshot, store, now }: { snapshot: PlanSnapshot; store: Store; now: Date }) {
   const { mode, recent } = snapshot.approvals;
+  const [open, setOpen] = useState(false);
   return (
     <Pane title={<span className="dim">{t('approval.title')}</span>}>
       <div role="radiogroup" aria-label={t('approval.label')}>
@@ -22,7 +24,8 @@ export function ApprovalPane({ snapshot, store, now }: { snapshot: PlanSnapshot;
         ))}
       </div>
       <p className="pane-note">{t(`approval.${mode}.note`)}</p>
-      {recent.length > 0 && (
+      {recent.length > 0 && <Button variant="quiet" aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? 'approval.hideRecent' : 'approval.showRecent')}</Button>}
+      {open && recent.length > 0 && (
         <ul className="answered" aria-label={t('approval.recent')}>
           {recent.map((a) => (
             <li key={a.id}>

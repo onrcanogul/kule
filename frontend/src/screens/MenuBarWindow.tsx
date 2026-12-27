@@ -32,15 +32,15 @@ export function MenuBarWindow({ store, fixedNow }: { store: Store; fixedNow?: Da
   const next = allTasks(snapshot).filter((x) => ['blocked', 'ready', 'queued'].includes(x.status) && !isRunning(x));
   const status = planLook(plan);
   const show = (key: string) => void store.run(backend.showMain(key));
-  const canRun = plan.totalCount > 0 && !plan.finishedAt;
+  const canRun = plan.startedAt && plan.totalCount > 0 && !plan.finishedAt;
   const runLabel = plan.runState === 'running' ? 'menu.pause' : plan.runState === 'paused' ? 'menu.resume' : 'menu.start';
   return (
     <div className="menu" ref={root}>
       <header className="menu-top">
         <h1 className="cut"><span className="brand">{t('app.name')}</span> <span className="dim">/</span> {project.name}</h1>
-        {plan.totalCount > 0 && <Dot color={status.color}>{t('menu.plan', { status: t(status.label) })}</Dot>}
+        {plan.startedAt && <Dot color={status.color}>{t('menu.plan', { status: t(status.label) })}</Dot>}
       </header>
-      {problem ? (
+      {problem && !snapshot.unmatchedSessions.length ? (
         <Pane title={t(`problem.${problem.kind}.title`)}>
           <p className="pane-note">{t(`problem.${problem.kind}.text`, { path: project.path })}</p>
         </Pane>
@@ -72,7 +72,7 @@ export function MenuBarWindow({ store, fixedNow }: { store: Store; fixedNow?: Da
           ))}
         </Pane>
       )}
-      {next.length > 0 && <p className="menu-next dim">{t('menu.next')} <span className="bright">{next.map((x) => x.key).join(' ')}</span></p>}
+      {plan.startedAt && next.length > 0 && <p className="menu-next dim">{t('menu.next')} <span className="bright">{next.map((x) => x.key).join(' ')}</span></p>}
       {ui.error && <p className="menu-next fail" role="alert">{ui.error}</p>}
       <div className="menu-buttons">
         <Button variant="primary" onClick={() => show('')}>{t('menu.open')}</Button>

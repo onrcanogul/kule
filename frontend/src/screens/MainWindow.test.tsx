@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Backend } from '../backend';
 import { t } from '../i18n/tr';
 import { createFakeBackend } from '../backend.fake';
-import { createStore } from '../store';
+import { createStore, viewOf } from '../store';
 import type { ActionId, PlanSnapshot, TaskStatus, TaskView, UnmatchedSession } from '../types/snapshot';
 import { MainWindow } from './MainWindow';
 import { base, samples } from './samples';
@@ -21,6 +21,7 @@ async function open(snapshot: PlanSnapshot = base, patch: Partial<Backend> = {})
   const store = createStore(backend);
   render(<MainWindow store={store} fixedNow={new Date(snapshot.generatedAt)} />);
   await act(async () => { store.connect(); });
+  if (snapshot.unmatchedSessions.length > 0) act(() => store.setView('sessions'));
   return { store, backend, user: userEvent.setup(), push: (s: PlanSnapshot) => act(() => push(s)) };
 }
 
@@ -194,7 +195,8 @@ test('diff opens in place of the detail pane and escape closes it', async () => 
 test('edge states', async () => {
   const text = async (name: string) => {
     document.body.innerHTML = '';
-    await open(samples[name]);
+    const { store } = await open(samples[name]);
+    act(() => store.setView('plan'));
     return document.body.textContent!;
   };
   expect(await text('no-project')).toContain('bir proje ekle');
@@ -315,6 +317,7 @@ test('a missing agent is connected from the strip and the changed file is shown'
   const uninstallHooks = vi.fn(async () => ({ path: '/w/.claude/settings.local.json', changed: true }));
   const tryNextPort = vi.fn(async () => {});
   const { user, push, store } = await open(samples.offline, { installHooks, uninstallHooks, tryNextPort });
+  act(() => store.setView('plan'));
   expect(screen.getByText('4317 portu kullanımda')).toBeTruthy();
   await user.click(screen.getByText('başka port dene'));
   expect(tryNextPort).toHaveBeenCalledOnce();
@@ -431,7 +434,7 @@ test('current sessions stand apart from the plan and open their details', async 
   for (const text of ['7K entegrasyonu', t('status.running'), '1/3', 'lobiyi bağla', 'not: 7G bekliyor']) expect(within(first).getByText(text)).toBeTruthy();
   expect(within(first).queryByText('eski söz')).toBeNull();
   for (const text of ['claude code · shop-api', t('status.idle'), 'bitti']) expect(within(second).getByText(text)).toBeTruthy();
-  expect(document.querySelector('.board .session')).toBeNull();
+  expect(document.querySelector('.board')).toBeNull();
 
   await user.click(first);
   const pane = screen.getByRole('region', { name: t('session.label') });
@@ -443,7 +446,8 @@ test('current sessions stand apart from the plan and open their details', async 
   expect(openSession).toHaveBeenCalledWith(1);
   expect(within(pane).queryByRole('button', { name: t('session.shelve') })).toBeNull(); // it is working
 
-  await user.click(document.querySelector<HTMLElement>('[data-card="1a"]')!);
+  await user.click(screen.getByRole('button', { name: t('view.plan') }));
+  expect(rows()).toHaveLength(0);
   expect(screen.getByRole('region', { name: t('detail.label') })).toBeTruthy();
 });
 
@@ -508,6 +512,8 @@ test('the approval rule is chosen by the user and recent answers are listed', as
   const { user } = await open({ ...base, approvals: { mode: 'ask', recent: [{ id: 1, session: '7K', agent: 'claude', detail: 'go test', decision: 'auto', at: base.generatedAt }] } }, { setApproval });
   const mode = (name: string) => screen.getByRole('radio', { name });
   expect(mode(t('approval.ask')).getAttribute('aria-checked')).toBe('true');
+  expect(screen.queryByRole('list', { name: t('approval.recent') })).toBeNull();
+  await user.click(screen.getByRole('button', { name: t('approval.showRecent') }));
   expect(screen.getByRole('list', { name: t('approval.recent') }).textContent).toContain(t('approval.was.auto'));
   await user.click(mode(t('approval.ask')));
   expect(setApproval).not.toHaveBeenCalled();
@@ -548,4 +554,21 @@ test('a session at rest says whether it is done or waits, and for whom', async (
   expect(openSession).toHaveBeenCalledWith(1);
   await user.click(within(row).getByRole('button', { name: t('session.shelve') }));
   expect(shelveSession).toHaveBeenCalledWith(1, false);
+});
+
+test('sessions come first until a plan is under way, and need no plan', async () => {
+  const setRunState = vi.fn(async () => {});
+  const idle = { ...samples.idle, unmatchedSessions: [session(1), session(2, { outcome: { kind: 'asks', text: 'Onaylıyor musun?' } })] };
+  const { user, store } = await open({ ...idle, problem: { kind: 'plan_missing', errors: [] } }, { setRunState });
+  expect(viewOf({ ...store.getState(), view: undefined })).toBe('sessions');
+  expect(viewOf({ ...store.getState(), snapshot: base, view: undefined })).toBe('plan');
+  for (const gone of ['plan.start', 'plan.edit', 'board.title', 'problem.createPlan'] as const) expect(document.body.textContent!.replace(t('view.plan'), '')).not.toContain(t(gone));
+  expect(rows()).toHaveLength(1);
+  await user.keyboard(' gs'); // space must not start a plan nobody sees
+  expect(setRunState).not.toHaveBeenCalled();
+  expect(store.getState().session).toBe(2);
+  await user.keyboard('k');
+  expect(store.getState().session).toBe(1);
+  await user.click(screen.getByRole('button', { name: t('view.plan') }));
+  expect(screen.getByRole('button', { name: t('problem.createPlan') })).toBeTruthy();
 });

@@ -252,6 +252,12 @@ func (e *Engine) Snapshot() (snapshot.PlanSnapshot, error) {
 			return snap, err
 		}
 	}
+	if planID == 0 && project.ID != 0 {
+		var err error
+		if snap.Unmatched, err = snapshot.Unmatched(e.store, e.now(), cfg.StaleAfter); err != nil {
+			return snap, err
+		}
+	}
 	projects, err := e.store.Projects()
 	if err != nil {
 		return snap, err

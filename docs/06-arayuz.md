@@ -102,7 +102,14 @@ Uygulaması: panelin ilk çocuğu `margin-top: -10px` alan bir satır; başlığ
 
 ## Ana pencere
 
-Yukarıdan aşağı beş bölge:
+Üst satırdaki iki düğme ekranı seçer (`aria-current`):
+
+- **oturumlar:** sıra sende, süren işler, eski oturumlar; sağda izinler ve seçili oturum. Plan gerektirmez: `kule.yaml` olmayan projede de çalışır, plan hatası burada gösterilmez.
+- **görev planı:** plan paneli, sıra sende, görev planı; sağda agent'lar, izinler, seçili görev.
+
+Kullanıcı seçmediyse plan başlamışsa plan, değilse oturumlar açılır. Bir görevi seçmek plan ekranına, bir oturumu seçmek oturumlar ekranına geçirir. `boşluk` yalnızca plan ekranında çalışır: görünmeyen plan başlatılamaz. Oturumlar ekranında `j`/`k` süren oturumlarda gezer, alt satır oturumları sayar. Menü çubuğu penceresi plan başlamadıysa plandan söz etmez.
+
+Aşağıdaki bölgeler iki ekranın parçalarıdır:
 
 ### 1. Üst satır
 
@@ -216,7 +223,7 @@ Duruma göre düğmeler:
 
 `blocked` görevde `şimdi başlat` bağımlılığı atlar; bu yüzden tek satırlık onay ister: `{kimlik} henüz bitmedi. yine de başlatılsın mı?`
 
-**İzinler paneli:** agent'lar panelinin altında üç seçenek (radyo düğmesi): `her zaman sor`, `riskliyi sor, kalanı onayla`, `hepsini onayla`. Altında seçili olanın ne yaptığı ve projenin son 5 isteği (komut / karar · saat · oturum ya da görev). Kural açık projeye aittir. Plan panelindeki `hepsini otomatik onayla` anahtarı aynı kuralın kısayoludur: açınca `hepsini onayla` seçilir ve o an bekleyen istekler de onaylanır, kapatınca `her zaman sor`a döner.
+**İzinler paneli:** agent'lar panelinin altında üç seçenek (radyo düğmesi): `her zaman sor`, `riskliyi sor, kalanı onayla`, `hepsini onayla`. Altında seçili olanın ne yaptığı ve `son istekleri göster` ile açılan son 5 istek (komut / karar · saat · oturum ya da görev). Kural açık projeye aittir. Plan panelindeki `hepsini otomatik onayla` anahtarı aynı kuralın kısayoludur: açınca `hepsini onayla` seçilir ve o an bekleyen istekler de onaylanır, kapatınca `her zaman sor`a döner.
 
 **İzin gelince:** pencere bütün pencerelerin üstüne ve bulunulan masaüstüne gelir, klavye odağını almaz. İstek kapanınca ya da pencere odağını kaybedince olağan sırasına döner; burada cevaplanamayan soruda 10 saniye üstte kalır. Yeni istek görünür alana kaydırılır ve ilk 1 saniye `izin ver` yok sayılır. Kendiliğinden onaylanan istek pencereyi öne getirmez.
 

@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Backend } from './backend';
 import { t } from './i18n/tr';
-import { findSession, sessionKey } from './lib/sessions';
+import { findSession, needsUser, sessionKey } from './lib/sessions';
 import { agentLabel } from './lib/status';
 import { actionsFor, allTasks, findTask } from './lib/tasks';
 import type { ActionId, AgentName, HookChange, KulectlLink, PlanSnapshot, TaskView } from './types/snapshot';
@@ -12,10 +12,13 @@ export interface Viewer {
   text: string;
 }
 
+export type View = 'sessions' | 'plan';
+
 export interface UiState {
   snapshot?: PlanSnapshot;
   selected?: string;
   session?: number; // a session looked at instead of the selected task
+  view?: View; // what the user chose; see viewOf
   query: string;
   busy: Record<string, ActionId>; // task or session key -> action in flight
   confirm?: string; // blocked task waiting for a "start anyway" answer
@@ -31,6 +34,12 @@ export interface UiState {
 
 const MESSAGE_MS = 6000;
 const UNREAD_MS = 1000; // a click this soon after a question appeared was meant for something else
+
+// viewOf is the screen shown: the user's choice, else the plan while there is
+// one under way.
+export function viewOf(state: UiState): View {
+  return state.view ?? (state.snapshot?.plan.startedAt ? 'plan' : 'sessions');
+}
 
 export type Store = ReturnType<typeof createStore>;
 
@@ -105,9 +114,10 @@ export function createStore(backend: Backend) {
     notify: (notice: string | undefined) => notice && message({ notice }),
     select(key: string) {
       if (state.snapshot && !findTask(state.snapshot, key)) return;
-      set({ selected: key, session: undefined, confirm: undefined, viewer: key === state.selected ? state.viewer : undefined });
+      set({ view: 'plan', selected: key, session: undefined, confirm: undefined, viewer: key === state.selected ? state.viewer : undefined });
     },
-    selectSession: (id: number) => set({ session: id, confirm: undefined, viewer: undefined }),
+    setView: (view: View) => set({ view, session: undefined, confirm: undefined, viewer: undefined }),
+    selectSession: (id: number) => set({ view: 'sessions', session: id, confirm: undefined, viewer: undefined }),
     openSession: (id: number) => run(backend.openSession(id)),
     async answerSession(id: number, allow: boolean) {
       const key = sessionKey(id);
@@ -162,7 +172,7 @@ export function createStore(backend: Backend) {
       const session = findSession(state.snapshot, state.session);
       if (session) return slot === 'primary' && session.agent === 'claude' ? store.openSession(session.id) : undefined;
       const task = selectedTask(state);
-      if (!task) return;
+      if (!task || viewOf(state) === 'sessions') return;
       if (state.confirm === task.key && slot === 'primary') return store.act(task.key, 'startNow', true);
       return store.act(task.key, actionsFor(task)[slot]);
     },
@@ -172,17 +182,27 @@ export function createStore(backend: Backend) {
       return run(backend.setRunState(plan.runState === 'running' ? 'paused' : 'running'));
     },
 
-    // move steps through tasks in phase order; moveInRow stays inside a phase.
+    // move steps through what the view lists: sessions, or tasks in phase order.
+    // moveInRow stays inside a phase.
     move(step: 1 | -1) {
+      if (viewOf(state) === 'sessions') {
+        const list = state.snapshot?.unmatchedSessions.filter((x) => x.current) ?? [];
+        const next = list[list.findIndex((x) => x.id === state.session) + step] ?? (state.session === undefined ? list[0] : undefined);
+        if (next) store.selectSession(next.id);
+        return;
+      }
       if (state.snapshot) stepWithin(allTasks(state.snapshot), step);
     },
     moveInRow(step: 1 | -1) {
+      if (viewOf(state) === 'sessions') return;
       const phase = state.snapshot?.phases.find((p) => p.tasks.some((x) => x.key === state.selected));
       if (phase) stepWithin(phase.tasks, step);
     },
     goToAttention() {
       const first = state.snapshot?.attention[0];
-      if (first) store.select(first);
+      const asking = state.snapshot?.unmatchedSessions.find(needsUser);
+      if (asking && (viewOf(state) === 'sessions' || !first)) store.selectSession(asking.id);
+      else if (first) store.select(first);
     },
   };
 

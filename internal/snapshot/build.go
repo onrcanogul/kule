@@ -107,27 +107,54 @@ func Build(st *store.Store, planID int64, now time.Time, staleAfter time.Duratio
 	}
 	counted := map[int64]bool{}
 	for _, x := range sessions {
-		if x.TaskID == 0 {
-			quiet := now.Sub(x.SeenAt)
-			if quiet > forgetAfter && !x.Listed {
-				continue
-			}
-			view := UnmatchedSession{
-				ID: x.ID, Agent: x.Agent, Title: x.Title, Cwd: x.Cwd, Current: Current(x, now), Note: x.Note, Status: x.Status, StatusReason: x.Reason,
-				Stale: x.Status == state.Running && quiet >= staleAfter, StartedAt: store.FormatTime(x.StartedAt), LastEventAt: store.FormatTime(x.SeenAt),
-			}
-			if x.Status == state.Idle && x.Outcome.Kind != "" {
-				view.Outcome = &Outcome{Kind: x.Outcome.Kind, Text: x.Outcome.Text}
-			}
-			if p, ok := asking[x.ID]; ok {
-				view.Status, view.StatusReason = state.Waiting, state.ReasonPermission
-				view.Request = &SessionRequest{ID: p.ID, Tool: p.Tool, Detail: p.Detail, ExpiresAt: store.FormatTime(p.ExpiresAt)}
-			}
-			snap.Unmatched = append(snap.Unmatched, view)
-		} else if name := agentOf[x.TaskID]; name != "" && !counted[x.TaskID] {
+		if name := agentOf[x.TaskID]; name != "" && !counted[x.TaskID] {
 			counted[x.TaskID] = true
 			agents[name].OpenSessions++
 		}
+	}
+	snap.Unmatched = unmatched(sessions, asking, now, staleAfter)
+	for _, a := range agents {
+		snap.Agents = append(snap.Agents, *a)
+	}
+	slices.SortFunc(snap.Agents, func(a, b AgentView) int { return cmp.Compare(a.Name, b.Name) })
+	return snap, nil
+}
+
+// Unmatched lists the sessions outside the plan. They are shown without one too.
+func Unmatched(st *store.Store, now time.Time, staleAfter time.Duration) ([]UnmatchedSession, error) {
+	_, asking, err := openRequests(st)
+	if err != nil {
+		return nil, err
+	}
+	sessions, err := st.OpenSessions()
+	if err != nil {
+		return nil, err
+	}
+	return unmatched(sessions, asking, now, staleAfter), nil
+}
+
+func unmatched(sessions []store.Session, asking map[int64]store.Permission, now time.Time, staleAfter time.Duration) []UnmatchedSession {
+	list := []UnmatchedSession{}
+	for _, x := range sessions {
+		if x.TaskID != 0 {
+			continue
+		}
+		quiet := now.Sub(x.SeenAt)
+		if quiet > forgetAfter && !x.Listed {
+			continue
+		}
+		view := UnmatchedSession{
+			ID: x.ID, Agent: x.Agent, Title: x.Title, Cwd: x.Cwd, Current: Current(x, now), Note: x.Note, Status: x.Status, StatusReason: x.Reason,
+			Stale: x.Status == state.Running && quiet >= staleAfter, StartedAt: store.FormatTime(x.StartedAt), LastEventAt: store.FormatTime(x.SeenAt),
+		}
+		if x.Status == state.Idle && x.Outcome.Kind != "" {
+			view.Outcome = &Outcome{Kind: x.Outcome.Kind, Text: x.Outcome.Text}
+		}
+		if p, ok := asking[x.ID]; ok {
+			view.Status, view.StatusReason = state.Waiting, state.ReasonPermission
+			view.Request = &SessionRequest{ID: p.ID, Tool: p.Tool, Detail: p.Detail, ExpiresAt: store.FormatTime(p.ExpiresAt)}
+		}
+		list = append(list, view)
 	}
 	rank := func(x UnmatchedSession) int {
 		switch {
@@ -140,14 +167,10 @@ func Build(st *store.Store, planID int64, now time.Time, staleAfter time.Duratio
 		}
 		return 3
 	}
-	slices.SortStableFunc(snap.Unmatched, func(a, b UnmatchedSession) int {
+	slices.SortStableFunc(list, func(a, b UnmatchedSession) int {
 		return cmp.Or(cmp.Compare(rank(a), rank(b)), cmp.Compare(b.LastEventAt, a.LastEventAt))
 	})
-	for _, a := range agents {
-		snap.Agents = append(snap.Agents, *a)
-	}
-	slices.SortFunc(snap.Agents, func(a, b AgentView) int { return cmp.Compare(a.Name, b.Name) })
-	return snap, nil
+	return list
 }
 
 // Empty is the snapshot shown before any plan is loaded. Lists are never null.
