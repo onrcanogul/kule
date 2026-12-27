@@ -33,7 +33,9 @@ Adaptörler agent'a özgü hook yükünü bu türlere çevirir (`events.kind`):
 | `done_reported` | Agent `kulectl task done` çağırdı |
 | `session_ended` | Oturum kapandı |
 | `verify_started` / `verify_passed` / `verify_failed` | Kontrol komutu |
-| `user_action` | Arayüzden eylem: `start`, `retry`, `mark_done`, `stop`, `rerun` |
+| `user_action` | Arayüzden eylem: `start`, `retry`, `mark_done`, `stop`, `rerun`, `restart`, `runVerify` |
+| `permission_expired` | Köprü kararsız kapandı; soru artık terminalde |
+| `launch_failed` | Worktree ya da oturum açılamadı |
 | `deps_satisfied` | Bağlı olunan tüm görevler `done` oldu |
 
 Hook karşılıkları `docs/05` içinde.
@@ -68,7 +70,6 @@ Tablo hali (testler bu tablodan yazılır):
 |---|---|---|---|---|---|
 | `blocked` | `deps_satisfied` | | `ready` | | `Schedule` |
 | `ready`, `queued` | `session_started` | | `running` | | |
-| `ready` | `user_action start` | | `ready` | | `Launch` |
 | `running` | `tool_used` | | `running` | | (yalnızca `last_event_at`) |
 | `running` | `permission_requested` | | `waiting` | `permission` | `Notify` |
 | `waiting` | `permission_resolved` | | `running` | | |
@@ -84,6 +85,19 @@ Tablo hali (testler bu tablodan yazılır):
 | herhangi | `session_ended` | durum `running` ya da `waiting` | `waiting` | `session_closed` | `Notify` |
 | herhangi | `user_action stop` | yuva tutan durum | `ready` | | `KillSession`, `Schedule` |
 | `done` | `user_action rerun` | | `running` | | `Launch` |
+
+| `blocked` | `session_started`, `user_action start` | kullanıcı bağımlılığı atladı | `running` / `ready` | - / `launching` | - / `Launch` |
+| `ready`, `queued` | `user_action start` | | `ready` | `launching` | `Launch` |
+| `ready`, `running` | `launch_failed` | `ready` için yalnızca `launching` | `ready` | `launch_failed` | `Schedule` |
+| `waiting` | `tool_used` | neden `permission` | `running` | | izin terminalde verildi |
+| `waiting` | `session_started` | neden `session_closed` | `running` | | |
+| `waiting` | `turn_completed` | neden `permission` | `waiting` | `turn_ended` | `Notify` |
+| `waiting` | `permission_requested` | | `waiting` | `permission` | `Notify` |
+| `waiting` | `permission_expired` | neden `permission` | `waiting` | `permission_terminal` | |
+| `waiting` | `done_reported` | | `running` satırıyla aynı | | |
+| `waiting` | `user_action runVerify` / `mark_done` | | `verifying` / `done` | | `review` satırıyla aynı |
+| `waiting` | `user_action restart` | neden `session_closed` | `running` | | `Launch` |
+| `review`, `failed` | `prompt_submitted` | kullanıcı terminalde devam etti | `running` | | |
 
 Tabloda olmayan (durum, olay) çiftleri durumu değiştirmez; olay yine de kaydedilir.
 
@@ -105,6 +119,7 @@ Zamanlayıcı her `Schedule` etkisinde ve her ayar değişikliğinde çalışır
 
 Kurallar:
 
+- `ready / launching` görev yuva tutar; oturum açılana kadar ikinci kez başlatılmaz.
 - `max_parallel` düşürüldüğünde çalışan oturumlar durdurulmaz; yalnızca yeni başlatma yapılmaz.
 - Duraklatma çalışan agent'ları durdurmaz; yalnızca yeni görev başlatmaz. Arayüzde bunu söyleyen bir satır olmalı.
 - Bir görev `failed` olduğunda ona bağlı görevler `blocked` kalır. Başka fazlar etkilenmez.

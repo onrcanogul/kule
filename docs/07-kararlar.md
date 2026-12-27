@@ -14,6 +14,10 @@ Bir karar değiştiğinde satırı silme; yeni satır ekle ve eskisine "geçersi
 | K-06 | 2026-12-27 | Uygulama yalnızca izlemez, planı paralel yürütür | Kullanıcı isteği |
 | K-07 | 2026-12-27 | Pano satırı = faz (iş kolu), sütun = faz içi sıra; agent kartta yazar | İşler `1a, 1b, 1c` diye sıralı veriliyor |
 | K-08 | 2026-12-27 | Teslim iki aşamalı: sürüm 1 izle + bildir, sürüm 2 başlat + yönet | İkinci aşama oturum yönetimi ve izin köprüsü gerektiriyor; birincisi tek başına işe yarar |
+| K-09 | 2026-12-27 | "sıra sende" her yerde en eski en üstte sıralanır; örnek veri de böyledir | İki tasarım görüntüsü birbirinden farklı sırada; `docs/01`, `docs/03` ve `docs/06` aynı kuralı söylüyor |
+| K-10 | 2026-12-27 | Snapshot cümle yerine tür + ayrıntı taşır | Arayüz metinlerinin tek yeri `tr.ts` |
+| K-11 | 2026-12-27 | Geçiş tablosuna eksik satırlar eklendi (terminalde verilen izin, `bitti say`, `yeniden başlat`, `launching`) | `docs/06` düğmeleri ve gerçek hook sırası bu geçişleri gerektiriyor |
+| K-12 | 2026-12-27 | En düşük macOS sürümü 13 | Go 1.27 daha eskisini desteklemiyor |
 
 ## Varsayılanlar (değiştirmek istersen kodlamadan önce söyle)
 

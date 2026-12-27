@@ -1,0 +1,111 @@
+// Mirrors internal/snapshot/types.go field by field. Change both, plus
+// testdata/snapshot.json, in the same commit.
+
+export const TASK_STATUSES = [
+  'blocked', 'ready', 'queued', 'running', 'waiting', 'verifying', 'review', 'failed', 'done',
+] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+export type AgentName = 'claude' | 'codex';
+
+export type ActionId =
+  | 'allow' | 'deny' | 'askInTerminal' | 'runVerify' | 'openDiff' | 'retry' | 'openLog'
+  | 'openTerminal' | 'restart' | 'stop' | 'startNow' | 'changeAgent' | 'markDone' | 'rerun';
+
+export type RunState = 'idle' | 'running' | 'paused';
+
+export interface PlanSnapshot {
+  project: Project;
+  projects: Project[];
+  problem?: Problem;
+  plan: PlanView;
+  phases: PhaseView[];
+  attention: string[];
+  agents: AgentView[];
+  unmatchedSessions: UnmatchedSession[];
+  collector: { online: boolean; port: number; error?: string };
+  environment: {
+    kulectlInPath: boolean;
+    tmux: boolean;
+    notifications: 'granted' | 'denied' | 'unknown';
+  };
+  generatedAt: string;
+}
+
+export interface Project {
+  name: string;
+  path: string;
+}
+
+export interface Problem {
+  kind: 'no_project' | 'project_missing' | 'plan_missing' | 'plan_invalid';
+  errors: { file: string; line: number; message: string }[];
+}
+
+export interface PlanView {
+  name: string;
+  runState: RunState;
+  maxParallel: number;
+  autoAdvance: boolean;
+  activeSessions: number;
+  doneCount: number;
+  totalCount: number;
+  startedAt?: string;
+  finishedAt?: string;
+  pendingCommands?: string[];
+}
+
+export interface PhaseView {
+  key: string;
+  name: string;
+  doneCount: number;
+  tasks: TaskView[];
+}
+
+export interface TaskView {
+  key: string;
+  title: string;
+  status: TaskStatus;
+  statusReason?: string;
+  since?: string;
+  agent: AgentName;
+  needs: string[];
+  waitingFor?: string;
+  mergeHint?: string[];
+  branch?: string;
+  verifyCmd?: string;
+  lastVerify?: { passed: boolean; summary: string; at: string };
+  lastEvent?: TaskEvent;
+  lastMessage?: string;
+  attention?: Attention;
+  stale: boolean;
+}
+
+export interface TaskEvent {
+  at: string;
+  kind: string;
+  summary: string;
+}
+
+export interface Attention {
+  kind: 'permission' | 'permission_terminal' | 'turn_ended' | 'session_closed' | 'review' | 'failed';
+  detail?: string;
+  primary: ActionId;
+  secondary: ActionId;
+  since: string;
+  expiresAt?: string;
+}
+
+export interface AgentView {
+  name: AgentName;
+  openSessions: number;
+  taskKeys: string[];
+  hook: 'missing' | 'waiting' | 'ok';
+}
+
+export interface UnmatchedSession {
+  id: number;
+  agent: AgentName;
+  cwd: string;
+  startedAt: string;
+}

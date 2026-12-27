@@ -95,6 +95,8 @@ CREATE TABLE plans (
   auto_advance  INTEGER NOT NULL DEFAULT 1,
   auto_verify   INTEGER NOT NULL DEFAULT 1,
   run_state     TEXT NOT NULL DEFAULT 'idle',  -- idle | running | paused
+  trusted_hash  TEXT NOT NULL DEFAULT '',   -- kullanıcının onayladığı verify komutlarının özeti
+  started_at    TEXT,
   created_at    TEXT NOT NULL
 );
 
@@ -115,6 +117,9 @@ CREATE TABLE tasks (
   worktree      TEXT,
   last_message  TEXT,
   last_event_at TEXT,
+  since         TEXT,                       -- şu anki duruma giriş anı
+  done_in_turn  INTEGER NOT NULL DEFAULT 0, -- bu turda done_reported geldi mi
+  removed       INTEGER NOT NULL DEFAULT 0, -- dosyadan silinmiş görev
   started_at    TEXT,
   finished_at   TEXT,
   UNIQUE (plan_id, key)
@@ -186,68 +191,114 @@ Notlar:
 Arka uç ile arayüz arasındaki tek veri şekli. Durum her değiştiğinde tamamı yeniden gönderilir; veri küçük olduğu için fark hesaplanmaz.
 
 ```ts
-export type TaskStatus =
-  | 'blocked' | 'ready' | 'queued' | 'running'
-  | 'waiting' | 'review' | 'verifying' | 'done' | 'failed';
+export const TASK_STATUSES = [
+  'blocked', 'ready', 'queued', 'running', 'waiting', 'verifying', 'review', 'failed', 'done',
+] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
 
 export type AgentName = 'claude' | 'codex';
 
+export type ActionId =
+  | 'allow' | 'deny' | 'askInTerminal' | 'runVerify' | 'openDiff' | 'retry' | 'openLog'
+  | 'openTerminal' | 'restart' | 'stop' | 'startNow' | 'changeAgent' | 'markDone' | 'rerun';
+
+export type RunState = 'idle' | 'running' | 'paused';
+
 export interface PlanSnapshot {
-  project: { name: string; path: string };
-  plan: {
-    name: string;
-    runState: 'idle' | 'running' | 'paused';
-    maxParallel: number;
-    autoAdvance: boolean;
-    activeSessions: number;        // yuva tutan oturum sayısı
-    doneCount: number;
-    totalCount: number;
-  };
+  project: Project;
+  projects: Project[];
+  problem?: Problem;
+  plan: PlanView;
   phases: PhaseView[];
-  attention: string[];             // "sıra sende" görev kimlikleri, en eski en üstte
+  attention: string[];
   agents: AgentView[];
-  collector: { online: boolean; port: number };
+  unmatchedSessions: UnmatchedSession[];
+  collector: { online: boolean; port: number; error?: string };
+  environment: {
+    kulectlInPath: boolean;
+    tmux: boolean;
+    notifications: 'granted' | 'denied' | 'unknown';
+  };
   generatedAt: string;
 }
 
+export interface Project {
+  name: string;
+  path: string;
+}
+
+export interface Problem {
+  kind: 'no_project' | 'project_missing' | 'plan_missing' | 'plan_invalid';
+  errors: { file: string; line: number; message: string }[];
+}
+
+export interface PlanView {
+  name: string;
+  runState: RunState;
+  maxParallel: number;
+  autoAdvance: boolean;
+  activeSessions: number;
+  doneCount: number;
+  totalCount: number;
+  startedAt?: string;
+  finishedAt?: string;
+  pendingCommands?: string[];
+}
+
 export interface PhaseView {
-  key: string;                     // "1"
+  key: string;
   name: string;
   doneCount: number;
-  tasks: TaskView[];               // position sırasıyla
+  tasks: TaskView[];
 }
 
 export interface TaskView {
-  key: string;                     // "1b"
+  key: string;
   title: string;
   status: TaskStatus;
   statusReason?: string;
+  since?: string;
   agent: AgentName;
   needs: string[];
-  waitingFor?: string;             // blocked ise: bitmesi beklenen ilk görev kimliği
+  waitingFor?: string;
+  mergeHint?: string[];
   branch?: string;
   verifyCmd?: string;
   lastVerify?: { passed: boolean; summary: string; at: string };
-  lastEvent?: { at: string; summary: string };
+  lastEvent?: TaskEvent;
   lastMessage?: string;
-  attention?: {                    // sıra sende ise
-    sentence: string;              // "claude code izin istiyor: docker compose up -d postgres"
-    primary: ActionId;
-    secondary: ActionId;
-    since: string;
-  };
+  attention?: Attention;
   stale: boolean;
+}
+
+export interface TaskEvent {
+  at: string;
+  kind: string;
+  summary: string;
+}
+
+export interface Attention {
+  kind: 'permission' | 'permission_terminal' | 'turn_ended' | 'session_closed' | 'review' | 'failed';
+  detail?: string;
+  primary: ActionId;
+  secondary: ActionId;
+  since: string;
+  expiresAt?: string;
 }
 
 export interface AgentView {
   name: AgentName;
   openSessions: number;
-  taskKeys: string[];              // bitmemiş ve başlamış görevler
+  taskKeys: string[];
+  hook: 'missing' | 'waiting' | 'ok';
 }
 
-export type ActionId =
-  | 'allow' | 'deny' | 'runVerify' | 'openDiff' | 'retry' | 'openLog'
-  | 'openTerminal' | 'stop' | 'startNow' | 'changeAgent' | 'markDone' | 'rerun';
+export interface UnmatchedSession {
+  id: number;
+  agent: AgentName;
+  cwd: string;
+  startedAt: string;
+}
 ```
 
 Go tarafında aynı alanlar `internal/snapshot` içinde `json` etiketleriyle tanımlanır. `testdata/snapshot.json`, `design/ana-pencere.png` içindeki örnek verinin (shop-api, 9 görev, 4 faz) bu tipteki karşılığıdır ve hem Go hem arayüz testlerinde kullanılır.
@@ -260,7 +311,14 @@ act(taskKey: string, action: ActionId): Promise<void>
 setMaxParallel(n: number): Promise<void>
 setAutoAdvance(on: boolean): Promise<void>
 setRunState(state: 'running' | 'paused'): Promise<void>
-getTaskEvents(taskKey: string, limit: number): Promise<{ at: string; summary: string }[]>
+getTaskEvents(taskKey: string, limit: number): Promise<TaskEvent[]>
+getTaskText(taskKey: string, kind: 'diff' | 'log'): Promise<string>   // salt okunur görüntüleyici
 ```
+
+Notlar:
+
+- `attention` cümle değil **tür + ayrıntı** taşır; cümleyi arayüz `i18n/tr.ts` içinden kurar. `lastEvent` de `kind` + kısa ayrıntı taşır.
+- `since`: görevin şu anki duruma girdiği an.
+- `problem` doluysa arayüz hata ekranı gösterir; hatalı kaydedilen plan çalışan görevleri silmez, `phases` son geçerli halinde kalır.
 
 Olay: `snapshot:changed` (yük: `PlanSnapshot`).

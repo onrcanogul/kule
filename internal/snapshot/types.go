@@ -1,0 +1,166 @@
+package snapshot
+
+import "kule/internal/state"
+
+// The types in this file mirror frontend/src/types/snapshot.ts field by field.
+// Change both, plus testdata/snapshot.json, in the same commit.
+
+type TaskStatus = state.Status
+
+type ActionID string
+
+const (
+	ActionAllow         ActionID = "allow"
+	ActionDeny          ActionID = "deny"
+	ActionAskInTerminal ActionID = "askInTerminal"
+	ActionRunVerify     ActionID = "runVerify"
+	ActionOpenDiff      ActionID = "openDiff"
+	ActionRetry         ActionID = "retry"
+	ActionOpenLog       ActionID = "openLog"
+	ActionOpenTerminal  ActionID = "openTerminal"
+	ActionRestart       ActionID = "restart"
+	ActionStop          ActionID = "stop"
+	ActionStartNow      ActionID = "startNow"
+	ActionChangeAgent   ActionID = "changeAgent"
+	ActionMarkDone      ActionID = "markDone"
+	ActionRerun         ActionID = "rerun"
+)
+
+type PlanSnapshot struct {
+	Project     Project            `json:"project"`
+	Projects    []Project          `json:"projects"`
+	Problem     *Problem           `json:"problem,omitempty"`
+	Plan        Plan               `json:"plan"`
+	Phases      []PhaseView        `json:"phases"`
+	Attention   []string           `json:"attention"`
+	Agents      []AgentView        `json:"agents"`
+	Unmatched   []UnmatchedSession `json:"unmatchedSessions"`
+	Collector   Collector          `json:"collector"`
+	Environment Environment        `json:"environment"`
+	GeneratedAt string             `json:"generatedAt"`
+}
+
+type Project struct {
+	Name string `json:"name"`
+	Path string `json:"path"`
+}
+
+// Problem explains why a plan cannot be shown or reloaded. Running tasks are
+// still listed when an edited plan file is broken.
+type Problem struct {
+	Kind   ProblemKind `json:"kind"`
+	Errors []PlanError `json:"errors"`
+}
+
+type ProblemKind string
+
+const (
+	ProblemNoProject      ProblemKind = "no_project"
+	ProblemProjectMissing ProblemKind = "project_missing"
+	ProblemPlanMissing    ProblemKind = "plan_missing"
+	ProblemPlanInvalid    ProblemKind = "plan_invalid"
+)
+
+type PlanError struct {
+	File    string `json:"file"`
+	Line    int    `json:"line"`
+	Message string `json:"message"`
+}
+
+type Plan struct {
+	Name           string `json:"name"`
+	RunState       string `json:"runState"`
+	MaxParallel    int    `json:"maxParallel"`
+	AutoAdvance    bool   `json:"autoAdvance"`
+	ActiveSessions int    `json:"activeSessions"`
+	DoneCount      int    `json:"doneCount"`
+	TotalCount     int    `json:"totalCount"`
+	StartedAt      string `json:"startedAt,omitempty"`
+	FinishedAt     string `json:"finishedAt,omitempty"`
+	// PendingCommands lists verify commands the user has not approved yet.
+	PendingCommands []string `json:"pendingCommands,omitempty"`
+}
+
+type PhaseView struct {
+	Key       string     `json:"key"`
+	Name      string     `json:"name"`
+	DoneCount int        `json:"doneCount"`
+	Tasks     []TaskView `json:"tasks"`
+}
+
+type TaskView struct {
+	Key          string        `json:"key"`
+	Title        string        `json:"title"`
+	Status       TaskStatus    `json:"status"`
+	StatusReason string        `json:"statusReason,omitempty"`
+	Since        string        `json:"since,omitempty"`
+	Agent        string        `json:"agent"`
+	Needs        []string      `json:"needs"`
+	WaitingFor   string        `json:"waitingFor,omitempty"`
+	MergeHint    []string      `json:"mergeHint,omitempty"`
+	Branch       string        `json:"branch,omitempty"`
+	VerifyCmd    string        `json:"verifyCmd,omitempty"`
+	LastVerify   *VerifyResult `json:"lastVerify,omitempty"`
+	LastEvent    *TaskEvent    `json:"lastEvent,omitempty"`
+	LastMessage  string        `json:"lastMessage,omitempty"`
+	Attention    *Attention    `json:"attention,omitempty"`
+	Stale        bool          `json:"stale"`
+}
+
+type VerifyResult struct {
+	Passed  bool   `json:"passed"`
+	Summary string `json:"summary"`
+	At      string `json:"at"`
+}
+
+type TaskEvent struct {
+	At      string `json:"at"`
+	Kind    string `json:"kind"`
+	Summary string `json:"summary"`
+}
+
+type AttentionKind string
+
+const (
+	AttentionPermission         AttentionKind = "permission"
+	AttentionPermissionTerminal AttentionKind = "permission_terminal"
+	AttentionTurnEnded          AttentionKind = "turn_ended"
+	AttentionSessionClosed      AttentionKind = "session_closed"
+	AttentionReview             AttentionKind = "review"
+	AttentionFailed             AttentionKind = "failed"
+)
+
+type Attention struct {
+	Kind      AttentionKind `json:"kind"`
+	Detail    string        `json:"detail,omitempty"`
+	Primary   ActionID      `json:"primary"`
+	Secondary ActionID      `json:"secondary"`
+	Since     string        `json:"since"`
+	ExpiresAt string        `json:"expiresAt,omitempty"`
+}
+
+type AgentView struct {
+	Name         string   `json:"name"`
+	OpenSessions int      `json:"openSessions"`
+	TaskKeys     []string `json:"taskKeys"`
+	Hook         string   `json:"hook"` // missing | waiting | ok
+}
+
+type UnmatchedSession struct {
+	ID        int64  `json:"id"`
+	Agent     string `json:"agent"`
+	Cwd       string `json:"cwd"`
+	StartedAt string `json:"startedAt"`
+}
+
+type Collector struct {
+	Online bool   `json:"online"`
+	Port   int    `json:"port"`
+	Error  string `json:"error,omitempty"`
+}
+
+type Environment struct {
+	KulectlInPath bool   `json:"kulectlInPath"`
+	Tmux          bool   `json:"tmux"`
+	Notifications string `json:"notifications"` // granted | denied | unknown
+}

@@ -25,7 +25,7 @@ Amaç: derlenen boş bir uygulama ve herkesin üzerine yazacağı ortak tipler.
 - **Not:** Wails v3.2.0. Go 1.27 yüzünden en düşük macOS 13. Çıplak `go build ./...` Wails'in kendi `-mmacosx-version-min=10.13` bayrağı yüzünden bağlayıcı uyarısı basar; `task` komutları `CGO_LDFLAGS` ile bunu susturur. JetBrains Mono v2.304.
 
 ### 0b · Ortak sözleşme ve örnek veri
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 0a
 - **Dal:** `task/0b-contract`
 - **Oku:** `docs/03-veri-modeli.md` (bölüm 3), `docs/04-durum-makinesi.md` (durumlar), `design/README.md`, `design/kaynak/ana-pencere.dc.html` (sondaki script bloğu)
@@ -39,4 +39,4 @@ Amaç: derlenen boş bir uygulama ve herkesin üzerine yazacağı ortak tipler.
   - Go ve TypeScript tiplerinde alan adları birebir aynı.
   - Örnek veri ekran görüntüsündeki her metni üretmeye yeter: sıra sende cümleleri, düğme eylemleri, "1b bitince başlar" bilgisi.
 - **Doğrula:** `go test ./internal/snapshot/... && (cd frontend && npm test -- --run snapshot)`
-- **Not:**
+- **Not:** Sözleşmeye sonraki görevlerin ihtiyaç duyduğu alanlar şimdiden eklendi (`problem`, `projects`, `unmatchedSessions`, `environment`, `attention.kind`); bkz. K-09, K-10.
