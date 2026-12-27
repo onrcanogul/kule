@@ -100,3 +100,7 @@ export function Segments({ done }: { done: boolean[] }) {
 export function Dot({ color, children }: { color: string; children: ReactNode }) {
   return <span className="with-dot" style={{ color }}><span className="dot" aria-hidden="true" />{children}</span>;
 }
+
+export function Field({ name, children }: { name: string; children: ReactNode }) {
+  return <><dt className="dim">{name}</dt><dd>{children}</dd></>;
+}

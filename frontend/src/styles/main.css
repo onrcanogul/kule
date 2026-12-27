@@ -40,6 +40,7 @@
 .attention-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 8px; border-radius: var(--r-row); }
 .attention-row[data-selected='true'], .agent-task[data-selected='true'] { background: var(--surface-sel); }
 .attention-text { flex: 1 1 320px; min-width: 0; display: grid; grid-template-columns: 12px minmax(26px, auto) minmax(0, 1fr); align-items: center; column-gap: 10px; min-height: 48px; padding: 0; background: none; border: 0; border-radius: var(--r-row); text-align: left; }
+.attention-text[data-kind='session'] { grid-template-columns: 12px minmax(0, 1fr); }
 
 /* board */
 .board-scroll { overflow-x: auto; }
@@ -63,12 +64,13 @@
 .card-head { display: flex; align-items: center; gap: 8px; width: 100%; }
 .card-status { margin-left: auto; }
 
+.session-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: start; margin-top: 12px; padding: 14px 8px 6px; border-top: 1px solid var(--border); }
+.session-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 14px; padding-left: 14px; }
+
 /* agents */
 .agent { padding: 2px 0; }
 .agent-head { display: flex; justify-content: space-between; padding: 2px 8px; }
 .agent-task { display: grid; grid-template-columns: 12px minmax(26px, auto) minmax(0, 1fr) auto; align-items: center; column-gap: 10px; width: 100%; min-height: 36px; padding: 0 8px; background: transparent; border: 0; border-radius: var(--r-row); text-align: left; }
-.other { display: grid; grid-template-columns: 12px minmax(0, 1fr); align-items: center; column-gap: 10px; padding: 4px 0 4px 8px; }
-.other-line { grid-column: 2; display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 28px; }
 
 /* detail */
 .detail { flex: 1; padding: 0 18px 18px; display: flex; flex-direction: column; gap: 16px; }
@@ -85,6 +87,8 @@
 .block { display: flex; flex-direction: column; gap: 6px; }
 .command { padding: 10px 14px; background: var(--surface); border-radius: var(--r-ctl); white-space: pre-wrap; overflow-wrap: anywhere; }
 .message { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 16em; overflow-y: auto; }
+.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.steps > li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: baseline; column-gap: 10px; }
 .detail-actions { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
 .detail-extra { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 -2px -8px; }
 .detail-extra .btn { padding: 0 14px; }

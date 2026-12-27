@@ -33,6 +33,11 @@ export function createFakeBackend(initial: PlanSnapshot, log: (...args: unknown[
     removeProject: note('removeProject'),
     bindSession: note('bindSession'),
     unbindSession: note('unbindSession'),
+    getSessionDetail: async () => ({
+      branch: 'main', activity: 'Bash: testleri çalıştır', prompt: 'testleri de ekle', reply: 'ödeme akışını düzelttim, şimdi testleri yazıyorum.',
+      steps: [{ text: 'akışı incele', status: 'done' }, { text: 'testleri yaz', status: 'active' }, { text: 'hepsini çalıştır', status: 'pending' }],
+    }),
+    openSession: note('openSession'),
     installHooks: async (agent) => { log('installHooks', agent); return { path: `~/.${agent}/hooks.json`, backup: `~/.${agent}/hooks.json.kule-yedek-1`, changed: true }; },
     uninstallHooks: async (agent) => { log('uninstallHooks', agent); return { path: `~/.${agent}/hooks.json`, changed: true }; },
     linkKulectl: async () => { log('linkKulectl'); return { path: '~/.local/bin/kulectl', onPath: false }; },

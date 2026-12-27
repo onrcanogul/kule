@@ -5,7 +5,7 @@ import type { Backend } from '../backend';
 import { t } from '../i18n/tr';
 import { createFakeBackend } from '../backend.fake';
 import { createStore } from '../store';
-import type { ActionId, PlanSnapshot, TaskStatus, TaskView } from '../types/snapshot';
+import type { ActionId, PlanSnapshot, TaskStatus, TaskView, UnmatchedSession } from '../types/snapshot';
 import { MainWindow } from './MainWindow';
 import { base, samples } from './samples';
 
@@ -414,40 +414,58 @@ test('connecting claude code without a project asks for the project first', asyn
   expect((step.getByText(t('setup.connect')) as HTMLButtonElement).disabled).toBe(false);
 });
 
-test('sessions outside the plan show their name and what they are doing', async () => {
+const session = (id: number, patch: Partial<UnmatchedSession> = {}): UnmatchedSession => ({
+  id, agent: 'claude', title: `oturum ${id}`, cwd: '/x/shop-api', status: 'idle', stale: false, startedAt: base.generatedAt, lastEventAt: base.generatedAt, ...patch,
+});
+const cards = () => [...document.querySelectorAll<HTMLElement>('.session-cards .card')];
+
+test('sessions stand on the board and open their details', async () => {
+  const openSession = vi.fn(async () => {});
   const bindSession = vi.fn(async () => {});
+  const act = vi.fn(async () => {});
+  const { user } = await open({ ...base, unmatchedSessions: [session(1, { title: '7K entegrasyonu', status: 'running' }), session(2, { title: undefined })] }, { openSession, bindSession, act });
+  expect(cards().map((c) => c.children[1].textContent)).toEqual(['7K entegrasyonu', 'claude code · shop-api']);
+  expect(within(cards()[0]).getByText(t('status.running'))).toBeTruthy();
+  expect(within(cards()[1]).getByText(t('status.idle'))).toBeTruthy();
+
+  await user.click(cards()[0]);
+  const pane = screen.getByRole('region', { name: t('session.label') });
+  expect(await within(pane).findByText('testleri yaz')).toBeTruthy();
+  expect(within(pane).getByText('testleri de ekle')).toBeTruthy();
+  expect(screen.queryByRole('region', { name: t('detail.label') })).toBeNull();
+  await user.keyboard('t{Enter}'); // must not reach the task behind the session
+  expect(act).not.toHaveBeenCalled();
+  expect(openSession).toHaveBeenCalledWith(1);
+  await user.click(within(pane).getByRole('button', { name: /görevine bağla/ }));
+  expect(bindSession).toHaveBeenCalledWith(1, expect.any(String));
+
+  await user.click(document.querySelector<HTMLElement>('[data-card="1a"]')!);
+  expect(screen.getByRole('region', { name: t('detail.label') })).toBeTruthy();
+});
+
+test('a bound session can be taken back', async () => {
   const unbindSession = vi.fn(async () => {});
-  const at = base.generatedAt;
-  const one = { id: 1, agent: 'claude' as const, cwd: '/x/shop-api', stale: false, startedAt: at, lastEventAt: at };
-  const { user } = await open({
-    ...base,
-    unmatchedSessions: [
-      { ...one, title: '7K entegrasyonu', status: 'running' },
-      { ...one, id: 2, title: '8B hazırlığı', status: 'waiting', statusReason: 'permission_terminal' },
-      { ...one, id: 3, taskKey: '1b', status: 'idle' },
-    ],
-  }, { bindSession, unbindSession });
-  const rows = [...document.querySelectorAll<HTMLElement>('.other')];
-  expect(rows.map((r) => r.querySelector('.cut')!.textContent)).toEqual(['7K entegrasyonu', '8B hazırlığı', 'claude code · shop-api']);
-  expect(within(rows[0]).getByText(t('status.running'))).toBeTruthy();
-  expect(within(rows[1]).getByText(t('status.permission'))).toBeTruthy();
-  expect(within(rows[2]).getByText(t('status.idle'))).toBeTruthy();
-  await user.click(within(rows[1]).getByRole('button'));
-  expect(bindSession).toHaveBeenCalledWith(2, expect.any(String));
-  await user.click(within(rows[2]).getByRole('button', { name: /1b görevinden ayır/ }));
+  const { user } = await open({ ...base, unmatchedSessions: [session(3, { taskKey: '1b' })] }, { unbindSession });
+  await user.click(cards()[0]);
+  await user.click(screen.getByRole('button', { name: t('session.unbind', { key: '1b' }) }));
   expect(unbindSession).toHaveBeenCalledWith(3);
 });
 
-test('a long list of sessions is cut and can be opened', async () => {
-  const at = base.generatedAt;
-  const { user } = await open({
-    ...base,
-    unmatchedSessions: Array.from({ length: 9 }, (_, id) => ({ id, agent: 'claude' as const, title: `oturum ${id}`, cwd: '/x', status: 'idle' as const, stale: false, startedAt: at, lastEventAt: at })),
-  });
-  const rows = () => document.querySelectorAll('.other').length;
-  expect(rows()).toBe(6);
-  await user.click(screen.getByRole('button', { name: t('agents.all', { n: 9 }) }));
-  expect(rows()).toBe(9);
-  await user.click(screen.getByRole('button', { name: t('agents.fewer') }));
-  expect(rows()).toBe(6);
+test('a session that asks for permission is among what waits for the user', async () => {
+  const openSession = vi.fn(async () => {});
+  const { user } = await open({ ...base, attention: [], unmatchedSessions: [session(4, { status: 'waiting', statusReason: 'permission_terminal' })] }, { openSession });
+  expect(screen.queryByText(t('attention.empty'))).toBeNull();
+  await user.click(screen.getByRole('button', { name: t('session.open') }));
+  expect(openSession).toHaveBeenCalledWith(4);
+});
+
+test('a long list of sessions is cut, and search looks at all of it', async () => {
+  const { user } = await open({ ...base, unmatchedSessions: Array.from({ length: 9 }, (_, id) => session(id)) });
+  expect(cards().length).toBe(6);
+  await user.click(screen.getByRole('button', { name: t('session.all', { n: 9 }) }));
+  expect(cards().length).toBe(9);
+  await user.click(screen.getByRole('button', { name: t('session.fewer') }));
+  expect(cards().length).toBe(6);
+  await user.type(screen.getByRole('textbox'), 'oturum 8');
+  expect(cards().filter((c) => c.dataset.faded === 'false').length).toBe(1);
 });

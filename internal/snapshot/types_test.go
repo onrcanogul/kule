@@ -53,6 +53,7 @@ func TestTypeScriptFieldsMatch(t *testing.T) {
 		"PlanSnapshot": PlanSnapshot{}, "Project": Project{}, "Problem": Problem{},
 		"PlanView": Plan{}, "PhaseView": PhaseView{}, "TaskView": TaskView{}, "TaskEvent": TaskEvent{},
 		"Attention": Attention{}, "AgentView": AgentView{}, "UnmatchedSession": UnmatchedSession{},
+		"SessionDetail": state.SessionDetail{}, "SessionStep": state.Step{},
 	}
 	field := regexp.MustCompile(`(?m)^  (\w+)(\??):`)
 	for name, v := range pairs {

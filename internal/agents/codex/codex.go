@@ -21,6 +21,13 @@ func (Adapter) Listing(string, func(...string) (string, error)) ([]state.Listed,
 	return nil, nil
 }
 
+// Detail is empty and Link too: Codex sessions are only known by their hooks.
+func (Adapter) Detail(string, string) (state.SessionDetail, error) {
+	return state.SessionDetail{Steps: []state.Step{}}, nil
+}
+
+func (Adapter) Link(string, string) string { return "" }
+
 // Normalize translates one hook payload.
 func (Adapter) Normalize(raw []byte) (state.Event, error) {
 	p, err := hookjson.Decode(raw)

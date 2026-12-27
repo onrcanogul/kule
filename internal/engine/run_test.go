@@ -29,7 +29,8 @@ type fakeRunner struct {
 	block    chan struct{} // when set, checks and launches wait for it or for ctx
 	checkDir string
 	asideErr error
-	prints   string // by any program
+	prints   string   // by any program
+	printed  []string // the programs asked to
 }
 
 func (r *fakeRunner) note(call string, j runner.Job) {
@@ -350,9 +351,10 @@ func TestTasksStartFromTheBaseOfThePlan(t *testing.T) {
 	}
 }
 
-func (r *fakeRunner) Output(context.Context, ...string) (string, error) {
+func (r *fakeRunner) Output(_ context.Context, args ...string) (string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.printed = append(r.printed, strings.Join(args, " "))
 	if r.prints == "" {
 		return "", errors.New("not installed")
 	}

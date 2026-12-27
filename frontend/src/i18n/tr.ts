@@ -72,6 +72,7 @@ export const tr = {
   'attention.more': 'isteğin devamı var, izin vermeden önce kaydırıp oku',
   'attention.no_signal': '{agent} açıldı ama haber vermedi. terminalde bir soru bekliyor olabilir',
   'attention.session_closed': '{agent} oturumu kapandı',
+  'attention.session': '{agent} izin istiyor. cevabı kendi penceresinde verilir',
   'attention.review': '{agent} işi bitirdi, kontrol etmeni bekliyor',
   'attention.failed': '{agent} bitirdi ama {detail}',
   'attention.failedPlain': 'kontrol kaldı',
@@ -88,16 +89,26 @@ export const tr = {
   'card.stopped': 'durduruldu',
   'card.launchFailed': 'başlatılamadı',
 
+  // sessions opened outside kule
+  'session.row': 'claude oturumları',
+  'session.count': '{running}/{n} çalışıyor',
+  'session.all': 'hepsini göster ({n})',
+  'session.fewer': 'daha az göster',
+  'session.untitled': '{agent} · {folder}',
+  'session.label': 'seçili oturum',
+  'session.pane': '{agent} oturumu',
+  'session.folder': 'klasör',
+  'session.task': 'görev',
+  'session.steps': 'görev listesi · {done}/{n}',
+  'session.prompt': 'senin son mesajın',
+  'session.reply': '{agent}: son mesaj',
+  'session.open': "claude'da aç",
+  'session.bind': '{key} görevine bağla',
+  'session.unbind': '{key} görevinden ayır',
+
   // agents pane
   'agents.title': "agent'lar",
   'agents.open': '{n} açık oturum',
-  'agents.others': 'plan dışı oturumlar',
-  'agents.all': 'hepsini göster ({n})',
-  'agents.fewer': 'daha az göster',
-  'agents.untitled': '{agent} · {folder}',
-  'agents.bindTo': '{key} görevine bağla',
-  'agents.boundTo': '{key} görevine bağlı',
-  'agents.unbind': '{key} görevinden ayır',
 
   // task detail
   'detail.label': 'seçili görev',

@@ -133,3 +133,19 @@ export interface UnmatchedSession {
   startedAt: string;
   lastEventAt: string;
 }
+
+// SessionDetail is read on demand for the session the user looks at.
+export interface SessionDetail {
+  branch?: string;
+  prompt?: string;
+  promptAt?: string;
+  reply?: string;
+  replyAt?: string;
+  activity?: string;
+  steps: SessionStep[];
+}
+
+export interface SessionStep {
+  text: string;
+  status: 'done' | 'active' | 'pending';
+}

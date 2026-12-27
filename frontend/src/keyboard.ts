@@ -1,7 +1,10 @@
 import { useEffect, type RefObject } from 'react';
-import type { Store } from './store';
+import { sessionKey } from './lib/sessions';
+import type { Store, UiState } from './store';
 
 const CHORD_MS = 1000;
+
+const selection = (s: UiState) => (s.session === undefined ? s.selected : sessionKey(s.session));
 
 // useKeyboard wires the shortcut table in docs/06-arayuz.md.
 export function useKeyboard(store: Store, search: RefObject<HTMLInputElement | null>) {
@@ -31,7 +34,7 @@ export function useKeyboard(store: Store, search: RefObject<HTMLInputElement | n
       // only select the task that is already selected.
       if (e.key === 'Enter' || e.key === ' ') {
         const control = target.closest<HTMLElement>('button, a');
-        if (control && control.dataset.select !== store.getState().selected) return;
+        if (control && control.dataset.select !== selection(store.getState())) return;
       }
 
       const chord = e.timeStamp - chordAt < CHORD_MS;

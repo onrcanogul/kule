@@ -442,3 +442,30 @@ func TestSessionsFollowTheAgentsOwnList(t *testing.T) {
 		t.Errorf("gone from the list: %+v", got)
 	}
 }
+
+func TestOpenSessionLeadsToTheAgentsApp(t *testing.T) {
+	f, c, _ := quiet(t, testPlan)
+	body := sample(t, "claude/session_start", map[string]any{"session_id": "s1", "cwd": f.repo})
+	if err := f.HandleEvent(collector.Incoming{RawID: 1, Agent: "claude", At: c.now, Body: body}); err != nil {
+		t.Fatal(err)
+	}
+	id := f.snap().Unmatched[0].ID
+	if d, err := f.SessionDetail(id); err != nil || d.Steps == nil {
+		t.Errorf("%v %+v", err, d)
+	}
+	if err := f.OpenSession(id); !errors.Is(err, errNoLink) {
+		t.Errorf("a session in a terminal: %v", err)
+	}
+	dir := filepath.Join(f.opts.Home, "Library/Application Support/Claude/claude-code-sessions/a/b")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, "local_1.json"), `{"cliSessionId":"s1"}`)
+	f.run.prints = " "
+	if err := f.OpenSession(id); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(f.run.printed, ","); !strings.Contains(got, "/usr/bin/open claude://claude.ai/epitaxy/local_1") {
+		t.Error(got)
+	}
+}

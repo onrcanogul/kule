@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,7 +19,7 @@ import (
 // cannot be read there is left out.
 func (Adapter) Listing(home string, run func(args ...string) (string, error)) ([]state.Listed, error) {
 	list := map[string]state.Listed{}
-	for _, r := range desktop.read(filepath.Join(home, "Library/Application Support/Claude/claude-code-sessions")) {
+	for _, r := range desktop.read(recordsDir(home)) {
 		if old, ok := list[r.AgentSession]; !ok || r.At.After(old.At) {
 			list[r.AgentSession] = r
 		}
@@ -64,6 +65,10 @@ func (Adapter) Listing(home string, run func(args ...string) (string, error)) ([
 		all = append(all, x)
 	}
 	return all, err
+}
+
+func recordsDir(home string) string {
+	return filepath.Join(home, "Library/Application Support/Claude/claude-code-sessions")
 }
 
 // records remembers parsed files: there are hundreds, and few ever change.
@@ -126,5 +131,5 @@ func readRecord(path string) (state.Listed, error) {
 	if err := json.Unmarshal(raw, &d); err != nil {
 		return state.Listed{}, err
 	}
-	return state.Listed{AgentSession: d.ID, Title: state.OneLine(d.Title, 200), Cwd: d.Cwd, Archived: d.Archived, At: time.UnixMilli(d.At)}, nil
+	return state.Listed{AgentSession: d.ID, Title: state.OneLine(d.Title, 200), Cwd: d.Cwd, Archived: d.Archived, Host: strings.TrimSuffix(filepath.Base(path), ".json"), At: time.UnixMilli(d.At)}, nil
 }

@@ -19,6 +19,10 @@ type Adapter interface {
 	// Listing returns the sessions the agent itself knows of. run calls a
 	// program found on the user's PATH. With an error the list may be partial.
 	Listing(home string, run func(args ...string) (string, error)) ([]state.Listed, error)
+	// Detail reads what the agent recorded about one of its sessions.
+	Detail(home, id string) (state.SessionDetail, error)
+	// Link is an address that opens a session in the agent's own app, or empty.
+	Link(home, id string) string
 	// CanDecide reports whether allow or deny fully answers the request.
 	CanDecide(ev state.Event) bool
 	// PermissionResponse is the hook output that carries a decision.

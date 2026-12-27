@@ -498,6 +498,12 @@ func (s *Store) FindSession(agent, agentSession string) (Session, error) {
 		agent, agentSession), &x))
 }
 
+// Session returns one session.
+func (s *Store) Session(id int64) (Session, error) {
+	var x Session
+	return x, one(scanSession(s.db.QueryRow(`SELECT `+sessionColumns+` FROM sessions WHERE id = ?`, id), &x))
+}
+
 // SaveSession inserts a session or updates the task, directory and tmux name
 // of a known one. An event for an ended session reopens it.
 func (s *Store) SaveSession(x Session) (Session, error) {

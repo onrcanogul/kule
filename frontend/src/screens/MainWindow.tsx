@@ -7,6 +7,7 @@ import { PlanPane } from '../components/PlanPane';
 import { ProblemPane } from '../components/ProblemPane';
 import { ProgressPane } from '../components/ProgressPane';
 import { ProjectMenu } from '../components/ProjectMenu';
+import { SessionDetailPane } from '../components/SessionDetailPane';
 import { SetupPane } from '../components/SetupPane';
 import { StatusBar } from '../components/StatusBar';
 import { Strips } from '../components/Strips';
@@ -15,6 +16,7 @@ import { TopBar } from '../components/TopBar';
 import { TrustPane } from '../components/TrustPane';
 import { ViewerPane } from '../components/ViewerPane';
 import { useKeyboard } from '../keyboard';
+import { findSession, sessionKey } from '../lib/sessions';
 import { selectedTask, useNow, useStore, type Store } from '../store';
 
 export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date }) {
@@ -27,14 +29,16 @@ export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date 
   useEffect(() => {
     // The first selection is kule's own; the window should open at its top.
     const first = shown.current === undefined;
-    shown.current = ui.selected;
-    if (!first) document.querySelector(`[data-card="${CSS.escape(ui.selected ?? '')}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [ui.selected]);
+    const card = ui.session === undefined ? ui.selected : sessionKey(ui.session);
+    shown.current = card;
+    if (!first) document.querySelector(`[data-card="${CSS.escape(card ?? '')}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [ui.selected, ui.session]);
 
   if (!snapshot) return <main className="window" aria-busy="true" />;
   const { problem } = snapshot;
   const task = selectedTask(ui);
-  const common = { snapshot, store, ui, now };
+  const session = findSession(snapshot, ui.session);
+  const common = { snapshot, store, ui: session ? { ...ui, selected: undefined } : ui, now };
   const hasPlan = snapshot.phases.length > 0;
   return (
     <div className="window">
@@ -60,7 +64,7 @@ export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date 
             {ui.viewer ? <ViewerPane viewer={ui.viewer} onClose={store.closeViewer} /> : (
               <>
                 <AgentsPane {...common} />
-                {task && <TaskDetailPane {...common} task={task} />}
+                {session ? <SessionDetailPane key={session.id} session={session} task={ui.selected} store={store} now={now} /> : task && <TaskDetailPane {...common} task={task} />}
               </>
             )}
           </div>

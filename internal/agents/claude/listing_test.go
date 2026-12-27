@@ -49,9 +49,9 @@ func TestListing(t *testing.T) {
 			}
 		}
 	}
-	rest := state.Listed{Title: "Ses", Cwd: "/p", Status: state.Idle, At: time.UnixMilli(1000)}
-	busy := state.Listed{Title: "UI", Cwd: "/p", Status: state.Running, At: time.UnixMilli(2000)}
-	old := state.Listed{Title: "Eski", Cwd: "/p", Status: state.Idle, At: time.UnixMilli(1), Archived: true}
+	rest := state.Listed{Title: "Ses", Cwd: "/p", Status: state.Idle, Host: "local_1", At: time.UnixMilli(1000)}
+	busy := state.Listed{Title: "UI", Cwd: "/p", Status: state.Running, Host: "local_2", At: time.UnixMilli(2000)}
+	old := state.Listed{Title: "Eski", Cwd: "/p", Status: state.Idle, At: time.UnixMilli(1), Archived: true, Host: "local_3"}
 	term := state.Listed{Title: "Terminal", Cwd: "/q", Status: state.Waiting, Reason: state.ReasonPermissionTerminal, At: time.UnixMilli(3000)}
 	check(map[string]state.Listed{"rest": rest, "busy": busy, "old": old, "term": term})
 

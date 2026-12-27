@@ -5,6 +5,7 @@ import (
 
 	"kule/internal/engine"
 	"kule/internal/snapshot"
+	"kule/internal/state"
 )
 
 // Service is the interface offered to the frontend. Every exported method is
@@ -59,6 +60,12 @@ func (s *Service) Progress(choice string) error { return s.engine.Progress(choic
 func (s *Service) BindSession(id int64, taskKey string) error {
 	return s.engine.BindSession(id, taskKey)
 }
+
+func (s *Service) GetSessionDetail(id int64) (state.SessionDetail, error) {
+	return s.engine.SessionDetail(id)
+}
+
+func (s *Service) OpenSession(id int64) error { return s.engine.OpenSession(id) }
 
 func (s *Service) UnbindSession(id int64) error {
 	return s.engine.UnbindSession(id)

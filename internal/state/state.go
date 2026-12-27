@@ -269,6 +269,31 @@ type Listed struct {
 	Reason       string
 	At           time.Time // last activity
 	Archived     bool
+	Host         string // its name in the agent's desktop app, if it is there
+}
+
+// Step statuses of an agent's own task list.
+const (
+	StepDone    = "done"
+	StepActive  = "active"
+	StepPending = "pending"
+)
+
+// Step is one line of the task list an agent keeps while it works.
+type Step struct {
+	Text   string `json:"text"`
+	Status string `json:"status"`
+}
+
+// SessionDetail is what a session's own record tells about it.
+type SessionDetail struct {
+	Branch   string `json:"branch,omitempty"`
+	Prompt   string `json:"prompt,omitempty"` // the user's last message
+	PromptAt string `json:"promptAt,omitempty"`
+	Reply    string `json:"reply,omitempty"` // the agent's last message
+	ReplyAt  string `json:"replyAt,omitempty"`
+	Activity string `json:"activity,omitempty"` // the last tool it used
+	Steps    []Step `json:"steps"`
 }
 
 // Watch follows a session that belongs to no task. There is nothing to finish

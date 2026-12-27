@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { t } from '../i18n/tr';
 import { agentLabel, look, statusLabel } from '../lib/status';
 import { actionsFor, eventText, phaseOf } from '../lib/tasks';
@@ -7,7 +6,7 @@ import { clock } from '../lib/time';
 import type { Store, UiState } from '../store';
 import type { PlanSnapshot, TaskView } from '../types/snapshot';
 import { ActionButton } from './ActionButton';
-import { Button, Marker, Pane } from './primitives';
+import { Button, Field, Marker, Pane } from './primitives';
 
 export function TaskDetailPane({ snapshot, task, store, ui, now }: {
   snapshot: PlanSnapshot;
@@ -79,8 +78,4 @@ export function TaskDetailPane({ snapshot, task, store, ui, now }: {
       </div>
     </Pane>
   );
-}
-
-function Field({ name, children }: { name: string; children: ReactNode }) {
-  return <><dt className="dim">{name}</dt><dd>{children}</dd></>;
 }

@@ -4,6 +4,7 @@ import { cardMeta, matches } from '../lib/tasks';
 import type { Store, UiState } from '../store';
 import type { PhaseView, PlanSnapshot, TaskView } from '../types/snapshot';
 import { Marker, Pane, Segments, StatusText } from './primitives';
+import { SessionRow } from './SessionRow';
 
 const MIN_COLUMNS = 3;
 
@@ -26,6 +27,7 @@ export function BoardPane({ snapshot, store, ui, now }: { snapshot: PlanSnapshot
         </div>
       </div>
       <p className="pane-note">{t('board.note')}</p>
+      {snapshot.unmatchedSessions.length > 0 && <SessionRow sessions={snapshot.unmatchedSessions} store={store} ui={ui} now={now} />}
     </Pane>
   );
 }

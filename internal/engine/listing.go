@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"slices"
 	"time"
@@ -67,4 +68,33 @@ func (e *Engine) syncListing(agent string) error {
 		return err
 	}
 	return listErr
+}
+
+var errNoLink = errors.New("bu oturum claude uygulamasında yok")
+
+// SessionDetail returns what the agent recorded about a session.
+func (e *Engine) SessionDetail(id int64) (state.SessionDetail, error) {
+	x, err := e.store.Session(id)
+	if err != nil {
+		return state.SessionDetail{}, err
+	}
+	return agents.All[x.Agent].Detail(e.opts.Home, x.AgentSession)
+}
+
+// OpenSession shows a session in the agent's own app.
+func (e *Engine) OpenSession(id int64) error {
+	x, err := e.store.Session(id)
+	if err != nil {
+		return err
+	}
+	link := agents.All[x.Agent].Link(e.opts.Home, x.AgentSession)
+	if link == "" {
+		return errNoLink
+	}
+	r, err := e.runner()
+	if err != nil {
+		return err
+	}
+	_, err = r.Output(e.ctx, "/usr/bin/open", link)
+	return err
 }

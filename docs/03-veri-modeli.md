@@ -345,6 +345,22 @@ export interface UnmatchedSession {
   startedAt: string;
   lastEventAt: string;
 }
+
+// SessionDetail is read on demand for the session the user looks at.
+export interface SessionDetail {
+  branch?: string;
+  prompt?: string;
+  promptAt?: string;
+  reply?: string;
+  replyAt?: string;
+  activity?: string;
+  steps: SessionStep[];
+}
+
+export interface SessionStep {
+  text: string;
+  status: 'done' | 'active' | 'pending';
+}
 ```
 
 Go tarafında aynı alanlar `internal/snapshot` içinde `json` etiketleriyle tanımlanır. `testdata/snapshot.json`, `design/ana-pencere.png` içindeki örnek verinin (shop-api, 9 görev, 4 faz) bu tipteki karşılığıdır ve hem Go hem arayüz testlerinde kullanılır.

@@ -175,6 +175,8 @@ Panelin altında açıklama (`--dim`): `satırlar aynı anda ilerler. satırın 
 
 Faz 3'ten uzun planlar: sütunlar 220px'in altına inmez, panel yatay kayar.
 
+**Claude oturumları.** Kule'nin açmadığı oturumlar fazların altında, ince çizgiyle ayrılmış bir satırda kart olarak durur: solda `claude oturumları` ve `{çalışan}/{hepsi} çalışıyor`, sağda en az 200px'lik kartlar. Kart: işaret + durum, ad, `{agent} · {son hareketten beri}`. Boştakiler kesikli kenarlıklıdır. Önce izin bekleyen, sonra çalışan, sonra boştakiler; ilk 6'sı görünür, `hepsini göster ({n})` kalanını açar. Claude'da arşivlenen gizlenir; Claude'un listesinde olmayan oturum 24 saat ses çıkmazsa gizlenir. İzin bekleyen oturum ayrıca sıra sende panelinde `claude'da aç` düğmesiyle çıkar.
+
 ### 5. Sağ sütun (360px)
 
 **agent'lar paneli:** her agent için ad (500) + `{n} açık oturum`, altında o agent'ın bitmemiş ve başlamış görevleri: işaret · kimlik · başlık · durum metni. Satır 36px, tıklayınca görev seçilir.
@@ -201,6 +203,8 @@ Duruma göre düğmeler:
 | `blocked`, `ready`, `queued` | şimdi başlat | agent değiştir |
 
 `blocked` görevde `şimdi başlat` bağımlılığı atlar; bu yüzden tek satırlık onay ister: `{kimlik} henüz bitmedi. yine de başlatılsın mı?`
+
+**Seçili oturum paneli:** bir oturum kartı seçilince görev panelinin yerini alır: durum hapı, ad, alanlar (`klasör`, `dal`, `son olay`, bağlıysa `görev`), oturumun kendi görev listesi, senin son mesajın, agent'ın son mesajı. Birincil düğme `claude'da aç` (`enter`); altında `{key} görevine bağla` ya da `{key} görevinden ayır`.
 
 ### Alt çubuk
 
@@ -265,7 +269,7 @@ Sistem izni ilk bildirimde istenir. İzin durumu yardım penceresinde (`?`) yaza
 | Hook'lar kurulu değil | Üst satırın altında şerit: `{agent} bağlı değil` + `bağla` |
 | Hook kurulu, olay gelmedi | Şerit: `{agent} bağlantısı bekleniyor` + `ne yapmalı` |
 | tmux yok | Şerit: `tmux kurulu değil` + `ne yapmalı` |
-| Eşlenmemiş oturum | agent'lar panelinde `plan dışı oturumlar`: işaret, oturumun adı (yoksa `{agent} · {klasör}`), durumu, `{seçili görev} görevine bağla`. Elle bağlanan listede kalır ve `{key} görevinden ayır` ile geri alınır. Önce izin bekleyen, sonra çalışan, sonra boşta olanlar; ilk 6'sı görünür, `hepsini göster ({n})` kalanını açar. Claude'da arşivlenen gizlenir. Claude'un listesinde olmayan oturum 24 saat ses çıkmazsa gizlenir |
+| Eşlenmemiş oturum | Görev planı panelinin altında `claude oturumları` satırı (bölüm 4) |
 | Collector portu dolu | Şerit: `4317 portu kullanımda` + `başka port dene` |
 
 ### Bağlantılar penceresi

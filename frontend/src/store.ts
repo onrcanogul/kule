@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Backend } from './backend';
 import { t } from './i18n/tr';
+import { findSession } from './lib/sessions';
 import { agentLabel } from './lib/status';
 import { actionsFor, allTasks, findTask } from './lib/tasks';
 import type { ActionId, AgentName, HookChange, KulectlLink, PlanSnapshot, TaskView } from './types/snapshot';
@@ -14,6 +15,7 @@ export interface Viewer {
 export interface UiState {
   snapshot?: PlanSnapshot;
   selected?: string;
+  session?: number; // a session looked at instead of the selected task
   query: string;
   busy: Record<string, ActionId>; // task key -> action in flight
   confirm?: string; // blocked task waiting for a "start anyway" answer
@@ -55,7 +57,8 @@ export function createStore(backend: Backend) {
     const selected = keep ? state.selected : (snapshot.attention[0] ?? allTasks(snapshot)[0]?.key);
     const viewer = state.viewer && sameProject && findTask(snapshot, state.viewer.taskKey) ? state.viewer : undefined;
     const confirm = state.confirm && findTask(snapshot, state.confirm)?.status === 'blocked' ? state.confirm : undefined;
-    set({ snapshot, selected, viewer, confirm });
+    const session = sameProject && findSession(snapshot, state.session) ? state.session : undefined;
+    set({ snapshot, selected, session, viewer, confirm });
   };
 
   const message = (patch: Pick<UiState, 'error' | 'notice'>) => {
@@ -98,8 +101,10 @@ export function createStore(backend: Backend) {
     notify: (notice: string | undefined) => notice && message({ notice }),
     select(key: string) {
       if (state.snapshot && !findTask(state.snapshot, key)) return;
-      set({ selected: key, confirm: undefined, viewer: key === state.selected ? state.viewer : undefined });
+      set({ selected: key, session: undefined, confirm: undefined, viewer: key === state.selected ? state.viewer : undefined });
     },
+    selectSession: (id: number) => set({ session: id, confirm: undefined, viewer: undefined }),
+    openSession: (id: number) => run(backend.openSession(id)),
     search: (query: string) => set({ query }),
     toggleHelp: (help = !state.help) => set({ help }),
     toggleSetup: (setup = !state.setup) => set({ setup, hookChanges: setup ? state.hookChanges : {} }),
@@ -115,7 +120,7 @@ export function createStore(backend: Backend) {
       const task = state.snapshot && findTask(state.snapshot, key);
       if (!task) return;
       if (action === 'startNow' && task.status === 'blocked' && !confirmed) {
-        set({ selected: key, confirm: key });
+        set({ selected: key, session: undefined, confirm: key });
         return;
       }
       if (action === 'allow' && Date.now() - (replacedAt[key] ?? 0) < UNREAD_MS) return;
@@ -124,7 +129,7 @@ export function createStore(backend: Backend) {
         if (action === 'openDiff' || action === 'openLog') {
           const kind = action === 'openDiff' ? 'diff' : 'log';
           const text = await backend.getTaskText(key, kind);
-          set({ selected: key, viewer: { taskKey: key, kind, text } });
+          set({ selected: key, session: undefined, viewer: { taskKey: key, kind, text } });
         } else {
           const answers = action === 'allow' || action === 'deny' || action === 'askInTerminal';
           await (answers ? backend.act(key, action, task.attention?.permissionId) : backend.act(key, action));
@@ -141,6 +146,8 @@ export function createStore(backend: Backend) {
       }
     },
     actSelected(slot: 'primary' | 'secondary') {
+      const session = findSession(state.snapshot, state.session);
+      if (session) return slot === 'primary' && session.agent === 'claude' ? store.openSession(session.id) : undefined;
       const task = selectedTask(state);
       if (!task) return;
       if (state.confirm === task.key && slot === 'primary') return store.act(task.key, 'startNow', true);
