@@ -1,0 +1,27 @@
+version: 1
+name: backend v1
+defaults:
+  agent: claude
+  verify: go test ./...
+phases:
+  - id: 1
+    name: kimlik doğrulama
+    tasks:
+      - {id: 1a, title: User şeması ve migration, prompt: x, verify: go test ./internal/user/...}
+      - {id: 1b, title: JWT login endpoint, prompt: x, verify: go test ./internal/auth/...}
+      - {id: 1c, title: Refresh token akışı, prompt: x}
+  - id: 2
+    name: sipariş
+    tasks:
+      - {id: 2a, title: Order aggregate, agent: codex, prompt: x, verify: go test ./internal/order/...}
+      - {id: 2b, title: Stok rezervasyonu, prompt: x, verify: go test ./internal/stock/...}
+      - {id: 2c, title: Ödeme webhook, prompt: x}
+  - id: 3
+    name: bildirim
+    tasks:
+      - {id: 3a, title: E-posta şablonları, agent: codex, prompt: x, verify: go test ./internal/notify/...}
+      - {id: 3b, title: Gönderim kuyruğu, agent: codex, prompt: x}
+  - id: 4
+    name: raporlama
+    tasks:
+      - {id: 4a, title: Günlük satış özeti, agent: codex, prompt: x, verify: go test ./internal/report/...}

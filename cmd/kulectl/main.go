@@ -40,7 +40,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return 2
 		}
 		return planValidate(args[2:], stdout, stderr)
-	case "hook", "run", "status", "install-hooks", "task":
+	case "status":
+		return status(args[1:], stdout, stderr)
+	case "hook", "run", "install-hooks", "task":
 		fmt.Fprintln(stderr, "henüz yok")
 	default:
 		fmt.Fprintf(stderr, "bilinmeyen komut: %s\n\n%s", args[0], usage)

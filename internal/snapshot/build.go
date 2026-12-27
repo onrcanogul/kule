@@ -1,0 +1,207 @@
+package snapshot
+
+import (
+	"cmp"
+	"errors"
+	"slices"
+	"time"
+
+	"kule/internal/state"
+	"kule/internal/store"
+)
+
+// Build assembles the UI's view of one plan. Fields that do not come from the
+// database (collector, environment, problem, projects, hook status) are left
+// for the app to fill in.
+func Build(st *store.Store, planID int64, now time.Time, staleAfter time.Duration) (PlanSnapshot, error) {
+	snap := Empty(now)
+	plan, err := st.Plan(planID)
+	if err != nil {
+		return snap, err
+	}
+	tasks, err := st.Tasks(planID)
+	if err != nil {
+		return snap, err
+	}
+	lastEvents, err := st.LastTaskEvents(planID)
+	if err != nil {
+		return snap, err
+	}
+	pending, err := pendingByTask(st)
+	if err != nil {
+		return snap, err
+	}
+	sessions, err := st.OpenSessions()
+	if err != nil {
+		return snap, err
+	}
+
+	snap.Plan = Plan{
+		Name: plan.Name, RunState: plan.RunState, MaxParallel: plan.MaxParallel, AutoAdvance: plan.AutoAdvance,
+		TotalCount: len(tasks), StartedAt: store.FormatTime(plan.StartedAt),
+	}
+	status := map[string]state.Status{}
+	for _, t := range tasks {
+		status[t.Key] = t.State.Status
+	}
+	agents := map[string]*AgentView{}
+	agentOf := map[int64]string{}
+	var finished time.Time
+	var waiting []store.Task
+
+	for _, t := range tasks {
+		view, err := taskView(st, t, status, lastEvents, pending, now, staleAfter)
+		if err != nil {
+			return snap, err
+		}
+		if len(snap.Phases) == 0 || snap.Phases[len(snap.Phases)-1].Key != t.PhaseKey {
+			snap.Phases = append(snap.Phases, PhaseView{Key: t.PhaseKey, Name: t.PhaseName})
+		}
+		phase := &snap.Phases[len(snap.Phases)-1]
+		phase.Tasks = append(phase.Tasks, view)
+
+		if t.State.Status == state.Done {
+			phase.DoneCount++
+			snap.Plan.DoneCount++
+			if t.State.FinishedAt.After(finished) {
+				finished = t.State.FinishedAt
+			}
+		}
+		if state.Occupies(t.State) {
+			snap.Plan.ActiveSessions++
+		}
+		if state.IsAttention(t.State.Status) {
+			waiting = append(waiting, t)
+		}
+		if agents[t.Agent] == nil {
+			agents[t.Agent] = &AgentView{Name: t.Agent, TaskKeys: []string{}, Hook: "ok"}
+		}
+		if state.HoldsSlot(t.State.Status) || state.IsAttention(t.State.Status) {
+			agents[t.Agent].TaskKeys = append(agents[t.Agent].TaskKeys, t.Key)
+			agentOf[t.ID] = t.Agent
+		}
+	}
+	if snap.Plan.TotalCount > 0 && snap.Plan.DoneCount == snap.Plan.TotalCount {
+		snap.Plan.FinishedAt = store.FormatTime(finished)
+	}
+	slices.SortStableFunc(waiting, func(a, b store.Task) int { return a.State.Since.Compare(b.State.Since) })
+	for _, t := range waiting {
+		snap.Attention = append(snap.Attention, t.Key)
+	}
+	counted := map[int64]bool{}
+	for _, x := range sessions {
+		if x.TaskID == 0 {
+			snap.Unmatched = append(snap.Unmatched, UnmatchedSession{ID: x.ID, Agent: x.Agent, Cwd: x.Cwd, StartedAt: store.FormatTime(x.StartedAt)})
+		} else if name := agentOf[x.TaskID]; name != "" && !counted[x.TaskID] {
+			counted[x.TaskID] = true
+			agents[name].OpenSessions++
+		}
+	}
+	for _, a := range agents {
+		snap.Agents = append(snap.Agents, *a)
+	}
+	slices.SortFunc(snap.Agents, func(a, b AgentView) int { return cmp.Compare(a.Name, b.Name) })
+	return snap, nil
+}
+
+// Empty is the snapshot shown before any plan is loaded. Lists are never null.
+func Empty(now time.Time) PlanSnapshot {
+	return PlanSnapshot{
+		Projects: []Project{}, Phases: []PhaseView{}, Attention: []string{}, Agents: []AgentView{},
+		Unmatched: []UnmatchedSession{}, Plan: Plan{RunState: store.Idle, MaxParallel: 3, AutoAdvance: true},
+		GeneratedAt: store.FormatTime(now),
+	}
+}
+
+func pendingByTask(st *store.Store) (map[int64]store.Permission, error) {
+	list, err := st.PendingPermissions()
+	out := map[int64]store.Permission{}
+	for _, p := range list {
+		if _, seen := out[p.TaskID]; !seen { // oldest first
+			out[p.TaskID] = p
+		}
+	}
+	return out, err
+}
+
+func taskView(st *store.Store, t store.Task, status map[string]state.Status, lastEvents map[int64]store.EventRow,
+	pending map[int64]store.Permission, now time.Time, staleAfter time.Duration) (TaskView, error) {
+	v := TaskView{
+		Key: t.Key, Title: t.Title, Status: t.State.Status, StatusReason: t.State.Reason,
+		Agent: t.Agent, Needs: t.Needs, Branch: t.Branch, VerifyCmd: t.VerifyCmd, LastMessage: t.State.LastMessage,
+		Stale: state.IsStale(t.State, now, staleAfter),
+	}
+	if v.Needs == nil {
+		v.Needs = []string{}
+	}
+	if t.State.Status != state.Blocked {
+		v.Since = store.FormatTime(t.State.Since)
+	} else {
+		for _, need := range t.Needs {
+			if status[need] != state.Done {
+				v.WaitingFor = need
+				break
+			}
+		}
+	}
+	if len(t.Needs) > 1 && t.Worktree != "" && t.State.Status != state.Done {
+		v.MergeHint = t.Needs[1:]
+	}
+	if e, ok := lastEvents[t.ID]; ok {
+		v.LastEvent = &TaskEvent{At: store.FormatTime(e.ReceivedAt), Kind: e.Kind, Summary: e.Summary}
+	}
+	switch run, err := st.LastVerify(t.ID); {
+	case err == nil:
+		v.LastVerify = &VerifyResult{Passed: run.ExitCode == 0, Summary: run.Summary, At: store.FormatTime(run.FinishedAt)}
+	case !errors.Is(err, store.ErrNotFound):
+		return v, err
+	}
+	if state.IsAttention(t.State.Status) {
+		a, err := attention(st, t, v.LastVerify, pending)
+		if err != nil {
+			return v, err
+		}
+		v.Attention = &a
+	}
+	return v, nil
+}
+
+// attention implements the sentence and button table in docs/06-arayuz.md.
+func attention(st *store.Store, t store.Task, verify *VerifyResult, pending map[int64]store.Permission) (Attention, error) {
+	a := Attention{Since: store.FormatTime(t.State.Since)}
+	switch {
+	case t.State.Status == state.Review:
+		a.Kind, a.Primary, a.Secondary = AttentionReview, ActionRunVerify, ActionOpenDiff
+		if t.VerifyCmd == "" {
+			a.Primary = ActionMarkDone
+		}
+	case t.State.Status == state.Failed:
+		a.Kind, a.Primary, a.Secondary = AttentionFailed, ActionRetry, ActionOpenLog
+		if verify != nil {
+			a.Detail = verify.Summary
+		}
+	case t.State.Reason == state.ReasonSessionClosed:
+		a.Kind, a.Primary, a.Secondary = AttentionSessionClosed, ActionRestart, ActionMarkDone
+	case t.State.Reason == state.ReasonPermission, t.State.Reason == state.ReasonPermissionTerminal:
+		if p, ok := pending[t.ID]; ok {
+			a.Kind, a.Primary, a.Secondary = AttentionPermission, ActionAllow, ActionDeny
+			a.Detail, a.ExpiresAt = p.Detail, store.FormatTime(p.ExpiresAt)
+			return a, nil
+		}
+		// Nobody is holding the hook open, so only the terminal can answer.
+		a.Kind, a.Primary, a.Secondary = AttentionPermissionTerminal, ActionOpenTerminal, ActionStop
+		events, err := st.TaskEvents(t.ID, 20)
+		if err != nil {
+			return a, err
+		}
+		for _, e := range events {
+			if e.Kind == string(state.PermissionRequested) {
+				a.Detail = e.Summary
+				break
+			}
+		}
+	default:
+		a.Kind, a.Primary, a.Secondary = AttentionTurnEnded, ActionOpenTerminal, ActionMarkDone
+	}
+	return a, nil
+}

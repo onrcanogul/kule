@@ -58,7 +58,7 @@ Amaç: arayüz ve agent olmadan test edilebilen iş mantığı. 1a, 1b ve 1c bir
 - **Not:** Tabloya eklenen satırlar K-11 altında; `stopped` / `launch_failed` nedenleri zamanlayıcının görevi hemen yeniden açmasını engeller.
 
 ### 1d · Plan yükleme ve snapshot üretici
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 1a, 1b, 1c
 - **Dal:** `task/1d-snapshot`
 - **Oku:** `docs/03-veri-modeli.md` (bölüm 2 notları, bölüm 3), `docs/06-arayuz.md` (sıra sende cümleleri ve düğme tabloları)
@@ -72,4 +72,4 @@ Amaç: arayüz ve agent olmadan test edilebilen iş mantığı. 1a, 1b ve 1c bir
   - Örnek plan yüklenip tasarımdaki durumu üreten olaylar eklendiğinde `Build` çıktısı `testdata/snapshot.json` ile aynıdır (zaman alanları dışında).
   - Plan dosyası değişip yeniden yüklendiğinde biten görevler bitmiş kalır.
 - **Doğrula:** `go test ./internal/snapshot/... ./internal/store/... && go run ./cmd/kulectl status --help`
-- **Not:**
+- **Not:** Cümle yerine tür + ayrıntı gönderiliyor (K-10); cümleyi arayüz kurar. Köprü isteği tutmuyorsa izin görevi `permission_terminal` türüyle gelir (düğmeler: terminale git / durdur).
