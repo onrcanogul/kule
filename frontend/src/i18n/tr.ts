@@ -56,6 +56,7 @@ export const tr = {
   'plan.idle': 'başlamadı',
   'plan.finished': 'tamamlandı',
   'plan.auto': 'sıradakini otomatik başlat',
+  'plan.approveAll': 'hepsini otomatik onayla',
   'plan.pause': 'duraklat',
   'plan.resume': 'devam et',
   'plan.start': 'planı başlat',

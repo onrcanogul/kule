@@ -374,3 +374,26 @@ func TestLateRequestsAreNeverAllowed(t *testing.T) {
 		t.Errorf("%+v", s)
 	}
 }
+
+func TestAllowingEverythingAnswersOpenRequests(t *testing.T) {
+	f, _ := surfacing(t)
+	f.fire("1a", state.Event{Kind: state.SessionStarted})
+	task := f.asking(t.Context(), "a", "Bash", "rm x")
+	first := f.sessionAsks(t.Context(), "b", "Bash", "rm y")
+	second := f.sessionAsks(t.Context(), "c", "Bash", "rm z")
+	f.open(3)
+	if err := f.SetApproval("safe"); err != nil {
+		t.Fatal(err)
+	}
+	f.open(3) // only allowing everything answers what is open
+	if err := f.SetApproval("all"); err != nil {
+		t.Fatal(err)
+	}
+	for _, ch := range []chan collector.Decision{task, first, second} {
+		got(t, ch, collector.Allow)
+	}
+	f.expect("1a", state.Running, "")
+	if x := f.snap().Unmatched[0]; x.Status != state.Running || x.Request != nil {
+		t.Errorf("%+v", x)
+	}
+}

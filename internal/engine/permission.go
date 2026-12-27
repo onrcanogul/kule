@@ -164,8 +164,8 @@ func (e *Engine) allowedByRule(agent string, ev state.Event, x store.Session, t 
 		approval.Allows(approval.Mode(project.Approval), ev.Tool, ev.Question, !ev.Cut), nil
 }
 
-// SetApproval changes what runs in the open project without asking. Requests
-// already on screen still wait for the user.
+// SetApproval changes what runs in the open project without asking. Allowing
+// everything includes the requests that are open right now.
 func (e *Engine) SetApproval(mode string) error {
 	if !approval.Mode(mode).Valid() {
 		return fmt.Errorf("bilinmeyen onay seçeneği: %s", mode)
@@ -178,6 +178,40 @@ func (e *Engine) SetApproval(mode string) error {
 		return err
 	}
 	e.touch()
+	if approval.Mode(mode) != approval.All {
+		return nil
+	}
+	return e.allowOpen(project)
+}
+
+// allowOpen allows every open request of a project.
+func (e *Engine) allowOpen(project store.Project) error {
+	rows, err := e.store.PendingPermissions()
+	if err != nil {
+		return err
+	}
+	for _, p := range rows {
+		var x store.Session
+		var t store.Task
+		if p.TaskID != 0 {
+			t, err = e.store.Task(p.TaskID)
+		} else {
+			x, err = e.store.Session(p.SessionID)
+		}
+		if err != nil {
+			return err
+		}
+		from, _, err := e.asker(x, t)
+		if err != nil {
+			return err
+		}
+		if from.ID != project.ID {
+			continue
+		}
+		if err := e.answer(p.TaskID, collector.Allow, p.ID); err != nil && !errors.Is(err, errSettled) {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -274,5 +308,7 @@ func (e *Engine) answer(taskID int64, d collector.Decision, id int64) error {
 		e.settle(p.ID, q, ev)
 		return nil
 	}
-	return errors.New("bu istek artık beklemiyor, agent'ın kendi penceresinden cevapla")
+	return errSettled
 }
+
+var errSettled = errors.New("bu istek artık beklemiyor, agent'ın kendi penceresinden cevapla")

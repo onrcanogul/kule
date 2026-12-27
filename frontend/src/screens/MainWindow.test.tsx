@@ -514,3 +514,16 @@ test('the approval rule is chosen by the user and recent answers are listed', as
   await user.click(mode(t('approval.safe')));
   expect(setApproval).toHaveBeenCalledWith('safe');
 });
+
+test('one switch allows everything and takes it back', async () => {
+  const setApproval = vi.fn(async () => {});
+  const { user, push } = await open(base, { setApproval });
+  const all = () => screen.getByRole('switch', { name: t('plan.approveAll') });
+  expect(all().getAttribute('aria-checked')).toBe('false');
+  await user.click(all());
+  expect(setApproval).toHaveBeenLastCalledWith('all');
+  await push({ ...base, approvals: { mode: 'all', recent: [] } });
+  expect(all().getAttribute('aria-checked')).toBe('true');
+  await user.click(all());
+  expect(setApproval).toHaveBeenLastCalledWith('ask');
+});

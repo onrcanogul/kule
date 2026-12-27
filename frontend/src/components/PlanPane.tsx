@@ -20,6 +20,7 @@ export function PlanPane({ snapshot, store }: { snapshot: PlanSnapshot; store: S
         <div className="plan-controls">
           <Stepper value={plan.maxParallel} min={1} max={8} onChange={(n) => run(backend.setMaxParallel(n))} />
           <Switch on={plan.autoAdvance} onChange={(on) => run(backend.setAutoAdvance(on))}>{t('plan.auto')}</Switch>
+          <Switch on={snapshot.approvals.mode === 'all'} onChange={(on) => run(backend.setApproval(on ? 'all' : 'ask'))}>{t('plan.approveAll')}</Switch>
           {!plan.finishedAt && (
             <Button variant={plan.runState === 'idle' ? 'primary' : 'plain'} onClick={() => store.toggleRun()}>
               {t(runLabel[plan.runState])}

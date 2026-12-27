@@ -114,6 +114,7 @@ Sağda kontroller:
 |---|---|
 | `aynı anda [-] 3 [+] agent` | `max_parallel`, 1–8 arası. Düğmeler 36×36. |
 | anahtar: `sıradakini otomatik başlat` | `auto_advance`. `role="switch"`. Açıkken ray `--ok`. |
+| anahtar: `hepsini otomatik onayla` | Projenin izin kuralı `all` ise açık (bkz. izinler paneli). |
 | `duraklat` / `devam et` | Plan durumu. Plan başlamadıysa etiket `planı başlat` ve düğme birincil stilde. |
 | `planı düzenle` | Sürüm 1'de `kule.yaml` dosyasını varsayılan düzenleyicide açar. |
 
@@ -210,7 +211,7 @@ Duruma göre düğmeler:
 
 `blocked` görevde `şimdi başlat` bağımlılığı atlar; bu yüzden tek satırlık onay ister: `{kimlik} henüz bitmedi. yine de başlatılsın mı?`
 
-**İzinler paneli:** agent'lar panelinin altında üç seçenek (radyo düğmesi): `her zaman sor`, `riskliyi sor, kalanı onayla`, `hepsini onayla`. Altında seçili olanın ne yaptığı ve projenin son 5 isteği (komut / karar · saat · oturum ya da görev). Kural açık projeye aittir.
+**İzinler paneli:** agent'lar panelinin altında üç seçenek (radyo düğmesi): `her zaman sor`, `riskliyi sor, kalanı onayla`, `hepsini onayla`. Altında seçili olanın ne yaptığı ve projenin son 5 isteği (komut / karar · saat · oturum ya da görev). Kural açık projeye aittir. Plan panelindeki `hepsini otomatik onayla` anahtarı aynı kuralın kısayoludur: açınca `hepsini onayla` seçilir ve o an bekleyen istekler de onaylanır, kapatınca `her zaman sor`a döner.
 
 **İzin gelince:** pencere bütün pencerelerin üstüne ve bulunulan masaüstüne gelir, klavye odağını almaz. İstek kapanınca ya da pencere odağını kaybedince olağan sırasına döner; burada cevaplanamayan soruda 10 saniye üstte kalır. Yeni istek görünür alana kaydırılır ve ilk 1 saniye `izin ver` yok sayılır. Kendiliğinden onaylanan istek pencereyi öne getirmez.
 
