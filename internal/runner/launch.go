@@ -53,20 +53,21 @@ func (l Launcher) Has(program string) bool {
 
 // Job is everything needed to open a task.
 type Job struct {
-	Project string // project root
-	Plan    string // plan name
-	PlanID  int64
-	TaskID  int64
-	Key     string
-	Title   string
-	Prompt  string
-	Verify  string
-	Agent   string
-	Branch  string   // branch of an earlier launch, if any
-	Base    string   // branch to start from; the main branch when empty or gone
-	Tmux    string   // name of the session opened earlier, if any
-	Command []string // argument template from config.yaml; empty means the agent's default
-	Wait    time.Duration
+	Project  string // project root
+	Plan     string // plan name
+	PlanID   int64
+	TaskID   int64
+	Key      string
+	Title    string
+	Prompt   string
+	Verify   string
+	Agent    string
+	Branch   string   // branch of an earlier launch, if any
+	Base     string   // branch of the task this one builds on, if any
+	PlanBase string   // branch to start from otherwise; empty for the main branch
+	Tmux     string   // name of the session opened earlier, if any
+	Command  []string // argument template from config.yaml; empty means the agent's default
+	Wait     time.Duration
 }
 
 // Session names the job's tmux session.
@@ -110,6 +111,12 @@ func (l Launcher) launch(ctx context.Context, j Job, note string) (w Workspace, 
 	}
 	if j.Base != "" && !l.Git.BranchExists(ctx, j.Project, j.Base) {
 		j.Base = "" // merged and deleted
+	}
+	if j.Base == "" && j.PlanBase != "" {
+		if !l.Git.BranchExists(ctx, j.Project, j.PlanBase) {
+			return w, fmt.Errorf("kule.yaml içindeki başlangıç dalı bulunamadı: %s", j.PlanBase)
+		}
+		j.Base = j.PlanBase
 	}
 	w.Worktree, err = l.Git.Create(ctx, j.Project, j.Key, j.Title, j.Base, j.Branch)
 	if err != nil {

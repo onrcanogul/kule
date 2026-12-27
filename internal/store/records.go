@@ -26,7 +26,8 @@ type Plan struct {
 	RunState    string
 	TrustedHash string
 	StartedAt   time.Time
-	Changed     bool // the user has to say what becomes of finished tasks
+	Base        string // branch that tasks start from; empty for the main branch
+	Changed     bool   // the user has to say what becomes of finished tasks
 }
 
 // Plan run states.
@@ -154,11 +155,11 @@ func (s *Store) exec(q string, args ...any) error {
 
 // --- plans ---
 
-const planColumns = `id, project_id, name, file_hash, max_parallel, auto_advance, auto_verify, run_state, trusted_hash, started_at, changed`
+const planColumns = `id, project_id, name, file_hash, max_parallel, auto_advance, auto_verify, run_state, trusted_hash, started_at, changed, base`
 
 func scanPlan(row interface{ Scan(...any) error }, p *Plan) error {
 	return row.Scan(&p.ID, &p.ProjectID, &p.Name, &p.FileHash, &p.MaxParallel, &p.AutoAdvance, &p.AutoVerify,
-		&p.RunState, &p.TrustedHash, stamp{&p.StartedAt}, &p.Changed)
+		&p.RunState, &p.TrustedHash, stamp{&p.StartedAt}, &p.Changed, &p.Base)
 }
 
 func (s *Store) Plan(id int64) (Plan, error) {

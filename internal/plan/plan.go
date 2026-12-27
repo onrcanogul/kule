@@ -32,6 +32,7 @@ var Example []byte
 
 type Plan struct {
 	Name        string
+	Base        string // branch that tasks start from; empty for the main branch
 	MaxParallel int
 	AutoAdvance bool
 	AutoVerify  bool
@@ -220,6 +221,7 @@ func (p *parser) plan(root *yaml.Node) *Plan {
 	settings, defaults := child(root, "settings"), child(root, "defaults")
 	out := &Plan{
 		Name:        p.text(root, "name"),
+		Base:        p.text(settings, "base"),
 		MaxParallel: 3,
 		AutoAdvance: p.boolean(settings, "auto_advance", true),
 		AutoVerify:  p.boolean(settings, "auto_verify", true),

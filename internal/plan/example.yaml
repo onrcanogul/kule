@@ -5,6 +5,7 @@ name: ilk plan
 
 settings:
   max_parallel: 2        # aynı anda çalışan agent sayısı
+  # base: develop       # görevler bu daldan açılsın; yazmazsan ana dal
   auto_advance: true     # biten görevin ardındakini kendiliğinden başlat
   auto_verify: true      # agent "bitirdim" deyince kontrolü çalıştır
 

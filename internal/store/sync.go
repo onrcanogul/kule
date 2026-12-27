@@ -23,10 +23,10 @@ func (s *Store) SyncPlan(projectID int64, p *plan.Plan, now time.Time) (Plan, er
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		if _, err := tx.Exec(`INSERT INTO plans (project_id, name, file_hash, file_settings, max_parallel, auto_advance, auto_verify, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-			ON CONFLICT (project_id) DO UPDATE SET name = excluded.name, file_hash = excluded.file_hash`,
-			projectID, p.Name, p.Hash, settings, p.MaxParallel, p.AutoAdvance, p.AutoVerify, FormatTime(now)); err != nil {
+		if _, err := tx.Exec(`INSERT INTO plans (project_id, name, file_hash, file_settings, max_parallel, auto_advance, auto_verify, base, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (project_id) DO UPDATE SET name = excluded.name, file_hash = excluded.file_hash, base = excluded.base`,
+			projectID, p.Name, p.Hash, settings, p.MaxParallel, p.AutoAdvance, p.AutoVerify, p.Base, FormatTime(now)); err != nil {
 			return err
 		}
 		// Settings changed in the UI survive until the file's own settings change.

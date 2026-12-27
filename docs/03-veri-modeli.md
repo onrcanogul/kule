@@ -12,6 +12,7 @@ name: backend v1
 
 settings:
   max_parallel: 3        # aynı anda çalışan agent sayısı
+  base: develop          # görevlerin açılacağı dal; yazılmazsa ana dal (K-28)
   auto_advance: true     # bağımlılığı biten görevi kendiliğinden başlat
   auto_verify: true      # agent "bitirdim" deyince kontrolü kendiliğinden çalıştır
 
@@ -59,6 +60,7 @@ phases:
 - `id` plan içinde tekildir. Biçim serbest ama önerilen `<faz><harf>`: `1a`, `2b`.
 - Kimlikler her zaman metin olarak okunur: `id: 1` ile `id: "1"` aynıdır. YAML'ın sayı sandığı değerler (`1`, `0b`, `1e3`) için okuyucu ham değeri kullanır.
 - **Varsayılan bağımlılık:** bir faz içindeki her görev kendinden önceki göreve bağlıdır. Fazın ilk görevinin bağımlılığı yoktur.
+- `base` yalnızca başka göreve bağlı olmayan görevler içindir; bağlı görev, bağlandığı görevin dalından açılır. Dal yoksa görev açılmaz, sessizce ana dala düşmez.
 - `needs` yazılırsa varsayılanın yerine geçer. Boş liste (`needs: []`) "hiçbir şeye bağlı değil" demektir.
 - Fazlar birbirine bağlı değildir; paralel ilerler. Fazlar arası sıra gerekiyorsa görev düzeyinde `needs` ile kurulur.
 - `agent`, `verify` verilmezse `defaults` kullanılır. `verify` hiç yoksa görev kontrolsüz biter ve her zaman inceleme ister.
@@ -99,6 +101,7 @@ CREATE TABLE plans (
   max_parallel   INTEGER NOT NULL DEFAULT 3,
   auto_advance   INTEGER NOT NULL DEFAULT 1,
   auto_verify    INTEGER NOT NULL DEFAULT 1,
+  base           TEXT NOT NULL DEFAULT '', -- görevlerin açılacağı dal; boşsa ana dal (K-28)
   run_state      TEXT NOT NULL DEFAULT 'idle',
   changed        INTEGER NOT NULL DEFAULT 0, -- biten görevler bu plana mı ait? (K-22)
   trusted_hash   TEXT NOT NULL DEFAULT '',

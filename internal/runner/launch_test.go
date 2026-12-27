@@ -198,3 +198,26 @@ func TestPrompt(t *testing.T) {
 		}
 	}
 }
+
+func TestLaunchFromTheBaseOfThePlan(t *testing.T) {
+	for _, c := range []struct{ base, planBase, want string }{
+		{"", "", "main"},
+		{"", "gelistirme", "gelistirme"},
+		{"dal", "gelistirme", "dal"},                  // what the task builds on wins
+		{"task/silinmis", "gelistirme", "gelistirme"}, // merged and deleted
+		{"", "task/yok", ""},                          // never fall back to another branch in silence
+	} {
+		l, w, j := launcher(t)
+		j.Base, j.PlanBase = c.base, c.planBase
+		ws, err := l.Launch(t.Context(), j)
+		if c.want == "" {
+			if err == nil || !strings.Contains(err.Error(), c.planBase) || slices.Contains(w.steps(), "worktree add") {
+				t.Errorf("%+v: %v %v", c, err, w.steps())
+			}
+			continue
+		}
+		if err != nil || ws.Base != c.want {
+			t.Errorf("%+v: %+v %v", c, ws, err)
+		}
+	}
+}

@@ -102,7 +102,7 @@ func (e *Engine) job(t store.Task) (runner.Job, error) {
 	e.mu.Unlock()
 	return runner.Job{
 		Project: project.Path, Plan: plan.Name, PlanID: plan.ID, TaskID: t.ID, Key: t.Key, Title: t.Title, Prompt: t.Prompt,
-		Verify: t.VerifyCmd, Agent: t.Agent, Branch: t.Branch, Base: base, Tmux: t.TmuxName, Command: cfg.Agents[t.Agent].Command, Wait: cfg.PermissionWait,
+		Verify: t.VerifyCmd, Agent: t.Agent, Branch: t.Branch, Base: base, PlanBase: plan.Base, Tmux: t.TmuxName, Command: cfg.Agents[t.Agent].Command, Wait: cfg.PermissionWait,
 	}, nil
 }
 

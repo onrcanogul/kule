@@ -332,3 +332,19 @@ func (r *fakeRunner) SetAside(_ context.Context, j runner.Job, _ string) error {
 	defer r.mu.Unlock()
 	return r.asideErr
 }
+
+func TestTasksStartFromTheBaseOfThePlan(t *testing.T) {
+	f := online(t, strings.Replace(testPlan, "max_parallel: 2", "max_parallel: 1, base: gelistirme", 1))
+	if err := f.SetRunState(store.Running); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the first launch", f.run.did("launch 1a"))
+	if j := f.run.jobs[0]; j.Base != "" || j.PlanBase != "gelistirme" {
+		t.Errorf("%+v", j)
+	}
+	// The base follows the file.
+	f.edit("max_parallel: 2", "max_parallel: 1, base: yeni")
+	if p, err := f.store.Plan(mustTask(t, f, "1a").PlanID); err != nil || p.Base != "yeni" {
+		t.Errorf("%+v %v", p, err)
+	}
+}

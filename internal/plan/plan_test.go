@@ -159,3 +159,12 @@ func TestExampleIsValid(t *testing.T) {
 		t.Errorf("%d phases, %d tasks", len(p.Phases), len(p.Tasks()))
 	}
 }
+
+func TestBaseBranch(t *testing.T) {
+	for settings, want := range map[string]string{"{}": "", "{base: develop}": "develop", "{base: chore/checkpoint-7j}": "chore/checkpoint-7j"} {
+		p, err := Parse("kule.yaml", []byte("version: 1\nname: p\nsettings: "+settings+"\nphases:\n - id: 1\n   tasks: [{id: 1a, title: x, prompt: y}]\n"))
+		if err != nil || p.Base != want {
+			t.Errorf("%s: %+v %v", settings, p, err)
+		}
+	}
+}
