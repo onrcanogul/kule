@@ -25,7 +25,7 @@ Adaptör görevlerine (3b, 3c) başlamadan önce `docs/05` başındaki resmi dok
 - **Not:** Aynı olayın iki kez gelmesi `X-Kule-Event` kimliğiyle engellenir. Spool ortak `internal/spool` paketinde (kulectl yazar, collector okur). Yorumlanamadan kalan ham olaylar açılışta yeniden işlenir.
 
 ### 3b · Claude Code adaptörü
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 1c
 - **Dal:** `task/3b-claude-adapter`
 - **Oku:** `docs/05-agent-entegrasyonu.md` (bölüm 2 ve 5), https://code.claude.com/docs/en/hooks
@@ -41,7 +41,7 @@ Adaptör görevlerine (3b, 3c) başlamadan önce `docs/05` başındaki resmi dok
   - `docs/05` bölüm 5'teki Claude Code maddelerinden bu görevde sınananlar işaretlenmiş ve sonuç dokümana yazılmıştır (özellikle `Stop` yükündeki son mesaj alanı).
   - Paket `internal/state` dışında hiçbir iç pakete bağlı değildir.
 - **Doğrula:** `go test ./internal/agents/claude/...`
-- **Not:**
+- **Not:** Yükler gerçek `claude -p` (haiku) oturumundan. Etkileşimli oturum klasör güveni istediği için açılmadı; bu onay kullanıcıya ait. İki agent'ta aynı olan JSON `internal/agents/hookjson` içinde; adaptör bunun ve `internal/state`'in dışında iç pakete bağlı değil.
 
 ### 3c · Codex adaptörü
 - **Durum:** bekliyor

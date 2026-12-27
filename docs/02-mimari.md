@@ -61,24 +61,7 @@ Akış tek yönlüdür: olay gelir, ham haliyle yazılır, normalize edilir, dur
 
 ### agents adaptörleri (`internal/agents/claude`, `internal/agents/codex`)
 
-Her adaptör üç iş yapar:
-
-1. **Normalize:** agent'a özgü hook yükünü ortak `Event` tipine çevirir.
-2. **Başlat:** bir görev için agent komut satırını üretir.
-3. **Kur:** hook ayarlarını agent'ın ayar dosyasına yazar / kaldırır.
-
-Ortak arayüz:
-
-```go
-type Adapter interface {
-    Name() string
-    Normalize(raw []byte) (state.Event, error)
-    LaunchCommand(task Task, workdir string) []string
-    InstallHooks(scope Scope) error
-    UninstallHooks(scope Scope) error
-    PermissionResponse(decision Decision) []byte // hook stdout'una yazılacak JSON
-}
-```
+Her adaptör üç iş yapar: agent'a özgü hook yükünü ortak `state.Event` tipine çevirir, oturum açan komutu verir, ayar dosyasına yazılacak hook'ları üretir. Ortak arayüz `internal/agents/agents.go` içindeki `Adapter`; iki agent'ın hook JSON'unda aynı olan kısım `internal/agents/hookjson` içindedir.
 
 ### durum makinesi (`internal/state`)
 
@@ -136,12 +119,14 @@ kule/
 │   ├── kule/            # Wails uygulaması giriş noktası
 │   └── kulectl/         # CLI giriş noktası
 ├── internal/
-│   ├── agents/
+│   ├── agents/          # adaptör arayüzü ve kayıt
+│   │   ├── hookjson/    # iki agent'ta ortak olan hook JSON'u
 │   │   ├── claude/
 │   │   └── codex/
 │   ├── app/             # Wails bağlama (Wails'i import eden tek paket)
 │   ├── collector/
 │   ├── engine/          # proje, olay hattı, etkiler, eylemler
+│   ├── spool/           # uygulama kapalıyken biriken olaylar
 │   ├── config/          # ~/.kule yolları ve config.yaml
 │   ├── plan/
 │   ├── runner/

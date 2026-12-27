@@ -132,9 +132,9 @@ Kurallar:
 
 Bir hook olayı geldiğinde hangi göreve ait olduğu şu sırayla bulunur:
 
-1. `X-Kule-Task` başlığı (hook komutu `KULE_TASK_ID` ortam değişkeninden okur).
-2. Agent oturum kimliği daha önce bir görevle eşlenmişse o görev.
-3. Olaydaki `cwd`, bir görevin worktree yolunun içindeyse o görev.
+1. Agent oturum kimliği daha önce bir görevle eşlenmişse o görev.
+2. Olaydaki `cwd`, bir görevin worktree yolunun içindeyse o görev.
+3. `X-Kule-Task` başlığı (hook komutu `KULE_TASK_ID` ortam değişkeninden okur). Son sırada, çünkü Codex'in ortak sunucusunda başka bir oturumun değeri görünebilir (`docs/05`).
 4. Hiçbiri tutmazsa olay görevsiz kaydedilir ve arayüzde "eşlenmemiş oturum" olarak görünür.
 
 ## Yeniden oynatma

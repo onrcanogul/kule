@@ -19,6 +19,8 @@ Bir karar değiştiğinde satırı silme; yeni satır ekle ve eskisine "geçersi
 | K-11 | 2026-12-27 | Geçiş tablosuna eksik satırlar eklendi (terminalde verilen izin, `bitti say`, `yeniden başlat`, `launching`) | `docs/06` düğmeleri ve gerçek hook sırası bu geçişleri gerektiriyor |
 | K-12 | 2026-12-27 | En düşük macOS sürümü 13 | Go 1.27 daha eskisini desteklemiyor |
 | K-13 | 2026-12-27 | Uygulama mantığı `internal/engine` içinde, `internal/app` yalnızca Wails katmanı | Bütün akış penceresiz test edilebilsin |
+| K-14 | 2026-12-27 | Oturum eşlemede worktree yolu `KULE_TASK_ID`'den önce gelir; Codex `--no-daemon` ile açılır | Codex'in ortak sunucusu her hook'a ilk oturumun ortamını veriyor |
+| K-15 | 2026-12-27 | `kulectl task done` çağrısı araç hook'undan da tanınır | Komut agent'ın sandbox'ı içinde kule'ye ulaşamayabilir, hook her zaman ulaşır |
 
 ## Varsayılanlar (değiştirmek istersen kodlamadan önce söyle)
 

@@ -54,8 +54,11 @@ Kule varsayılan olarak **`.claude/settings.local.json`** dosyasına yazar: yaln
     "SessionStart":     [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
     "PostToolUse":      [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
+    "PostToolUseFailure": [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
     "Notification":     [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
     "Stop":             [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
+    "StopFailure":      [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
+    "Interrupt":        [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
     "SessionEnd":       [{ "hooks": [{ "type": "command", "command": "kulectl hook claude" }] }],
     "PermissionRequest": [
       { "hooks": [{ "type": "command", "command": "kulectl hook claude --decide", "timeout": 90 }] }
@@ -77,13 +80,14 @@ Bilinenler:
 |---|---|---|
 | `SessionStart` | `session_started` | `source` alanı: `startup`, `resume`, `clear`, `compact`, `fork` |
 | `UserPromptSubmit` | `prompt_submitted` | |
-| `PostToolUse` | `tool_used` | yalnızca canlılık; özet olarak `tool_name` saklanır |
+| `PostToolUse`, `PostToolUseFailure` | `tool_used` | yalnızca canlılık; özet olarak `tool_name` saklanır. Komut `kulectl task done` ise `done_reported` |
 | `PermissionRequest` | `permission_requested` | `--decide` kipiyle gelir; `tool_name`, `tool_input` |
-| `Notification` | (türüne göre) | `permission_prompt` → `permission_requested` (köprü kapalıyken), `idle_prompt` → canlılık notu |
-| `Stop` | `turn_completed` | |
-| `SessionEnd` | `session_ended` | |
+| `Notification` | (türüne göre) | `permission_prompt` → `permission_requested` (köprü kapalıyken), `idle_prompt` → `turn_completed` (kaçan `Stop` telafi edilir) |
+| `Stop` | `turn_completed` | `last_assistant_message` son mesajdır. `background_tasks` içinde çalışan bir alt agent varsa tur bitmemiştir, `tool_used` sayılır |
+| `StopFailure`, `Interrupt` | `turn_completed` | API hatası ya da kullanıcının kesmesi; bu iki durumda `Stop` gelmez |
+| `SessionEnd` | `session_ended` | `reason` `clear` ya da `resume` ise terminal açık kalır, `ignored` sayılır |
 
-Listede olmayan olaylar (`SubagentStart`, `SubagentStop`, `StopFailure`, `PreCompact` ...) şimdilik dinlenmez. Ham yük `events.raw` içinde durduğu için sonradan eklemek kolaydır.
+Listede olmayan olaylar (`SubagentStart`, `SubagentStop`, `PreCompact` ...) şimdilik dinlenmez. Ham yük `events.raw` içinde durduğu için sonradan eklemek kolaydır.
 
 ### İzin kararı
 
@@ -101,6 +105,8 @@ Listede olmayan olaylar (`SubagentStart`, `SubagentStop`, `StopFailure`, `PreCom
 Reddetmek için `"behavior": "deny"` ve isteğe bağlı `"message"`. Bu olayda çıkış kodu 2 karar sayılmaz; karar yalnızca JSON ile verilir.
 
 Giriş yükünde `tool_name`, `tool_input` ve isteğe bağlı `permission_suggestions` bulunur. Arayüzde gösterilecek tek satır buradan üretilir: `Bash` için `tool_input.command`, dosya araçları için dosya yolu.
+
+`AskUserQuestion` ve `ExitPlanMode` araçları da `PermissionRequest` üretir ama yalnızca "izin ver" ile yanıtlanamaz (`updatedInput` ister). Köprü bunlarda beklemez, soru terminalde kalır.
 
 ### Başlatma
 
@@ -132,6 +138,7 @@ Kurulumdan sonra kullanıcıya şunu söyle: Codex'i aç, `/hooks` yaz, kule hoo
     "UserPromptSubmit":  [{ "hooks": [{ "type": "command", "command": "kulectl hook codex" }] }],
     "PostToolUse":       [{ "hooks": [{ "type": "command", "command": "kulectl hook codex" }] }],
     "Stop":              [{ "hooks": [{ "type": "command", "command": "kulectl hook codex" }] }],
+    "Interrupt":         [{ "hooks": [{ "type": "command", "command": "kulectl hook codex" }] }],
     "SessionEnd":        [{ "hooks": [{ "type": "command", "command": "kulectl hook codex" }] }],
     "PermissionRequest": [
       { "hooks": [{ "type": "command", "command": "kulectl hook codex --decide", "timeout": 90 }] }
@@ -156,7 +163,7 @@ Bilinenler:
 | `UserPromptSubmit` | `prompt_submitted` |
 | `PostToolUse` | `tool_used` |
 | `PermissionRequest` | `permission_requested` |
-| `Stop` | `turn_completed` |
+| `Stop`, `Interrupt` | `turn_completed` |
 | `SessionEnd` | `session_ended` |
 
 ### İzin kararı
@@ -166,10 +173,10 @@ Claude Code ile aynı şekil: `hookSpecificOutput.decision.behavior` değeri `"a
 ### Başlatma
 
 ```
-codex "<prompt>"
+codex --no-daemon "<prompt>"
 ```
 
-Görev 5b'de `codex --help` çıktısından doğrula.
+`--no-daemon` şart: Codex etkileşimli oturumları ortak bir arka plan sunucusunda çalıştırır ve hook'lar o sunucunun ortamını görür. Sunucuyu ilk açan oturum `KULE_TASK_ID=1a` ile geldiyse sonraki her oturumun hook'u da `1a` der (0.180.0'da ölçüldü). Bu yüzden eşlemede worktree yolu ortam değişkeninden önce gelir (`docs/04`).
 
 ## 4. Oturum başlatma (runner, sürüm 2)
 
@@ -211,9 +218,11 @@ kulectl run 2b -- codex   # agent'ı elle seç
 
 Bu noktalar dokümanlardan kesinleştirilemedi; ilgili görevde gerçek oturumla sına ve sonucu buraya yaz:
 
-- [ ] Hook komutları agent sürecinin ortam değişkenlerini (`KULE_TASK_ID`) devralıyor mu? Devralmıyorsa eşleme `cwd` üzerinden yapılır (worktree yolu göreve özgüdür). (3d)
-- [ ] Claude Code `Stop` yükünde agent'ın son mesajı alan olarak geliyor mu, yoksa `transcript_path` dosyasından mı okunmalı? (3b)
+- [x] Hook komutları agent sürecinin ortam değişkenlerini (`KULE_TASK_ID`) devralıyor mu? Claude Code 2.1.357: evet. Codex 0.180.0: yalnızca `--no-daemon` ve `exec` ile; ortak sunucuda ilk oturumun değeri görünür. (3b, 3c)
+- [x] `Stop` yükünde agent'ın son mesajı iki agent'ta da `last_assistant_message` alanında geliyor; transcript okunmuyor. (3b, 3c)
 - [ ] `PermissionRequest` hook'u karar vermeden (boş çıktı, 0) çıktığında terminalde olağan soru hemen görünüyor mu? Bekleme süresince terminal ne gösteriyor? (6a)
-- [ ] Claude Code'da olay bildirimi hook'larını agent'ı bekletmeden çalıştırmanın (`async`) güncel yazımı. (3d)
+- [x] Claude Code'da `"async": true` hook'u arka planda çalıştırır. Kule kullanmıyor: olayların sırası bozulabilir ve `kulectl hook` zaten birkaç milisaniye sürüyor. (3b)
 - [ ] `claude` ve `codex` komutlarının etkileşimli kipte ilk prompt'u konumsal argüman olarak aldığı. (5b)
-- [ ] Codex'te kullanıcı düzeyi hook güveninin bir kez verilince tüm dizinlerde geçerli olduğu. (3c)
+- [x] Codex'te kullanıcı düzeyi hook güveni bir kez verilince worktree'lerde de geçerli. Güven, dosya yolu + olay + hook özetiyle `config.toml` içinde saklanıyor; hook komutu değişirse yeniden sorulur. Ayrıca klasör güveni var: ana depoya verilen güven worktree'leri kapsıyor. (3c)
+
+Örnek yükler `testdata/hooks/` altında. Claude Code yükleri gerçek `claude -p` oturumundan; `notification_*`, `stop_failure` ve `interrupt` resmi dokümandaki örneklerden. Codex yükleri gerçek `codex exec` 0.180.0 ikilisinden, yerel sahte bir model sunucusuyla alındı (bu makinedeki Codex girişi geçersizdi); `interrupt` dokümandan.

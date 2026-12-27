@@ -1,0 +1,11 @@
+{
+  "session_id": "22222222-bbbb-4bbb-8bbb-000000000001",
+  "turn_id": "turn-1",
+  "transcript_path": "/home/user/.codex/transcript.jsonl",
+  "cwd": "/work/shop-api",
+  "hook_event_name": "Stop",
+  "model": "gpt-5",
+  "permission_mode": "default",
+  "stop_hook_active": false,
+  "last_assistant_message": "bitti: dosya okundu"
+}
