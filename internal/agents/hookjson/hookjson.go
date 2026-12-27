@@ -6,7 +6,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"kule/internal/state"
@@ -46,6 +48,9 @@ func (p Payload) Make(kind state.Kind, summary string) state.Event {
 	if kind == state.TurnCompleted {
 		ev.Message = p.LastMessage
 	}
+	if kind == state.PermissionRequested {
+		ev.Question = p.Question()
+	}
 	return ev
 }
 
@@ -74,11 +79,63 @@ func (p Payload) input() map[string]json.RawMessage {
 
 func (p Payload) command() string { return text(p.input()["command"]) }
 
+// Failed builds the event for a tool call that failed. A chain like
+// "go test && kulectl task done" may have stopped before its end, so only the
+// bare command counts: it fails when the sandbox keeps it from reaching kule.
+func (p Payload) Failed() state.Event {
+	if onlyDone.MatchString(p.command()) {
+		return p.Make(state.DoneReported, "")
+	}
+	return p.Make(state.ToolUsed, p.ToolName)
+}
+
+var onlyDone = regexp.MustCompile(`^\s*(?:\S*/)?kulectl task done\s*$`)
+
+// leading are the inputs that say what a tool acts on, best one first.
+var leading = []string{"command", "file_path", "notebook_path", "path", "url", "query", "pattern"}
+
+const maxQuestion = 20_000 // characters
+
+// Question is all of a tool's input, line breaks included: what the user reads
+// before allowing it. Detail is its short form.
+func (p Payload) Question() string {
+	in := p.input()
+	if in == nil {
+		return cut(string(p.ToolInput))
+	}
+	var lines []string
+	for _, key := range leading {
+		if s := text(in[key]); s != "" {
+			lines = append(lines, s)
+			delete(in, key)
+			if key == "command" {
+				delete(in, "description") // the agent's own words, nothing that runs
+			}
+			break
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(in)) {
+		value := text(in[key])
+		if value == "" {
+			value = string(in[key])
+		}
+		lines = append(lines, key+": "+value)
+	}
+	return cut(strings.Join(lines, "\n"))
+}
+
+func cut(s string) string {
+	if r := []rune(s); len(r) > maxQuestion {
+		return string(r[:maxQuestion]) + "\n… (devamı terminalde)"
+	}
+	return s
+}
+
 // Detail is the one line that says what a tool wants to do: the command, or
 // the file, or whatever single text the input holds.
 func (p Payload) Detail() string {
 	in := p.input()
-	for _, key := range []string{"command", "file_path", "notebook_path", "path", "url", "query", "pattern", "description"} {
+	for _, key := range append(slices.Clone(leading), "description") {
 		if s := text(in[key]); s != "" {
 			return s
 		}

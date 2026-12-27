@@ -38,6 +38,7 @@ func TestPossible(t *testing.T) {
 		{state.Waiting, state.ReasonPermissionTerminal, "runVerify markDone stop " + look},
 		{state.Waiting, state.ReasonTurnEnded, "runVerify markDone stop " + look},
 		{state.Waiting, state.ReasonSessionClosed, "restart runVerify markDone stop " + look},
+		{state.Waiting, state.ReasonNoSignal, "runVerify markDone stop " + look},
 		{state.Review, "", "runVerify markDone " + look},
 		{state.Failed, state.ReasonVerifyFailed, "retry markDone " + look},
 		{state.Done, "", "rerun " + look},
@@ -67,7 +68,7 @@ func TestPossible(t *testing.T) {
 
 func (f *fixture) act(key string, action snapshot.ActionID) {
 	f.t.Helper()
-	if err := f.Act(key, action); err != nil {
+	if err := f.Act(key, action, 0); err != nil {
 		f.t.Fatalf("%s %s: %v", key, action, err)
 	}
 }
@@ -75,7 +76,7 @@ func (f *fixture) act(key string, action snapshot.ActionID) {
 func TestActionsReachTheRunner(t *testing.T) {
 	f := online(t, testPlan)
 	f.act("1a", snapshot.ActionStartNow)
-	if f.Act("1a", snapshot.ActionStartNow) == nil {
+	if f.Act("1a", snapshot.ActionStartNow, 0) == nil {
 		t.Error("a second start must be refused")
 	}
 	eventually(t, "the launch", f.run.did("launch 1a"))

@@ -29,6 +29,8 @@ func TestTransitionTable(t *testing.T) {
 		reason  string
 		effects []Effect
 	}{
+		{"finished reset", st(Done), act(Reset), Blocked, "", nil},
+		{"waiting reset", st(Waiting, ReasonPermission), act(Reset), Blocked, "", nil},
 		{"blocked deps", st(Blocked), on(DepsSatisfied), Ready, "", []Effect{EffectSchedule}},
 		{"ready deps changed", st(Ready), on(DepsChanged), Blocked, "", nil},
 		{"queued deps changed", st(Queued), on(DepsChanged), Blocked, "", nil},
@@ -55,6 +57,10 @@ func TestTransitionTable(t *testing.T) {
 		{"permission given in terminal", st(Waiting, ReasonPermission), on(ToolUsed), Running, "", nil},
 		{"expired permission given in terminal", st(Waiting, ReasonPermissionTerminal), on(ToolUsed), Running, "", nil},
 		{"tool while turn ended", st(Waiting, ReasonTurnEnded), on(ToolUsed), Waiting, ReasonTurnEnded, nil},
+		{"launch without a word", st(Ready, ReasonLaunching), on(LaunchSilent), Waiting, ReasonNoSignal, []Effect{EffectNotify}},
+		{"late first word", st(Waiting, ReasonNoSignal), on(SessionStarted), Running, "", nil},
+		{"late first tool", st(Waiting, ReasonNoSignal), on(ToolUsed), Running, "", nil},
+		{"late first turn", st(Waiting, ReasonNoSignal), on(TurnCompleted), Waiting, ReasonTurnEnded, []Effect{EffectNotify}},
 		{"session reopened", st(Waiting, ReasonSessionClosed), on(SessionStarted), Running, "", nil},
 		{"second permission", st(Waiting, ReasonTurnEnded), on(PermissionRequested), Waiting, ReasonPermission, []Effect{EffectNotify}},
 		{"permission expired", st(Waiting, ReasonPermission), on(PermissionExpired), Waiting, ReasonPermissionTerminal, nil},

@@ -56,7 +56,7 @@ func TestNothingRunsBeforeApproval(t *testing.T) {
 		t.Errorf("start: %v", err)
 	}
 	f.fire("1a", state.Event{Kind: state.TurnCompleted})
-	if err := f.Act("1a", snapshot.ActionRunVerify); !errors.Is(err, errNotTrusted) {
+	if err := f.Act("1a", snapshot.ActionRunVerify, 0); !errors.Is(err, errNotTrusted) {
 		t.Errorf("check: %v", err)
 	}
 	if res, err := f.check(mustTask(t, f, "1a")); !errors.Is(err, errNotTrusted) || res.ExitCode == 0 {

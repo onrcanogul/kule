@@ -1,4 +1,5 @@
 import { t } from '../i18n/tr';
+import { visible } from '../lib/text';
 import type { Store } from '../store';
 import { Button, Pane } from './primitives';
 
@@ -8,7 +9,7 @@ export function TrustPane({ commands, store }: { commands: string[]; store: Stor
     <Pane title={<span className="accent">{t('trust.title')}</span>}>
       <div className="trust">
         <p>{t('trust.text')}</p>
-        {commands.map((c) => <div className="command" key={c}><span className="dim">$ </span>{c}</div>)}
+        {commands.map((c) => <div className="command" key={c}><span className="dim">$ </span>{visible(c)}</div>)}
         <div className="trust-buttons">
           <Button variant="primary" onClick={() => store.run(store.backend.trustCommands(commands))}>{t('trust.approve')}</Button>
           <Button onClick={() => store.run(store.backend.editPlan())}>{t('problem.openFile')}</Button>

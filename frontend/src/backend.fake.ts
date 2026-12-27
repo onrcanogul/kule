@@ -27,6 +27,7 @@ export function createFakeBackend(initial: PlanSnapshot, log: (...args: unknown[
     editPlan: note('editPlan'),
     createPlan: note('createPlan'),
     trustCommands: note('trustCommands'),
+    progress: async (choice) => { log('progress', choice); await setPlan({ changed: choice === 'ask' }); },
     addProject: note('addProject'),
     openProject: note('openProject'),
     removeProject: note('removeProject'),

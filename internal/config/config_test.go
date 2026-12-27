@@ -111,3 +111,51 @@ func TestOfferKulectl(t *testing.T) {
 		})
 	}
 }
+
+func TestInstallKulectl(t *testing.T) {
+	dir := t.TempDir()
+	p := Paths{Dir: filepath.Join(dir, ".kule")}
+	app := filepath.Join(dir, "kule.app", "kulectl")
+	put := func(text string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(app), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(app, []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(want string) {
+		t.Helper()
+		info, err := os.Lstat(p.Kulectl())
+		raw, _ := os.ReadFile(p.Kulectl())
+		if err != nil || !info.Mode().IsRegular() || info.Mode()&0o111 == 0 || string(raw) != want {
+			t.Fatalf("%v %v %q", err, info, raw)
+		}
+	}
+	// Earlier versions left a link into the app here.
+	if err := os.MkdirAll(p.Bin(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(app, p.Kulectl()); err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{"bir", "bir", "iki"} {
+		put(text)
+		if err := InstallKulectl(p, app); err != nil {
+			t.Fatal(err)
+		}
+		check(text)
+	}
+	if err := os.RemoveAll(filepath.Dir(app)); err != nil { // the app is moved or its disk image ejected
+		t.Fatal(err)
+	}
+	check("iki")
+	if err := InstallKulectl(p, p.Kulectl()); err != nil { // kulectl run from its own place
+		t.Fatal(err)
+	}
+	check("iki")
+	if InstallKulectl(p, app) == nil {
+		t.Error("a missing source must be reported")
+	}
+}

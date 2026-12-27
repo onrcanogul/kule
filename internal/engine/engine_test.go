@@ -272,6 +272,7 @@ func TestSwitchingProjectsKeepsEachPlan(t *testing.T) {
 	if f.view("1a").Status != state.Running {
 		t.Fatal("first project lost its state")
 	}
+	f.apply("1a", state.Event{Kind: state.SessionEnded}) // a project with open agents stays
 	if err := f.RemoveProject(first); err != nil {
 		t.Fatal(err)
 	}

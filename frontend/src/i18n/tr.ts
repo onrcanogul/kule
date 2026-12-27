@@ -43,6 +43,7 @@ export const tr = {
   'top.projects': 'proje değiştir, açık olan: {name}',
   'top.noProject': 'proje yok',
   'projects.add': 'proje ekle',
+  'projects.reset': 'planı baştan başlat',
   'projects.remove': '{name} projesini kaldır',
   'projects.removeNote': 'yalnızca listeden çıkar, dosyalara dokunulmaz.',
 
@@ -67,6 +68,8 @@ export const tr = {
   'attention.permission': '{agent} izin istiyor: {detail}',
   'attention.permission_terminal': 'terminalde izin bekliyor: {detail}',
   'attention.turn_ended': '{agent} durdu, cevabını bekliyor',
+  'attention.more': 'isteğin devamı var, izin vermeden önce kaydırıp oku',
+  'attention.no_signal': '{agent} açıldı ama haber vermedi. terminalde bir soru bekliyor olabilir',
   'attention.session_closed': '{agent} oturumu kapandı',
   'attention.review': '{agent} işi bitirdi, kontrol etmeni bekliyor',
   'attention.failed': '{agent} bitirdi ama {detail}',
@@ -148,6 +151,7 @@ export const tr = {
   'event.tool_used': 'araç çalıştı: {summary}',
   'event.toolEdit': 'dosya düzenleniyor',
   'event.toolShell': 'komut çalıştırılıyor',
+  'event.launch_silent': 'agent açıldı ama haber vermedi',
   'event.permission_requested': 'izin istendi',
   'event.permission_resolved': 'izin cevaplandı',
   'event.permission_expired': 'izin terminale bırakıldı',
@@ -216,6 +220,12 @@ export const tr = {
   'problem.openFile': 'dosyayı aç',
 
   // trust
+  'progress.title': 'biten görevler ne olsun',
+  'progress.text': 'bu planda bitmiş görünen görevler var: {keys}. aynı işin devamıysa sürdür. yeni bir işse baştan başlat: açık oturumlar kapanır, bütün görevler sıfırlanır. dallar silinmez, commit edilmemiş iş yandaki bir klasöre taşınır.',
+  'progress.none': 'baştan başlatırsan açık oturumlar kapanır, bütün görevler sıfırlanır. dallar silinmez, commit edilmemiş iş yandaki bir klasöre taşınır.',
+  'progress.keep': 'aynı iş, sürdür',
+  'progress.reset': 'baştan başlat',
+  'progress.resetting': 'sıfırlanıyor…',
   'trust.title': 'komutları onayla',
   'trust.text': 'bu plan aşağıdaki kontrol komutlarını bilgisayarında çalıştıracak. sen onaylamadan hiçbir görev başlamaz. komutlar değişirse yeniden sorulur.',
   'trust.approve': 'okudum, onayla',

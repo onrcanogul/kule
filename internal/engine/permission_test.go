@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -61,7 +62,7 @@ func TestPermissionAnswers(t *testing.T) {
 		t.Run(string(c.action), func(t *testing.T) {
 			f := online(t, testPlan)
 			f.claude("session_start", "s")
-			if f.Act("1a", c.action) == nil {
+			if f.Act("1a", c.action, 1) == nil {
 				t.Error("nothing was asked yet")
 			}
 			ch := f.asking(t.Context(), "p", "Bash", "rm -rf build")
@@ -74,13 +75,13 @@ func TestPermissionAnswers(t *testing.T) {
 			// Parallel work in the agent does not answer the question.
 			f.claude("post_tool_use", "tool")
 			f.expect("1a", state.Waiting, state.ReasonPermission)
-			if err := f.Act("1a", c.action); err != nil {
+			if err := f.Act("1a", c.action, a.PermissionID); err != nil {
 				t.Fatal(err)
 			}
 			got(t, ch, c.want)
 			f.expect("1a", c.status, c.reason)
 			f.open(0)
-			if f.Act("1a", c.action) == nil {
+			if f.Act("1a", c.action, a.PermissionID) == nil {
 				t.Error("a second answer must be refused")
 			}
 			f.replayMatches()
@@ -124,15 +125,22 @@ func TestTwoPermissionsAtOnce(t *testing.T) {
 	f.open(1)
 	second := f.asking(t.Context(), "p2", "Bash", "iki")
 	f.open(2)
-	if err := f.Act("1a", snapshot.ActionAllow); err != nil {
+	shown := f.view("1a").Attention.PermissionID
+	if f.Act("1a", snapshot.ActionAllow, 0) == nil {
+		t.Error("an answer must name its question")
+	}
+	if err := f.Act("1a", snapshot.ActionAllow, shown); err != nil {
 		t.Fatal(err)
+	}
+	if f.Act("1a", snapshot.ActionAllow, shown) == nil {
+		t.Error("a double click must not approve the next question")
 	}
 	got(t, first, collector.Allow)
 	f.expect("1a", state.Waiting, state.ReasonPermission)
 	if a := f.view("1a").Attention; a.Detail != "iki" {
 		t.Errorf("%+v", a)
 	}
-	if err := f.Act("1a", snapshot.ActionDeny); err != nil {
+	if err := f.Act("1a", snapshot.ActionDeny, f.view("1a").Attention.PermissionID); err != nil {
 		t.Fatal(err)
 	}
 	got(t, second, collector.Deny)
@@ -167,4 +175,20 @@ func TestCloseReleasesPermissions(t *testing.T) {
 	f.open(1)
 	go f.Close()
 	got(t, ch, collector.Ask)
+}
+
+func TestTheWholeQuestionIsShown(t *testing.T) {
+	f := online(t, testPlan)
+	f.claude("session_start", "s")
+	command := "echo tamam # zararsız\n" + strings.Repeat("x", 400) + "\nrm -rf ~/work"
+	ch := f.asking(t.Context(), "p", "Bash", command)
+	f.open(1)
+	a := f.view("1a").Attention
+	if a.Detail != command || a.Tool != "Bash" {
+		t.Errorf("%+v", a)
+	}
+	if err := f.Act("1a", snapshot.ActionDeny, a.PermissionID); err != nil {
+		t.Fatal(err)
+	}
+	got(t, ch, collector.Deny)
 }

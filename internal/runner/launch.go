@@ -35,9 +35,9 @@ func NewLauncher(ctx context.Context, paths config.Paths) (Launcher, error) {
 	if err != nil {
 		return Launcher{}, err
 	}
-	sys := System{Path: LoginPath(ctx)}
+	sys := NewSystem(ctx)
 	return Launcher{
-		Git: Git{Exec: sys}, Tmux: Tmux{Exec: sys, Pause: 300 * time.Millisecond}, Exec: sys, Checks: &Verifier{Path: sys.Path},
+		Git: Git{Exec: sys}, Tmux: Tmux{Exec: sys, Pause: 300 * time.Millisecond}, Exec: sys, Checks: &Verifier{Env: sys.Env},
 		Paths: paths, Home: home, Path: sys.Path, Now: time.Now, Settle: 700 * time.Millisecond,
 	}, nil
 }
@@ -56,11 +56,13 @@ type Job struct {
 	Project string // project root
 	Plan    string // plan name
 	PlanID  int64
+	TaskID  int64
 	Key     string
 	Title   string
 	Prompt  string
 	Verify  string
 	Agent   string
+	Branch  string   // branch of an earlier launch, if any
 	Base    string   // branch to start from; the main branch when empty or gone
 	Tmux    string   // name of the session opened earlier, if any
 	Command []string // argument template from config.yaml; empty means the agent's default
@@ -72,7 +74,7 @@ func (j Job) Session() string {
 	if j.Tmux != "" { // the plan may have been renamed since
 		return j.Tmux
 	}
-	return SessionName(j.Plan+" "+strconv.FormatInt(j.PlanID, 10), j.Key)
+	return SessionName(j.Plan, j.Key, j.TaskID)
 }
 
 // Workspace is where a job runs.
@@ -109,7 +111,7 @@ func (l Launcher) launch(ctx context.Context, j Job, note string) (w Workspace, 
 	if j.Base != "" && !l.Git.BranchExists(ctx, j.Project, j.Base) {
 		j.Base = "" // merged and deleted
 	}
-	w.Worktree, err = l.Git.Create(ctx, j.Project, j.Key, j.Title, j.Base)
+	w.Worktree, err = l.Git.Create(ctx, j.Project, j.Key, j.Title, j.Base, j.Branch)
 	if err != nil {
 		return w, err
 	}
@@ -200,6 +202,14 @@ func (l Launcher) SendPrompt(ctx context.Context, j Job, text string) (w Workspa
 
 // Kill ends the job's session.
 func (l Launcher) Kill(ctx context.Context, j Job) error { return l.Tmux.Kill(ctx, j.Session()) }
+
+// SetAside clears the way for a task that starts over.
+func (l Launcher) SetAside(ctx context.Context, j Job, worktree string) error {
+	if worktree == "" {
+		return nil
+	}
+	return l.Git.SetAside(ctx, j.Project, worktree)
+}
 
 // Sessions lists the open tmux sessions by name.
 func (l Launcher) Sessions(ctx context.Context) (map[string]bool, error) { return l.Tmux.Sessions(ctx) }

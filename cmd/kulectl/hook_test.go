@@ -278,8 +278,8 @@ func TestInstallHooksCommand(t *testing.T) {
 			t.Errorf("%s: %v %s", path, err, raw)
 		}
 	}
-	if target, err := os.Readlink(p.Kulectl()); err != nil || !filepath.IsAbs(target) {
-		t.Errorf("%q %v", target, err)
+	if info, err := os.Lstat(p.Kulectl()); err != nil || !info.Mode().IsRegular() {
+		t.Errorf("%v %v", info, err)
 	}
 	if code, out, _ = call(t, "", "install-hooks", "--agent", "claude"); code != 0 || !strings.Contains(out, "zaten kurulu") || strings.Contains(out, "codex") {
 		t.Errorf("%d %q", code, out)

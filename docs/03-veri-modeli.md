@@ -100,6 +100,7 @@ CREATE TABLE plans (
   auto_advance   INTEGER NOT NULL DEFAULT 1,
   auto_verify    INTEGER NOT NULL DEFAULT 1,
   run_state      TEXT NOT NULL DEFAULT 'idle',
+  changed        INTEGER NOT NULL DEFAULT 0, -- biten görevler bu plana mı ait? (K-22)
   trusted_hash   TEXT NOT NULL DEFAULT '',
   started_at     TEXT,
   created_at     TEXT NOT NULL
@@ -209,6 +210,7 @@ Notlar:
 - Zamanlar UTC, RFC 3339 metin.
 - `tasks.status` türetilmiş veridir: `events` tablosu baştan oynatılarak yeniden hesaplanabilmelidir. Bunun testi 1c görevinde yazılır.
 - Plan dosyası değiştiğinde görevler `key` üzerinden eşlenir: mevcut görevlerin durumu korunur, yeni görevler eklenir, dosyadan silinen görevler veritabanından silinmez, `removed` olarak işaretlenir.
+- İstisna: biten bir görevin prompt'u ya da planın adı değişirse `plans.changed` işaretlenir (K-22). Kullanıcı "sürdür" ya da "baştan başlat" diyene kadar yeni görev başlamaz.
 
 ## 3. Arayüz sözleşmesi: `PlanSnapshot`
 
@@ -269,6 +271,7 @@ export interface PlanView {
   totalCount: number;
   startedAt?: string;
   finishedAt?: string;
+  changed?: boolean; // biten görevler bu plana mı ait? cevap gelene kadar görev başlamaz
   pendingCommands?: string[];
 }
 
@@ -305,8 +308,10 @@ export interface TaskEvent {
 }
 
 export interface Attention {
-  kind: 'permission' | 'permission_terminal' | 'turn_ended' | 'session_closed' | 'review' | 'failed';
-  detail?: string;
+  kind: 'permission' | 'permission_terminal' | 'turn_ended' | 'session_closed' | 'no_signal' | 'review' | 'failed';
+  detail?: string; // izin için: isteğin tamamı, satır sonlarıyla
+  tool?: string;
+  permissionId?: number; // cevapla birlikte geri gönderilir
   primary: ActionId;
   secondary: ActionId;
   since: string;

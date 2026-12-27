@@ -7,7 +7,7 @@
 .menu-row { border-radius: var(--r-row); }
 .menu-row[data-open='true'] { padding-bottom: 8px; background: var(--surface-sel); }
 .menu-task { display: grid; grid-template-columns: 12px minmax(26px, auto) minmax(0, 1fr) auto; align-items: center; column-gap: 10px; width: 100%; min-height: 52px; padding: 4px 8px; background: none; border: 0; border-radius: var(--r-row); text-align: left; }
-.menu-detail { padding: 0 8px 8px 56px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.menu-detail { margin: 0 8px 8px 56px; overflow-wrap: anywhere; }
 .menu-actions { display: flex; gap: 8px; padding: 0 8px 0 56px; }
 .menu-actions .btn, .menu-buttons .btn { flex: 1; padding: 0 8px; }
 .menu-next { padding: 0 14px; overflow-wrap: anywhere; }

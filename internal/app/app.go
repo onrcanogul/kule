@@ -39,8 +39,8 @@ func Run(assets fs.FS) error {
 	defer logFile.Close()
 	log := slog.New(slog.NewTextHandler(logFile, nil))
 
-	if err := linkKulectl(paths); err != nil {
-		log.Error("kulectl not linked", "error", err)
+	if err := installKulectl(paths); err != nil {
+		log.Error("kulectl not installed", "error", err)
 	}
 
 	notify := &notifier{log: log}
@@ -67,9 +67,9 @@ func Run(assets fs.FS) error {
 	return errors.Join(app.Run(), eng.Close())
 }
 
-// linkKulectl points ~/.kule/bin/kulectl at the copy shipped next to this
-// program, so hooks and sessions survive a moved or updated app.
-func linkKulectl(paths config.Paths) error {
+// installKulectl copies the kulectl shipped next to this program to
+// ~/.kule/bin, so hooks and sessions survive a moved, updated or deleted app.
+func installKulectl(paths config.Paths) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -77,7 +77,7 @@ func linkKulectl(paths config.Paths) error {
 	if exe, err = filepath.EvalSymlinks(exe); err != nil {
 		return err
 	}
-	return config.LinkKulectl(paths, filepath.Join(filepath.Dir(exe), "kulectl"))
+	return config.InstallKulectl(paths, filepath.Join(filepath.Dir(exe), "kulectl"))
 }
 
 // openFile shows a file in the user's editor: the app registered for its type,

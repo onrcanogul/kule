@@ -40,11 +40,15 @@ func WorktreePath(project, key string) string {
 }
 
 // Create returns the task's worktree, making it when needed. base may be empty
-// for the project's main branch.
-func (g Git) Create(ctx context.Context, project, key, title, base string) (Worktree, error) {
+// for the project's main branch. branch is the one the task had before, if any;
+// a task without one gets a branch of its own.
+func (g Git) Create(ctx context.Context, project, key, title, base, branch string) (Worktree, error) {
 	changes.Lock()
 	defer changes.Unlock()
-	w := Worktree{Path: WorktreePath(project, key), Branch: Branch(key, title)}
+	w := Worktree{Path: WorktreePath(project, key), Branch: branch}
+	if branch == "" || !g.BranchExists(ctx, project, branch) {
+		w.Branch = g.freeBranch(ctx, project, Branch(key, title))
+	}
 	if base == "" {
 		var err error
 		if base, err = g.MainBranch(ctx, project); err != nil {
@@ -52,7 +56,15 @@ func (g Git) Create(ctx context.Context, project, key, title, base string) (Work
 		}
 	}
 	w.Base = base
-	if g.Exists(ctx, w.Path) {
+	found := g.Exists(ctx, w.Path)
+	if _, err := os.Stat(w.Path); err == nil && !found {
+		// The project folder was moved: tell both sides where the other one is.
+		if _, err := g.run(ctx, project, "worktree", "repair", w.Path); err != nil {
+			return w, err
+		}
+		found = g.Exists(ctx, w.Path)
+	}
+	if found {
 		branch, err := g.run(ctx, w.Path, "rev-parse", "--abbrev-ref", "HEAD")
 		if err != nil {
 			return w, err
@@ -66,9 +78,16 @@ func (g Git) Create(ctx context.Context, project, key, title, base string) (Work
 	if err := g.exclude(ctx, project, ".kule/"); err != nil {
 		return w, err
 	}
-	// Forget worktrees whose directory was deleted by hand.
-	if _, err := g.run(ctx, project, "worktree", "prune"); err != nil {
-		return w, err
+	// Forget this worktree in case its directory was deleted by hand. Others
+	// may be on a disk that is not plugged in.
+	if _, err := os.Stat(w.Path); errors.Is(err, os.ErrNotExist) {
+		list, err := g.run(ctx, project, "worktree", "list", "--porcelain")
+		if err == nil && strings.Contains(list+"\n", "worktree "+w.Path+"\n") {
+			_, err = g.run(ctx, project, "worktree", "remove", w.Path)
+		}
+		if err != nil {
+			return w, err
+		}
 	}
 	args := []string{"worktree", "add", w.Path}
 	if g.BranchExists(ctx, project, w.Branch) {
@@ -82,6 +101,14 @@ func (g Git) Create(ctx context.Context, project, key, title, base string) (Work
 	}
 	w.Created = true
 	return w, nil
+}
+
+func (g Git) freeBranch(ctx context.Context, project, name string) string {
+	free := name
+	for n := 2; g.BranchExists(ctx, project, free); n++ {
+		free = fmt.Sprintf("%s-%d", name, n)
+	}
+	return free
 }
 
 // Exists reports whether path is the top of a working worktree.
@@ -109,6 +136,28 @@ func (g Git) Remove(ctx context.Context, project, path string) error {
 	changes.Lock()
 	defer changes.Unlock()
 	return g.remove(ctx, project, path)
+}
+
+// SetAside takes a worktree out of its place: a clean one is removed, one with
+// uncommitted work moves next door. The branch stays in both cases.
+func (g Git) SetAside(ctx context.Context, project, path string) error {
+	changes.Lock()
+	defer changes.Unlock()
+	if !g.Exists(ctx, path) {
+		return nil
+	}
+	err := g.remove(ctx, project, path)
+	if !errors.Is(err, ErrDirty) {
+		return err
+	}
+	for n := 1; ; n++ {
+		to := fmt.Sprintf("%s-onceki-%d", path, n)
+		if _, err := os.Lstat(to); err == nil {
+			continue
+		}
+		_, err := g.run(ctx, project, "worktree", "move", path, to)
+		return err
+	}
 }
 
 func (g Git) remove(ctx context.Context, project, path string) error {

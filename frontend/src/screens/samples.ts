@@ -31,6 +31,7 @@ export const samples: Record<string, PlanSnapshot> = {
     agents: base.agents.map((a) => ({ ...a, openSessions: 0, taskKeys: [] })),
     plan: { ...base.plan, runState: 'idle', doneCount: 0, activeSessions: 0, startedAt: undefined },
   },
+  changed: { ...base, plan: { ...base.plan, changed: true } },
   untrusted: { ...base, plan: { ...base.plan, pendingCommands: ['go test ./internal/user/...', 'go test ./internal/stock/...'] } },
   finished: {
     ...mapTasks(base, (x) => ({ ...reset(x), status: 'done', since: '2026-12-27T11:00:00Z', branch: `task/${x.key}` })),

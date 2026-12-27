@@ -15,7 +15,7 @@ import (
 
 func system(t *testing.T) System {
 	t.Helper()
-	return System{Path: LoginPath(t.Context())}
+	return NewSystem(t.Context())
 }
 
 func repo(t *testing.T) (Git, string) {
@@ -36,11 +36,11 @@ func repo(t *testing.T) (Git, string) {
 func TestWorktreeLifecycle(t *testing.T) {
 	g, dir := repo(t)
 	ctx := t.Context()
-	w, err := g.Create(ctx, dir, "1a", "Şema", "")
+	w, err := g.Create(ctx, dir, "1a", "Şema", "", "")
 	if err != nil || !w.Created || w.Branch != "task/1a-sema" || w.Base != "trunk" {
 		t.Fatalf("%+v %v", w, err)
 	}
-	again, err := g.Create(ctx, dir, "1a", "Başlık değişti", "")
+	again, err := g.Create(ctx, dir, "1a", "Başlık değişti", "", "")
 	if err != nil || again.Created || again.Branch != w.Branch || again.Path != w.Path {
 		t.Fatalf("%+v %v", again, err)
 	}
@@ -64,7 +64,7 @@ func TestWorktreeLifecycle(t *testing.T) {
 	}
 
 	// The next task starts from this one's branch.
-	next, err := g.Create(ctx, dir, "1b", "Sonraki", w.Branch)
+	next, err := g.Create(ctx, dir, "1b", "Sonraki", w.Branch, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,15 +84,16 @@ func TestWorktreeLifecycle(t *testing.T) {
 	if diff, err := g.Diff(ctx, dir, w.Path, w.Base, w.Branch); err != nil || !strings.Contains(diff, "+iş") {
 		t.Errorf("%q %v", diff, err)
 	}
-	back, err := g.Create(ctx, dir, "1a", "Şema", "")
-	if err != nil || !back.Created || back.newRef {
+	back, err := g.Create(ctx, dir, "1a", "Yeni başlık", "", w.Branch)
+	if err != nil || !back.Created || back.newRef || back.Branch != w.Branch {
 		t.Fatalf("the branch must be picked up again: %+v %v", back, err)
 	}
 	os.RemoveAll(back.Path) // deleted by hand
-	if _, err := g.Create(ctx, dir, "1a", "Şema", ""); err != nil {
-		t.Error(err)
+	fresh, err := g.Create(ctx, dir, "1a", "Şema", "", "")
+	if err != nil || fresh.Branch != w.Branch+"-2" {
+		t.Errorf("a task that starts over must not land on its old branch: %+v %v", fresh, err)
 	}
-	if _, err := g.Create(ctx, dir, "2a", "x", "yok"); err == nil {
+	if _, err := g.Create(ctx, dir, "2a", "x", "yok", ""); err == nil {
 		t.Error("a missing base must be an error")
 	}
 }
@@ -103,7 +104,7 @@ func TestParallelCreate(t *testing.T) {
 	errs := make(chan error, n)
 	for i := range n {
 		go func() {
-			w, err := g.Create(t.Context(), dir, fmt.Sprint(i), "x", "")
+			w, err := g.Create(t.Context(), dir, fmt.Sprint(i), "x", "", "")
 			if err == nil {
 				err = g.Exclude(t.Context(), w.Path, fmt.Sprintf("/file-%d", i))
 			}
@@ -188,5 +189,113 @@ func TestLoginPathFindsPrograms(t *testing.T) {
 	}
 	if _, err := system(t).LookPath("no-such-program"); !errors.Is(err, ErrNotInstalled) {
 		t.Error(err)
+	}
+}
+
+func TestSetAside(t *testing.T) {
+	g, dir := repo(t)
+	ctx := t.Context()
+	for _, dirty := range []bool{false, true, true} {
+		w, err := g.Create(ctx, dir, "1a", "Şema", "", "")
+		if err != nil || !w.Created {
+			t.Fatalf("%+v %v", w, err)
+		}
+		if dirty {
+			if err := os.WriteFile(filepath.Join(w.Path, "x.txt"), []byte("iş\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := g.SetAside(ctx, dir, w.Path); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(w.Path); err == nil || !g.BranchExists(ctx, dir, w.Branch) {
+			t.Error("the worktree must go, its branch must stay")
+		}
+	}
+	for _, n := range []string{"1", "2"} {
+		if _, err := os.Stat(WorktreePath(dir, "1a") + "-onceki-" + n + "/x.txt"); err != nil {
+			t.Error("uncommitted work is lost:", err)
+		}
+	}
+	if err := g.SetAside(ctx, dir, WorktreePath(dir, "yok")); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestMovedProject(t *testing.T) {
+	g, dir := repo(t)
+	ctx := t.Context()
+	w, err := g.Create(ctx, dir, "1a", "Şema", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(w.Path, "x.txt"), []byte("iş\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.run(ctx, w.Path, "add", "x.txt"); err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(t.TempDir(), "takili-degil") // on a disk that is not plugged in
+	if _, err := g.run(ctx, dir, "worktree", "add", "-b", "benim", other); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(other, other+"-x"); err != nil {
+		t.Fatal(err)
+	}
+	moved := dir + " yeni"
+	if err := os.Rename(dir, moved); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(moved) })
+	again, err := g.Create(ctx, moved, "1a", "Şema", "", w.Branch)
+	if err != nil || again.Created || again.Branch != w.Branch {
+		t.Fatalf("%+v %v", again, err)
+	}
+	if status, err := g.run(ctx, again.Path, "status", "--porcelain"); err != nil || status != "A  x.txt" {
+		t.Errorf("staged work is lost: %q %v", status, err)
+	}
+	if _, err := g.Create(ctx, moved, "2a", "x", "", ""); err != nil {
+		t.Error(err)
+	}
+	if list, err := g.run(ctx, moved, "worktree", "list"); err != nil || !strings.Contains(list, "[benim]") {
+		t.Errorf("the user's own worktree was forgotten: %s %v", list, err)
+	}
+}
+
+func TestSessionInADirectoryWithAHash(t *testing.T) {
+	tm, ctx := tmux(t), t.Context()
+	for i, name := range []string{"C#Server", "C#Projects", "#{x}", "a#b c"} {
+		dir := filepath.Join(t.TempDir(), name)
+		if err := os.Mkdir(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		session := fmt.Sprintf("kule-test-hash-%d", i)
+		if err := tm.Start(ctx, session, dir, []string{"PATH=/usr/bin:/bin"}, []string{"/bin/sh", "-c", "pwd > here; cat"}); err != nil {
+			t.Fatal(err)
+		}
+		await(t, "the program in "+name, func() bool { _, err := os.Stat(filepath.Join(dir, "here")); return err == nil })
+	}
+}
+
+func TestLoginEnvironment(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("ZDOTDIR", home)
+	t.Setenv("SHELL", "/bin/zsh")
+	if err := os.WriteFile(filepath.Join(home, ".zshrc"), []byte("echo merhaba\nexport KULE_X='iki\nsatır' PATH=/ozel:$PATH\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := NewSystem(t.Context())
+	if !strings.HasPrefix(s.Path, "/ozel:") {
+		t.Error(s.Path)
+	}
+	out, err := s.Run(t.Context(), Command{Args: []string{"/bin/sh", "-c", `printf '%s|%s' "$KULE_X" "${PATH%%:*}"`}})
+	if err != nil || out != "iki\nsatır|/ozel" {
+		t.Errorf("%q %v", out, err)
+	}
+	v := Verifier{Env: s.Env}
+	res, err := v.Run(t.Context(), Check{Dir: home, Command: `test "$KULE_X" = "$(printf 'iki\nsatır')"`, Log: filepath.Join(home, "log"), Timeout: time.Minute})
+	if err != nil || res.ExitCode != 0 {
+		t.Errorf("%+v %v", res, err)
 	}
 }

@@ -71,7 +71,7 @@ Her durum üç şeyle birlikte gösterilir: şekil, renk, metin.
 | `running` | 3px halka, yavaş yanıp sönen | `--run` | çalışıyor |
 | `verifying` | 3px halka, yanıp sönen | `--run` | kontrol ediliyor |
 | `waiting` (permission) | dolu yuvarlak köşeli kare | `--accent` | izin bekliyor |
-| `waiting` (turn_ended, session_closed) | dolu yuvarlak köşeli kare | `--accent` | cevap bekliyor |
+| `waiting` (turn_ended, session_closed, no_signal) | dolu yuvarlak köşeli kare | `--accent` | cevap bekliyor |
 | `review` | dolu yuvarlak köşeli kare | `--review` | kontrol sende |
 | `failed` | dolu yuvarlak köşeli kare | `--fail` | kontrol kaldı |
 | `ready` | 2px halka | `--text` | hazır |
@@ -131,6 +131,7 @@ Cümle ve düğmeler:
 | Durum | Cümle | Birincil | İkincil |
 |---|---|---|---|
 | `waiting` / permission | `{agent} izin istiyor: {komut}` | izin ver | reddet |
+| `waiting` / no_signal | `{agent} açıldı ama haber vermedi. terminalde bir soru bekliyor olabilir` | terminale git | durdur |
 | `waiting` / turn_ended | `{agent} durdu, cevabını bekliyor` | terminale git | bitti say |
 | `waiting` / session_closed | `{agent} oturumu kapandı` | yeniden başlat | bitti say |
 | `review` | `{agent} işi bitirdi, kontrol etmeni bekliyor` | kontrolü çalıştır | diff'i aç |
@@ -268,6 +269,10 @@ Sistem izni ilk bildirimde istenir. İzin durumu yardım penceresinde (`?`) yaza
 | Collector portu dolu | Şerit: `4317 portu kullanımda` + `başka port dene` |
 
 ### Bağlantılar penceresi
+
+`biten görevler ne olsun` paneli plan panelinin altında çıkar: plan adı ya da biten bir görevin prompt'u değişince, veya proje menüsünden `planı baştan başlat` seçilince. İki düğmesi var: `aynı iş, sürdür` ve `baştan başlat` (K-22).
+
+İzin isteği satır sonlarıyla ve eksiksiz yazılır; 12 satırı aşarsa kaydırılır ve altında devamı olduğu söylenir. Görünmeyen ya da yazı yönünü çeviren karakterler `\u{202e}` gibi açık yazılır.
 
 Sağ üstteki bağlantı göstergesi bir düğmedir ve `bağlantılar` penceresini açar: olay dinleyici, claude code, codex, tmux, kulectl alt alta; her birinde durum ve gerekiyorsa tek düğme. `bağla` ve `bağlantıyı kaldır` sonrası değişen dosyanın ve yedeğin yolu burada yazar.
 

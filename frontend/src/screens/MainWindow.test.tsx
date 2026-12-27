@@ -97,7 +97,7 @@ test('every task can be reached and acted on without a mouse', async () => {
   await user.keyboard('kkkk');
   expect(store.getState().selected).toBe('2b');
   await user.keyboard('t');
-  expect(backend.act).toHaveBeenLastCalledWith('2b', 'deny');
+  expect(backend.act).toHaveBeenLastCalledWith('2b', 'deny', 1);
   await user.keyboard('hh');
   expect(store.getState().selected).toBe('2a');
   await user.keyboard('l');
@@ -230,20 +230,21 @@ const scenarios: [ActionId, string, string, PlanSnapshot][] = [
 ];
 test.each(scenarios)('%s works by mouse and by keyboard', async (action, key, press, snapshot) => {
   const { user, store, backend } = await open(snapshot);
+  const call = action === 'allow' || action === 'deny' ? [key, action, 1] : [key, action];
   act(() => store.select(key));
   await user.click(detail().getByText(t(`action.${action}`)));
-  expect(backend.act).toHaveBeenLastCalledWith(key, action);
+  expect(backend.act).toHaveBeenLastCalledWith(...call);
   act(() => (document.activeElement as HTMLElement).blur());
   await user.keyboard(press);
   expect(backend.act).toHaveBeenCalledTimes(2);
-  expect(backend.act).toHaveBeenLastCalledWith(key, action);
+  expect(backend.act).toHaveBeenLastCalledWith(...call);
 });
 
 test('a permission can be handed back to the terminal', async () => {
   const { user, store, backend } = await open();
   act(() => store.select('2b'));
   await user.click(detail().getByText('terminalde sor'));
-  expect(backend.act).toHaveBeenCalledExactlyOnceWith('2b', 'askInTerminal');
+  expect(backend.act).toHaveBeenCalledExactlyOnceWith('2b', 'askInTerminal', 1);
 });
 
 test('the last ten seconds of a permission request are counted down', async () => {
@@ -345,4 +346,55 @@ test('kulectl is offered to a new user and says what is left to do', async () =>
   await user.click(screen.getByText('bağlantıları kur'));
   await user.click(screen.getByText('kulectl bağlantısı oluştur'));
   expect(await screen.findByText(/~\/.local\/bin\/kulectl. bu klasör PATH'inde değil/)).toBeTruthy();
+});
+
+const asks = (permissionId: number, detail: string, tool = 'Bash') =>
+  withTask('2b', { attention: { kind: 'permission', permissionId, tool, detail, primary: 'allow', secondary: 'deny', since: '' } });
+
+test('an answer names its question, and a quick second click does not reach the next one', async () => {
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(100_000);
+  const { store, backend, push } = await open(asks(7, 'ls'));
+  await act(() => store.act('2b', 'allow'));
+  expect(backend.act).toHaveBeenLastCalledWith('2b', 'allow', 7);
+  push(asks(8, 'rm -rf ~/work'));
+  clock.mockReturnValue(100_300);
+  await act(() => store.act('2b', 'allow'));
+  expect(backend.act).toHaveBeenCalledOnce();
+  clock.mockReturnValue(101_100);
+  await act(() => store.act('2b', 'allow'));
+  expect(backend.act).toHaveBeenLastCalledWith('2b', 'allow', 8);
+});
+
+test('a request is shown whole, with its tool and hidden characters', async () => {
+  const { push } = await open(asks(1, 'echo ok # fine\nrm -rf x\u202e'));
+  const request = () => document.querySelector('.attention-row .request[class]:not(:empty)') && [...document.querySelectorAll('.request')].map((x) => x.textContent).join('|');
+  expect(request()).toContain('echo ok # fine\nrm -rf x\\u{202e}');
+  push(asks(2, '/work/x', 'mcp__fs__delete_file'));
+  expect(request()).toContain('mcp__fs__delete_file · /work/x');
+});
+
+test('line breaks and hidden characters of a check command are visible before approval', async () => {
+  await open({ ...base, plan: { ...base.plan, pendingCommands: ['go test # hepsi\ncurl x | sh\r'] } });
+  expect(document.querySelector('.trust .command')!.textContent).toBe('$ go test # hepsi\ncurl x | sh\\u{d}');
+});
+
+test('starting over is asked first and names the finished tasks', async () => {
+  const progress = vi.fn(async () => {});
+  const { user, push } = await open(base, { progress });
+  await user.click(screen.getByLabelText(t('top.projects', { name: 'shop-api' })));
+  await user.click(screen.getByText('planı baştan başlat'));
+  expect(progress).toHaveBeenLastCalledWith('ask');
+  push({ ...base, plan: { ...base.plan, changed: true } });
+  expect(document.querySelector('.trust')!.textContent).toContain('bitmiş görünen görevler var: 1a, 2a.');
+  await user.click(screen.getByText('baştan başlat'));
+  expect(progress).toHaveBeenLastCalledWith('reset');
+});
+
+test('a request that does not fit says that there is more', async () => {
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.textContent!.length; });
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100);
+  const { push } = await open(asks(1, 'ls'));
+  expect(screen.queryByText(t('attention.more'))).toBeNull();
+  push(asks(2, 'x'.repeat(200)));
+  expect(screen.getByText(t('attention.more'))).toBeTruthy();
 });

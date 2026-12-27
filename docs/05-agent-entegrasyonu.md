@@ -37,7 +37,7 @@ Bu komut agent'ın her adımında çalışır; yanlış davranırsa agent'ı yav
 
 ### Hook komutunun yolu
 
-Örneklerde kısalık için `kulectl` yazıyor; ayar dosyasına tam yol yazılır: `~/.kule/bin/kulectl hook <agent>`. Bu, uygulamanın içindeki ikiliye giden sabit bir bağlantıdır ve her açılışta tazelenir. Böylece uygulama taşınsa da hook'lar bozulmaz ve Codex'in güven özeti değişmez. Kule'nin açtığı oturumlarda aynı dizin `PATH`'in başındadır.
+Örneklerde kısalık için `kulectl` yazıyor; ayar dosyasına tam yol yazılır: `~/.kule/bin/kulectl hook <agent>`. Bu, uygulamanın içindeki ikilinin kopyasıdır ve her açılışta tazelenir (K-24). Böylece uygulama taşınsa ya da silinse de hook'lar bozulmaz ve Codex'in güven özeti değişmez. Kule'nin açtığı oturumlarda aynı dizin `PATH`'in başındadır.
 
 ## 2. Claude Code
 
@@ -202,7 +202,7 @@ Bir görev başlatılırken sırayla:
    Kontrol komutu: go test ./internal/stock/...
    ```
 
-4. **Oturum:** `tmux new-session -d -s kule-<plan>-<no>-<görev> -c <worktree> -e KULE_TASK_ID=<görev> -e KULE_PLAN_ID=<plan> -- <agent komutu>`.
+4. **Oturum:** `tmux new-session -d -s kule-<plan>-<görev>-<no> -c <worktree> -e KULE_TASK_ID=<görev> -e KULE_PLAN_ID=<plan> -- <agent komutu>`.
    tmux 3.2 ya da üstü gerekir (`-e`). Komut kabuktan geçmez. `PATH` `-e` ile değil `/usr/bin/env PATH=...` ile verilir; tmux yeni oturumda `PATH` için her zaman çağıranınkini kullanıyor. `PATH`, kullanıcının oturum kabuğundan alınır; Finder'dan açılan uygulama Homebrew'u göremez.
    Oturum bir saniyeye kalmadan kapanırsa başlatma başarısız sayılır; o adıma kadar yapılanlar geri alınır.
 5. İlk `SessionStart` olayı geldiğinde agent'ın oturum kimliği göreve bağlanır.

@@ -1,10 +1,11 @@
 import { t } from '../i18n/tr';
-import { attentionSentence, findTask } from '../lib/tasks';
+import { findTask } from '../lib/tasks';
 import { duration } from '../lib/time';
 import type { Store, UiState } from '../store';
 import type { PlanSnapshot, TaskView } from '../types/snapshot';
 import { ActionButton } from './ActionButton';
 import { Marker, Pane } from './primitives';
+import { Sentence } from './Sentence';
 
 const COUNTDOWN_SECONDS = 10;
 
@@ -36,7 +37,7 @@ function AttentionRow({ task, store, ui, now }: { task: TaskView; store: Store; 
         <span className="strong">{task.key}</span>
         <span className="wrap">
           <span className="line">{task.title}</span>
-          <span className="line dim">{attentionSentence(task)}</span>
+          <Sentence task={task} />
         </span>
       </button>
       {left <= COUNTDOWN_SECONDS && <span className="dim">{t('attention.expires', { n: Math.max(0, left) })}</span>}

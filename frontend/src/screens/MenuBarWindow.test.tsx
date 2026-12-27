@@ -45,7 +45,7 @@ test('the open row shows what is asked before it can be allowed', async () => {
   const { backend, user } = await open({ ...base, attention: ['2b'] });
   expect(document.body.textContent).toContain('docker compose up -d postgres');
   await user.click(screen.getByText('izin ver'));
-  expect(backend.act).toHaveBeenCalledWith('2b', 'allow');
+  expect(backend.act).toHaveBeenCalledWith('2b', 'allow', 1);
 });
 
 test('a row, a diff and the button open the main window', async () => {

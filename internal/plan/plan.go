@@ -311,10 +311,11 @@ func (p *parser) key(n *yaml.Node, what string, seen map[string]int) string {
 	if !keyPattern.MatchString(key) {
 		p.fail(line, "%s kimliği %q yalnızca harf, rakam, nokta, tire ve alt çizgi içerebilir", what, key)
 	}
-	if first, dup := seen[key]; dup {
+	same := strings.ToLower(key) // the disk does not tell 1A from 1a either
+	if first, dup := seen[same]; dup {
 		p.fail(line, "%s kimliği %q daha önce %d. satırda kullanılmış", what, key, first)
 	} else {
-		seen[key] = line
+		seen[same] = line
 	}
 	return key
 }

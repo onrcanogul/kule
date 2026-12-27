@@ -66,7 +66,7 @@ func changeHooks(install bool, only, scope string, stdout io.Writer) error {
 			self, err = filepath.EvalSymlinks(self)
 		}
 		if err == nil {
-			err = config.LinkKulectl(paths, self)
+			err = config.InstallKulectl(paths, self)
 		}
 		if err != nil {
 			return err

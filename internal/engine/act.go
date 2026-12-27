@@ -77,8 +77,9 @@ func possible(t store.Task, action snapshot.ActionID) error {
 	return nil
 }
 
-// Act performs a user action on a task.
-func (e *Engine) Act(key string, action snapshot.ActionID) error {
+// Act performs a user action on a task. permission is the id of the request
+// that was on screen when the user answered it; other actions ignore it.
+func (e *Engine) Act(key string, action snapshot.ActionID, permission int64) error {
 	t, err := e.task(key)
 	if err != nil {
 		return err
@@ -92,6 +93,11 @@ func (e *Engine) Act(key string, action snapshot.ActionID) error {
 				return err
 			}
 		}
+		if action == snapshot.ActionStartNow {
+			if err := e.mustBeSettled(t.PlanID); err != nil {
+				return err
+			}
+		}
 		applied, err := e.emit(t.ID, state.Event{Kind: state.UserAction, Action: to, Summary: string(action)})
 		if err == nil && applied.Effects == nil {
 			return errNotNow // something else happened to the task in between
@@ -99,7 +105,7 @@ func (e *Engine) Act(key string, action snapshot.ActionID) error {
 		return err
 	}
 	if d, ok := answers[action]; ok {
-		return e.answer(t, d)
+		return e.answer(t, d, permission)
 	}
 	switch action {
 	case snapshot.ActionOpenTerminal:

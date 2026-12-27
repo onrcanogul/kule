@@ -37,7 +37,7 @@ func Build(st *store.Store, planID int64, now time.Time, staleAfter time.Duratio
 	}
 
 	snap.Plan = Plan{
-		Name: plan.Name, RunState: plan.RunState, MaxParallel: plan.MaxParallel, AutoAdvance: plan.AutoAdvance,
+		Name: plan.Name, RunState: plan.RunState, Changed: plan.Changed, MaxParallel: plan.MaxParallel, AutoAdvance: plan.AutoAdvance,
 		TotalCount: len(tasks), StartedAt: store.FormatTime(plan.StartedAt),
 	}
 	status := map[string]state.Status{}
@@ -183,9 +183,12 @@ func attention(st *store.Store, t store.Task, verify *VerifyResult, pending map[
 		}
 	case t.State.Reason == state.ReasonSessionClosed:
 		a.Kind, a.Primary, a.Secondary = AttentionSessionClosed, ActionRestart, ActionMarkDone
+	case t.State.Reason == state.ReasonNoSignal:
+		a.Kind, a.Primary, a.Secondary = AttentionNoSignal, ActionOpenTerminal, ActionStop
 	case t.State.Reason == state.ReasonPermission, t.State.Reason == state.ReasonPermissionTerminal:
 		if p, ok := pending[t.ID]; ok {
 			a.Kind, a.Primary, a.Secondary = AttentionPermission, ActionAllow, ActionDeny
+			a.PermissionID, a.Tool = p.ID, p.Tool
 			a.Detail, a.ExpiresAt = p.Detail, store.FormatTime(p.ExpiresAt)
 			return a, nil
 		}

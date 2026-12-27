@@ -28,6 +28,7 @@ export interface UiState {
 }
 
 const MESSAGE_MS = 6000;
+const UNREAD_MS = 1000; // a click this soon after a question changed was meant for the old one
 
 export type Store = ReturnType<typeof createStore>;
 
@@ -36,6 +37,7 @@ export type Store = ReturnType<typeof createStore>;
 export function createStore(backend: Backend) {
   let state: UiState = { query: '', busy: {}, help: false, setup: false, hookChanges: {} };
   const listeners = new Set<() => void>();
+  const replacedAt: Record<string, number> = {}; // task key -> when its question was replaced by another
   let messageTimer: ReturnType<typeof setTimeout> | undefined;
 
   const set = (patch: Partial<UiState>) => {
@@ -44,6 +46,10 @@ export function createStore(backend: Backend) {
   };
 
   const receive = (snapshot: PlanSnapshot) => {
+    for (const { key, attention } of allTasks(snapshot)) {
+      const before = state.snapshot && findTask(state.snapshot, key)?.attention?.permissionId;
+      if (before && attention?.permissionId && before !== attention.permissionId) replacedAt[key] = Date.now();
+    }
     const sameProject = state.snapshot?.project.path === snapshot.project.path;
     const keep = sameProject && findTask(snapshot, state.selected);
     const selected = keep ? state.selected : (snapshot.attention[0] ?? allTasks(snapshot)[0]?.key);
@@ -112,6 +118,7 @@ export function createStore(backend: Backend) {
         set({ selected: key, confirm: key });
         return;
       }
+      if (action === 'allow' && Date.now() - (replacedAt[key] ?? 0) < UNREAD_MS) return;
       set({ busy: { ...state.busy, [key]: action }, confirm: undefined });
       try {
         if (action === 'openDiff' || action === 'openLog') {
@@ -119,7 +126,8 @@ export function createStore(backend: Backend) {
           const text = await backend.getTaskText(key, kind);
           set({ selected: key, viewer: { taskKey: key, kind, text } });
         } else {
-          await backend.act(key, action);
+          const answers = action === 'allow' || action === 'deny' || action === 'askInTerminal';
+          await (answers ? backend.act(key, action, task.attention?.permissionId) : backend.act(key, action));
           if (action === 'changeAgent') {
             const agent = task.agent === 'claude' ? 'codex' : 'claude';
             message({ notice: t('notice.agentChanged', { key, agent: agentLabel(agent) }) });

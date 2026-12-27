@@ -18,6 +18,7 @@ type Runner interface {
 	Launch(ctx context.Context, j runner.Job) (runner.Workspace, error)
 	SendPrompt(ctx context.Context, j runner.Job, text string) (w runner.Workspace, opened bool, err error)
 	Kill(ctx context.Context, j runner.Job) error
+	SetAside(ctx context.Context, j runner.Job, worktree string) error
 	Sessions(ctx context.Context) (map[string]bool, error)
 	Verify(ctx context.Context, project string, c runner.Check) (runner.CheckResult, error)
 	CancelVerify(taskID int64)
@@ -50,7 +51,7 @@ func (e *Engine) decide(planID int64) error {
 	if err != nil {
 		return err
 	}
-	if pending, err := e.pendingCommands(planID); err != nil || len(pending) > 0 {
+	if pending, err := e.pendingCommands(planID); err != nil || len(pending) > 0 || plan.Changed {
 		return err
 	}
 	tasks, err := e.store.Tasks(planID)
@@ -100,8 +101,8 @@ func (e *Engine) job(t store.Task) (runner.Job, error) {
 	cfg := e.cfg
 	e.mu.Unlock()
 	return runner.Job{
-		Project: project.Path, Plan: plan.Name, PlanID: plan.ID, Key: t.Key, Title: t.Title, Prompt: t.Prompt,
-		Verify: t.VerifyCmd, Agent: t.Agent, Base: base, Tmux: t.TmuxName, Command: cfg.Agents[t.Agent].Command, Wait: cfg.PermissionWait,
+		Project: project.Path, Plan: plan.Name, PlanID: plan.ID, TaskID: t.ID, Key: t.Key, Title: t.Title, Prompt: t.Prompt,
+		Verify: t.VerifyCmd, Agent: t.Agent, Branch: t.Branch, Base: base, Tmux: t.TmuxName, Command: cfg.Agents[t.Agent].Command, Wait: cfg.PermissionWait,
 	}, nil
 }
 
@@ -197,6 +198,9 @@ func (e *Engine) open(t store.Task, step func(context.Context, Runner, runner.Jo
 		if err != nil || !opened {
 			return err
 		}
+		e.mu.Lock()
+		e.opened[t.ID] = e.now()
+		e.mu.Unlock()
 		return e.store.SetWorkspace(t.ID, w.Branch, w.Base, w.Path, w.Tmux)
 	}()
 	if err == nil {

@@ -28,6 +28,7 @@ type fakeRunner struct {
 	result   runner.CheckResult
 	block    chan struct{} // when set, checks and launches wait for it or for ctx
 	checkDir string
+	asideErr error
 }
 
 func (r *fakeRunner) note(call string, j runner.Job) {
@@ -324,3 +325,10 @@ func (r *fakeRunner) Has(program string) bool {
 }
 
 func (r *fakeRunner) ShellPath() string { return "/usr/bin" }
+
+func (r *fakeRunner) SetAside(_ context.Context, j runner.Job, _ string) error {
+	r.note("aside", j)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.asideErr
+}

@@ -25,7 +25,7 @@ func TestNormalizeSamples(t *testing.T) {
 		"session_start":           {Kind: state.SessionStarted},
 		"user_prompt_submit":      {Kind: state.PromptSubmitted},
 		"post_tool_use":           {Kind: state.ToolUsed, Tool: "Read", Summary: "Read"},
-		"permission_request":      {Kind: state.PermissionRequested, Tool: "Bash", Summary: "touch \"b.txt\""},
+		"permission_request":      {Kind: state.PermissionRequested, Tool: "Bash", Summary: "touch \"b.txt\"", Question: "touch \"b.txt\""},
 		"notification_permission": {Kind: state.PermissionRequested, Summary: "Claude needs your permission"},
 		"notification_idle":       {Kind: state.TurnCompleted},
 		"stop":                    {Kind: state.TurnCompleted, Message: "done"},
@@ -57,6 +57,8 @@ func TestNormalizeVariants(t *testing.T) {
 		{"resume keeps the terminal", `{"hook_event_name":"SessionEnd","reason":"resume"}`, state.Ignored},
 		{"waiting for a subagent", `{"hook_event_name":"Stop","background_tasks":[{"type":"subagent"}]}`, state.ToolUsed},
 		{"dev server in background", `{"hook_event_name":"Stop","background_tasks":[{"type":"shell"}]}`, state.TurnCompleted},
+		{"done command without a connection", `{"hook_event_name":"PostToolUseFailure","tool_name":"Bash","tool_input":{"command":" kulectl task done\n"}}`, state.DoneReported},
+		{"done never reached", `{"hook_event_name":"PostToolUseFailure","tool_name":"Bash","tool_input":{"command":"go test ./... && kulectl task done"}}`, state.ToolUsed},
 		{"done command", `{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"kulectl task done"}}`, state.DoneReported},
 	} {
 		got, err := Adapter{}.Normalize([]byte(c.raw))

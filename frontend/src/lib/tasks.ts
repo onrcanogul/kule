@@ -1,6 +1,7 @@
 import { t, tr, type TextKey } from '../i18n/tr';
 import type { ActionId, PhaseView, PlanSnapshot, TaskEvent, TaskView } from '../types/snapshot';
 import { agentLabel } from './status';
+import { visible } from './text';
 import { clock, duration } from './time';
 
 export function allTasks(snap: PlanSnapshot): TaskView[] {
@@ -31,6 +32,7 @@ export function actionsFor(task: TaskView): TaskActions {
       permission_terminal: [],
       turn_ended: task.verifyCmd ? ['runVerify'] : [],
       session_closed: task.verifyCmd ? ['runVerify'] : [],
+      no_signal: [],
       review: ['markDone', 'openTerminal'],
       failed: ['openDiff', 'markDone'],
     };
@@ -53,7 +55,12 @@ export function attentionSentence(task: TaskView): string {
   if (!a) return '';
   const agent = agentLabel(task.agent);
   if (a.kind === 'failed' && !a.detail) return t('attention.failedPlain');
-  return t(`attention.${a.kind}`, { agent, detail: a.detail || t('attention.toolPlain') });
+  let detail = a.detail || t('attention.toolPlain');
+  if (a.kind.startsWith('permission')) {
+    detail = visible(detail);
+    if (a.tool && !SHELL_TOOLS.includes(a.tool)) detail = `${a.tool} · ${detail}`;
+  }
+  return t(`attention.${a.kind}`, { agent, detail });
 }
 
 // whenText is the short time on cards: a clock for finished work, otherwise

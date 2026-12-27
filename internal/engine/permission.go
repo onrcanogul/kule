@@ -37,8 +37,12 @@ func (e *Engine) HandlePermission(ctx context.Context, in collector.Incoming) co
 	}
 
 	now := e.now()
+	asks := ev.Question
+	if asks == "" {
+		asks = ev.Summary
+	}
 	id, err := e.store.AddPermission(store.Permission{
-		TaskID: task.ID, Tool: ev.Tool, Detail: ev.Summary, Raw: string(in.Body), CreatedAt: now, ExpiresAt: now.Add(wait),
+		TaskID: task.ID, Tool: ev.Tool, Detail: asks, Raw: string(in.Body), CreatedAt: now, ExpiresAt: now.Add(wait),
 	})
 	if err != nil {
 		e.log.Error("permission request", "task", task.Key, "error", err)
@@ -105,14 +109,14 @@ func (e *Engine) stillAsking(taskID int64) bool {
 	return false
 }
 
-// answer passes the user's decision to the task's oldest open request.
-func (e *Engine) answer(t store.Task, d collector.Decision) error {
+// answer passes the user's decision on to the request they were looking at.
+func (e *Engine) answer(t store.Task, d collector.Decision, id int64) error {
 	rows, err := e.store.PendingPermissions()
 	if err != nil {
 		return err
 	}
 	for _, p := range rows {
-		if p.TaskID != t.ID {
+		if p.TaskID != t.ID || p.ID != id {
 			continue
 		}
 		e.mu.Lock()

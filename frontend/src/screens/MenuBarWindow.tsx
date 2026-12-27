@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef } from 'react';
 import { ActionButton } from '../components/ActionButton';
 import { Button, Dot, Marker, Pane } from '../components/primitives';
+import { Sentence } from '../components/Sentence';
 import { t } from '../i18n/tr';
 import { planLook } from '../lib/plan';
 import { agentLabel, look, statusLabel } from '../lib/status';
-import { allTasks, attentionSentence, findTask, isRunning } from '../lib/tasks';
+import { allTasks, findTask, isRunning } from '../lib/tasks';
 import { duration } from '../lib/time';
 import { useNow, useStore, type Store, type UiState } from '../store';
 import type { ActionId, TaskView } from '../types/snapshot';
@@ -106,7 +107,7 @@ function MenuActions({ task, store, ui }: { task: TaskView; store: Store; ui: Ui
       : <ActionButton task={task} action={action} store={store} ui={ui} variant={variant} />;
   return (
     <>
-      {attention.kind === 'permission' && <p className="menu-detail dim">{attentionSentence(task)}</p>}
+      {attention.kind === 'permission' && <div className="menu-detail"><Sentence task={task} /></div>}
       <div className="menu-actions">
         {button(attention.primary, 'primary')}
         {button(attention.secondary, 'outline')}

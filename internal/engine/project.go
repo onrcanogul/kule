@@ -11,6 +11,7 @@ import (
 
 	"kule/internal/plan"
 	"kule/internal/snapshot"
+	"kule/internal/state"
 	"kule/internal/store"
 )
 
@@ -202,10 +203,38 @@ func (e *Engine) RemoveProject(path string) error {
 	if err != nil {
 		return err
 	}
+	if err := e.mustBeIdle(p); err != nil {
+		return err
+	}
 	if err := e.store.RemoveProject(p.ID); err != nil {
 		return err
 	}
 	return e.openLast()
+}
+
+// mustBeIdle keeps agents from running on where nobody sees them.
+func (e *Engine) mustBeIdle(p store.Project) error {
+	row, err := e.store.PlanByProject(p.ID)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	tasks, err := e.store.Tasks(row.ID)
+	if err != nil {
+		return err
+	}
+	var open []string
+	for _, t := range tasks {
+		if state.Occupies(t.State) && t.State.Reason != state.ReasonSessionClosed {
+			open = append(open, t.Key)
+		}
+	}
+	if len(open) > 0 && isDir(p.Path) {
+		return fmt.Errorf("önce açık görevleri durdur: %s", strings.Join(open, ", "))
+	}
+	return nil
 }
 
 func (e *Engine) projectAt(path string) (store.Project, error) {

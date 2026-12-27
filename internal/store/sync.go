@@ -18,8 +18,8 @@ func (s *Store) SyncPlan(projectID int64, p *plan.Plan, now time.Time) (Plan, er
 	var out Plan
 	err := s.write(func(tx *sql.Tx) error {
 		settings := fmt.Sprintf("%d|%t|%t", p.MaxParallel, p.AutoAdvance, p.AutoVerify)
-		var known string
-		err := tx.QueryRow(`SELECT file_settings FROM plans WHERE project_id = ?`, projectID).Scan(&known)
+		var known, name string
+		err := tx.QueryRow(`SELECT file_settings, name FROM plans WHERE project_id = ?`, projectID).Scan(&known, &name)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
@@ -38,6 +38,16 @@ func (s *Store) SyncPlan(projectID int64, p *plan.Plan, now time.Time) (Plan, er
 		}
 		if err := scanPlan(tx.QueryRow(`SELECT `+planColumns+` FROM plans WHERE project_id = ?`, projectID), &out); err != nil {
 			return err
+		}
+		other, err := describesOtherWork(tx, out.ID, name != "" && name != p.Name, p)
+		if err != nil {
+			return err
+		}
+		if other {
+			out.Changed = true
+			if _, err := tx.Exec(`UPDATE plans SET changed = 1 WHERE id = ?`, out.ID); err != nil {
+				return err
+			}
 		}
 		if _, err := tx.Exec(`UPDATE tasks SET removed = 1 WHERE plan_id = ?`, out.ID); err != nil {
 			return err
@@ -69,6 +79,22 @@ func (s *Store) SyncPlan(projectID int64, p *plan.Plan, now time.Time) (Plan, er
 		return settleDeps(tx, out.ID, now)
 	})
 	return out, err
+}
+
+// describesOtherWork reports whether a finished task may have been finished for
+// another plan: keys like 1a come back in every plan, so a new plan name or a
+// new prompt under a finished key is worth a question.
+func describesOtherWork(tx *sql.Tx, planID int64, renamed bool, p *plan.Plan) (bool, error) {
+	prompts := map[string]string{}
+	for _, t := range p.Tasks() {
+		prompts[t.Key] = t.Prompt
+	}
+	done, err := query(tx, func(r *sql.Rows, t *Task) error { return r.Scan(&t.Key, &t.Prompt) },
+		`SELECT key, prompt FROM tasks WHERE plan_id = ? AND status = 'done'`, planID)
+	return slices.ContainsFunc(done, func(t Task) bool {
+		prompt, listed := prompts[t.Key]
+		return listed && (renamed || prompt != t.Prompt)
+	}), err
 }
 
 // SettleDeps moves tasks between blocked and ready according to whether their

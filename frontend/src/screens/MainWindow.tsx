@@ -5,6 +5,7 @@ import { BoardPane } from '../components/BoardPane';
 import { HelpPane } from '../components/HelpPane';
 import { PlanPane } from '../components/PlanPane';
 import { ProblemPane } from '../components/ProblemPane';
+import { ProgressPane } from '../components/ProgressPane';
 import { ProjectMenu } from '../components/ProjectMenu';
 import { SetupPane } from '../components/SetupPane';
 import { StatusBar } from '../components/StatusBar';
@@ -47,6 +48,7 @@ export function MainWindow({ store, fixedNow }: { store: Store; fixedNow?: Date 
       />
       <Strips snapshot={snapshot} store={store} ui={ui} />
       {problem ? <ProblemPane snapshot={snapshot} problem={problem} store={store} /> : <PlanPane snapshot={snapshot} store={store} />}
+      {!problem && snapshot.plan.changed && <ProgressPane snapshot={snapshot} store={store} />}
       {!problem && snapshot.plan.pendingCommands && <TrustPane commands={snapshot.plan.pendingCommands} store={store} />}
       {hasPlan && (
         <div className="columns">

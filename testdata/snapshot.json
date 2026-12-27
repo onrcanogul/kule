@@ -133,6 +133,8 @@
           "attention": {
             "kind": "permission",
             "detail": "docker compose up -d postgres",
+            "tool": "Bash",
+            "permissionId": 1,
             "primary": "allow",
             "secondary": "deny",
             "since": "2026-12-27T11:01:00Z"

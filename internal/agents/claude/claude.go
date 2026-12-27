@@ -25,8 +25,10 @@ func (Adapter) Normalize(raw []byte) (state.Event, error) {
 		return p.Make(state.SessionStarted, ""), nil
 	case "UserPromptSubmit":
 		return p.Make(state.PromptSubmitted, ""), nil
-	case "PostToolUse", "PostToolUseFailure":
+	case "PostToolUse":
 		return p.Tool(), nil
+	case "PostToolUseFailure":
+		return p.Failed(), nil
 	case "PermissionRequest":
 		return p.Make(state.PermissionRequested, p.Detail()), nil
 	case "Notification":

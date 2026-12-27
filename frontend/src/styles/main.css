@@ -36,6 +36,7 @@
 .column { min-width: 0; display: flex; flex-direction: column; gap: var(--gap-pane); }
 
 /* attention */
+.request { white-space: pre-wrap; max-height: 12em; overflow-y: auto; }
 .attention-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 8px; border-radius: var(--r-row); }
 .attention-row[data-selected='true'], .agent-task[data-selected='true'] { background: var(--surface-sel); }
 .attention-text { flex: 1 1 320px; min-width: 0; display: grid; grid-template-columns: 12px minmax(26px, auto) minmax(0, 1fr); align-items: center; column-gap: 10px; min-height: 48px; padding: 0; background: none; border: 0; border-radius: var(--r-row); text-align: left; }
@@ -81,7 +82,7 @@
 .fields dd { overflow-wrap: anywhere; }
 .event-time { margin-right: 1ch; }
 .block { display: flex; flex-direction: column; gap: 6px; }
-.command { padding: 10px 14px; background: var(--surface); border-radius: var(--r-ctl); overflow-wrap: anywhere; }
+.command { padding: 10px 14px; background: var(--surface); border-radius: var(--r-ctl); white-space: pre-wrap; overflow-wrap: anywhere; }
 .message { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 16em; overflow-y: auto; }
 .detail-actions { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
 .detail-extra { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 -2px -8px; }

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { t } from '../i18n/tr';
 import { agentLabel, look, statusLabel } from '../lib/status';
 import { actionsFor, eventText, phaseOf } from '../lib/tasks';
+import { visible } from '../lib/text';
 import { clock } from '../lib/time';
 import type { Store, UiState } from '../store';
 import type { PlanSnapshot, TaskView } from '../types/snapshot';
@@ -43,7 +44,7 @@ export function TaskDetailPane({ snapshot, task, store, ui, now }: {
       )}
       <div className="block">
         <h3 className="dim">{t('detail.verify')}</h3>
-        {task.verifyCmd && <div className="command"><span className="dim">$ </span>{task.verifyCmd}</div>}
+        {task.verifyCmd && <div className="command"><span className="dim">$ </span>{visible(task.verifyCmd)}</div>}
         <div className="dim">
           {!task.verifyCmd ? t('detail.noVerify')
             : !verify ? t('detail.verifyNever')

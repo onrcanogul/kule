@@ -77,6 +77,9 @@ type Plan struct {
 	TotalCount     int    `json:"totalCount"`
 	StartedAt      string `json:"startedAt,omitempty"`
 	FinishedAt     string `json:"finishedAt,omitempty"`
+	// Changed asks the user whether finished tasks belong to this plan; until
+	// then no task starts.
+	Changed bool `json:"changed,omitempty"`
 	// PendingCommands lists verify commands the user has not approved yet.
 	PendingCommands []string `json:"pendingCommands,omitempty"`
 }
@@ -126,17 +129,22 @@ const (
 	AttentionPermissionTerminal AttentionKind = "permission_terminal"
 	AttentionTurnEnded          AttentionKind = "turn_ended"
 	AttentionSessionClosed      AttentionKind = "session_closed"
+	AttentionNoSignal           AttentionKind = "no_signal"
 	AttentionReview             AttentionKind = "review"
 	AttentionFailed             AttentionKind = "failed"
 )
 
 type Attention struct {
-	Kind      AttentionKind `json:"kind"`
-	Detail    string        `json:"detail,omitempty"`
-	Primary   ActionID      `json:"primary"`
-	Secondary ActionID      `json:"secondary"`
-	Since     string        `json:"since"`
-	ExpiresAt string        `json:"expiresAt,omitempty"`
+	Kind   AttentionKind `json:"kind"`
+	Detail string        `json:"detail,omitempty"` // for a permission: the whole request, line breaks included
+	Tool   string        `json:"tool,omitempty"`
+	// PermissionID goes back with the answer, so that it cannot reach a
+	// request the user has not seen.
+	PermissionID int64    `json:"permissionId,omitempty"`
+	Primary      ActionID `json:"primary"`
+	Secondary    ActionID `json:"secondary"`
+	Since        string   `json:"since"`
+	ExpiresAt    string   `json:"expiresAt,omitempty"`
 }
 
 type AgentView struct {

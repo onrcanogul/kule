@@ -27,6 +27,7 @@ const (
 	SlotQueued          Kind = "slot_queued"
 	SlotReleased        Kind = "slot_released"
 	LaunchFailed        Kind = "launch_failed"
+	LaunchSilent        Kind = "launch_silent" // the session is open but no hook has fired
 	Ignored             Kind = "ignored"
 )
 
@@ -35,7 +36,7 @@ var Kinds = []Kind{
 	SessionStarted, PromptSubmitted, ToolUsed, PermissionRequested, PermissionResolved,
 	PermissionExpired, TurnCompleted, DoneReported, SessionEnded, VerifyPassed, VerifyFailed,
 	VerifyStarted, UserAction, DepsSatisfied, DepsChanged, SlotQueued, SlotReleased,
-	LaunchFailed, Ignored,
+	LaunchFailed, LaunchSilent, Ignored,
 }
 
 // Action qualifies a UserAction event.
@@ -49,10 +50,11 @@ const (
 	Rerun     Action = "rerun"
 	Restart   Action = "restart"
 	RunVerify Action = "runVerify"
+	Reset     Action = "reset" // the whole plan starts over
 )
 
 // Actions lists every user action.
-var Actions = []Action{Start, Retry, MarkDone, Stop, Rerun, Restart, RunVerify}
+var Actions = []Action{Start, Retry, MarkDone, Stop, Rerun, Restart, RunVerify, Reset}
 
 // Reasons refine a status.
 const (
@@ -64,6 +66,7 @@ const (
 	ReasonLaunching          = "launching"
 	ReasonLaunchFailed       = "launch_failed"
 	ReasonStopped            = "stopped"
+	ReasonNoSignal           = "no_signal"
 )
 
 // Event is one normalized occurrence.
@@ -74,6 +77,7 @@ type Event struct {
 	Cwd          string
 	Tool         string // tool name, when a tool is involved
 	Summary      string // one line for the UI
+	Question     string // PermissionRequested: everything the user would approve
 	Message      string // the agent's last message, when known
 	Verify       bool   // DoneReported: a verify command should start now
 }
@@ -124,6 +128,7 @@ func because(r ...string) []string            { return r }
 
 // Transitions is ordered: the first matching row wins.
 var Transitions = []Transition{
+	{From: from(Blocked, Ready, Queued, Running, Waiting, Verifying, Review, Failed, Done), On: UserAction, Action: Reset, To: Blocked},
 	{From: from(Blocked), On: DepsSatisfied, To: Ready, Effects: effects(EffectSchedule)},
 	{From: from(Ready, Queued), On: DepsChanged, To: Blocked},
 	{From: from(Ready), On: SlotQueued, To: Queued},
@@ -132,6 +137,7 @@ var Transitions = []Transition{
 	{From: from(Blocked, Ready, Queued), On: SessionStarted, To: Running},
 	{From: from(Blocked, Ready, Queued), On: UserAction, Action: Start, Reasons: because("", ReasonStopped, ReasonLaunchFailed), To: Ready, Reason: ReasonLaunching, Effects: effects(EffectLaunch)},
 	{From: from(Ready), On: LaunchFailed, Reasons: because(ReasonLaunching), To: Ready, Reason: ReasonLaunchFailed, Effects: effects(EffectSchedule)},
+	{From: from(Ready), On: LaunchSilent, Reasons: because(ReasonLaunching), To: Waiting, Reason: ReasonNoSignal, Effects: effects(EffectNotify)},
 	{From: from(Running), On: LaunchFailed, To: Ready, Reason: ReasonLaunchFailed, Effects: effects(EffectSchedule)},
 
 	{From: from(Running), On: ToolUsed, To: Running},
@@ -142,11 +148,11 @@ var Transitions = []Transition{
 
 	{From: from(Waiting), On: PermissionResolved, To: Running},
 	{From: from(Waiting), On: PromptSubmitted, To: Running},
-	{From: from(Waiting), On: ToolUsed, Reasons: because(ReasonPermission, ReasonPermissionTerminal), To: Running},
-	{From: from(Waiting), On: SessionStarted, Reasons: because(ReasonSessionClosed), To: Running},
+	{From: from(Waiting), On: ToolUsed, Reasons: because(ReasonPermission, ReasonPermissionTerminal, ReasonNoSignal), To: Running},
+	{From: from(Waiting), On: SessionStarted, Reasons: because(ReasonSessionClosed, ReasonNoSignal), To: Running},
 	{From: from(Waiting), On: PermissionRequested, To: Waiting, Reason: ReasonPermission, Effects: effects(EffectNotify)},
 	{From: from(Waiting), On: PermissionExpired, Reasons: because(ReasonPermission), To: Waiting, Reason: ReasonPermissionTerminal},
-	{From: from(Waiting), On: TurnCompleted, Reasons: because(ReasonPermission, ReasonPermissionTerminal), To: Waiting, Reason: ReasonTurnEnded, Effects: effects(EffectNotify)},
+	{From: from(Waiting), On: TurnCompleted, Reasons: because(ReasonPermission, ReasonPermissionTerminal, ReasonNoSignal), To: Waiting, Reason: ReasonTurnEnded, Effects: effects(EffectNotify)},
 	{From: from(Waiting), On: UserAction, Action: Restart, Reasons: because(ReasonSessionClosed), To: Running, Effects: effects(EffectLaunch)},
 
 	{From: from(Running, Waiting), On: SessionEnded, To: Waiting, Reason: ReasonSessionClosed, Effects: effects(EffectNotify)},
@@ -210,6 +216,9 @@ func Reduce(t TaskState, ev Event, now time.Time) (TaskState, []Effect) {
 		return next, nil
 	}
 
+	if ev.Action == Reset {
+		return TaskState{Status: tr.To, Since: now}, slices.Clone(tr.Effects)
+	}
 	next.Status, next.Reason = tr.To, tr.Reason
 	if next.Status != t.Status || next.Reason != t.Reason {
 		next.Since = now

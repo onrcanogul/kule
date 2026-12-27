@@ -72,6 +72,7 @@ type Engine struct {
 
 	closed    bool
 	launching map[int64]context.CancelFunc // sessions being opened, by task id
+	opened    map[int64]time.Time          // when a task's session was opened
 	last      map[int64]chan struct{}      // closed when a task's latest session work is over
 }
 
@@ -104,7 +105,7 @@ func New(opts Options) (*Engine, error) {
 	}
 	e := &Engine{opts: opts, paths: opts.Paths, log: opts.Log, store: st, cfg: cfg, changed: make(chan struct{}, 1),
 		notifications: "unknown", tools: tools{tmux: true, kulectl: true}, noticed: map[int64]time.Time{}, silent: map[int64]time.Time{},
-		launching: map[int64]context.CancelFunc{}, asked: map[int64]*question{}, last: map[int64]chan struct{}{}}
+		launching: map[int64]context.CancelFunc{}, asked: map[int64]*question{}, last: map[int64]chan struct{}{}, opened: map[int64]time.Time{}}
 	e.ctx, e.cancel = context.WithCancel(context.Background())
 	// Asking the login shell for PATH takes a moment, so it waits until needed.
 	e.runner = sync.OnceValues(func() (Runner, error) {

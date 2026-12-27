@@ -14,6 +14,7 @@ const (
 	noticeMaxAge = time.Minute      // older events waited in the spool; the window shows the result
 	noticeLength = 120              // characters of body text
 	staleStep    = 30 * time.Second
+	launchGrace  = 60 * time.Second // from an open session to its first hook
 )
 
 // Notice is one system notification.
@@ -42,6 +43,8 @@ func compose(t store.Task, detail string) (title, body string) {
 		return t.Key + " izin bekliyor", or(detail, t.Title)
 	case t.State.Reason == state.ReasonSessionClosed:
 		return t.Key + " cevap bekliyor", agent + " oturumu kapandı"
+	case t.State.Reason == state.ReasonNoSignal:
+		return t.Key + " cevap bekliyor", agent + " açıldı ama haber vermedi, terminaline bak"
 	default:
 		return t.Key + " cevap bekliyor", or(t.State.LastMessage, agent+" durdu, cevabını bekliyor")
 	}
@@ -128,7 +131,8 @@ func (e *Engine) watchSilence() {
 }
 
 // checkSilence finds running agents that stopped reporting and says so once
-// per silence. The flag itself is part of every snapshot.
+// per silence. An agent that never reported at all, because it asks something
+// before its hooks run, becomes the user's turn. The flag itself is part of every snapshot.
 func (e *Engine) checkSilence(announce bool) error {
 	plans, err := e.store.Plans()
 	if err != nil {
@@ -144,6 +148,12 @@ func (e *Engine) checkSilence(announce bool) error {
 			return err
 		}
 		for _, t := range tasks {
+			if announce && e.neverReported(t, now) {
+				if _, err := e.emit(t.ID, state.Event{Kind: state.LaunchSilent}); err != nil {
+					return err
+				}
+				continue
+			}
 			last := t.State.LastEventAt
 			e.mu.Lock()
 			known := e.silent[t.ID].Equal(last) && !last.IsZero()
@@ -165,4 +175,19 @@ func (e *Engine) checkSilence(announce bool) error {
 		e.touch()
 	}
 	return nil
+}
+
+// neverReported finds launches whose session is open while no hook has fired:
+// the agent may be asking whether to trust the folder, or its hooks are off.
+func (e *Engine) neverReported(t store.Task, now time.Time) bool {
+	if t.State.Status != state.Ready || t.State.Reason != state.ReasonLaunching {
+		return false
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	since := t.State.Since
+	if opened := e.opened[t.ID]; opened.After(since) {
+		since = opened
+	}
+	return e.launching[t.ID] == nil && now.Sub(since) >= launchGrace
 }

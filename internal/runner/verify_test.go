@@ -32,7 +32,7 @@ func TestVerifierRun(t *testing.T) {
 		"reads nothing": {"cat; echo bitti", 0, "geçti", "bitti\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			v, k := Verifier{Path: os.Getenv("PATH")}, check(t, c.command)
+			v, k := Verifier{}, check(t, c.command)
 			got, err := v.Run(t.Context(), k)
 			if err != nil || got.ExitCode != c.code || got.Summary != c.summary {
 				t.Errorf("%+v %v", got, err)
@@ -45,7 +45,7 @@ func TestVerifierRun(t *testing.T) {
 }
 
 func TestVerifierTimeoutKillsChildren(t *testing.T) {
-	v, k := Verifier{Path: os.Getenv("PATH")}, check(t, "sleep 60 & echo $! > pid; wait")
+	v, k := Verifier{}, check(t, "sleep 60 & echo $! > pid; wait")
 	k.Timeout = 300 * time.Millisecond
 	start := time.Now()
 	got, err := v.Run(t.Context(), k)
@@ -56,7 +56,7 @@ func TestVerifierTimeoutKillsChildren(t *testing.T) {
 }
 
 func TestVerifierLeavesNothingBehind(t *testing.T) {
-	v, k := Verifier{Path: os.Getenv("PATH")}, check(t, "sleep 60 & echo $! > pid")
+	v, k := Verifier{}, check(t, "sleep 60 & echo $! > pid")
 	if got, err := v.Run(t.Context(), k); err != nil || got.ExitCode != 0 {
 		t.Fatalf("%+v %v", got, err)
 	}
@@ -83,7 +83,7 @@ func gone(t *testing.T, dir string) {
 }
 
 func TestVerifierOnePerTask(t *testing.T) {
-	v, k := &Verifier{Path: os.Getenv("PATH")}, check(t, "touch started; sleep 60")
+	v, k := &Verifier{}, check(t, "touch started; sleep 60")
 	done := make(chan error, 1)
 	go func() { _, err := v.Run(context.Background(), k); done <- err }()
 	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
@@ -109,7 +109,7 @@ func TestVerifierOnePerTask(t *testing.T) {
 }
 
 func TestVerifierLargeOutput(t *testing.T) {
-	v, k := Verifier{Path: os.Getenv("PATH")}, check(t, "head -c 10485760 /dev/zero | tr '\\0' 'x'; echo; echo '--- FAIL: TestA'; exit 1")
+	v, k := Verifier{}, check(t, "head -c 10485760 /dev/zero | tr '\\0' 'x'; echo; echo '--- FAIL: TestA'; exit 1")
 	got, err := v.Run(t.Context(), k)
 	if err != nil || got.Summary != "1 test kırık" {
 		t.Fatalf("%+v %v", got, err)

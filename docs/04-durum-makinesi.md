@@ -33,9 +33,10 @@ Adaptörler agent'a özgü hook yükünü bu türlere çevirir (`events.kind`):
 | `done_reported` | Agent `kulectl task done` çağırdı |
 | `session_ended` | Oturum kapandı |
 | `verify_started` / `verify_passed` / `verify_failed` | Kontrol komutu |
-| `user_action` | Arayüzden eylem: `start`, `retry`, `mark_done`, `stop`, `rerun`, `restart`, `runVerify` |
+| `user_action` | Arayüzden eylem: `start`, `retry`, `mark_done`, `stop`, `rerun`, `restart`, `runVerify`, `reset` |
 | `permission_expired` | Köprü kararsız kapandı; soru artık terminalde |
 | `launch_failed` | Worktree ya da oturum açılamadı |
+| `launch_silent` | Oturum açık ama 60 saniyedir hiç hook gelmedi (ör. agent klasöre güven soruyor) |
 | `deps_satisfied` | Bağlı olunan tüm görevler `done` oldu |
 | `deps_changed` | Plan dosyası değişti, başlamamış görevin bağımlılığı artık bitmiş değil (`ready`, `queued` → `blocked`) |
 | `slot_queued` / `slot_released` | Zamanlayıcı görevi yuva kuyruğuna aldı / çıkardı (`ready` ↔ `queued`) |
@@ -92,6 +93,10 @@ Tablo hali (testler bu tablodan yazılır):
 | `blocked` | `session_started`, `user_action start` | kullanıcı bağımlılığı atladı | `running` / `ready` | - / `launching` | - / `Launch` |
 | `ready`, `queued` | `user_action start` | neden `launching` değil | `ready` | `launching` | `Launch` |
 | `ready`, `running` | `launch_failed` | `ready` için yalnızca `launching` | `ready` | `launch_failed` | `Schedule` |
+| herhangi | `user_action reset` | plan baştan başlıyor | `blocked` | | görevin bütün durumu silinir |
+| `ready` | `launch_silent` | neden `launching` | `waiting` | `no_signal` | `Notify` |
+| `waiting` | `session_started`, `tool_used` | neden `no_signal` | `running` | | |
+| `waiting` | `turn_completed` | neden `no_signal` | `waiting` | `turn_ended` | `Notify` |
 | `waiting` | `tool_used` | neden `permission` | `running` | | izin terminalde verildi |
 | `waiting` | `session_started` | neden `session_closed` | `running` | | |
 | `waiting` | `turn_completed` | neden `permission` | `waiting` | `turn_ended` | `Notify` |

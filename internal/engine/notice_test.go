@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"kule/internal/config"
+	"kule/internal/snapshot"
 	"kule/internal/state"
 	"kule/internal/store"
 )
@@ -27,6 +28,7 @@ func TestCompose(t *testing.T) {
 		{"stopped, long message", state.Waiting, state.ReasonTurnEnded, long, "", "2b cevap bekliyor", strings.Repeat("ğ ", 59) + "ğ…"},
 		{"stopped without a word", state.Waiting, state.ReasonTurnEnded, "", "", "2b cevap bekliyor", "claude code durdu, cevabını bekliyor"},
 		{"session closed", state.Waiting, state.ReasonSessionClosed, "eski", "", "2b cevap bekliyor", "claude code oturumu kapandı"},
+		{"never reported", state.Waiting, state.ReasonNoSignal, "", "", "2b cevap bekliyor", "claude code açıldı ama haber vermedi, terminaline bak"},
 		{"review", state.Review, "", "bitti", "", "2b bitti, kontrol sende", "Stok"},
 		{"failed", state.Failed, state.ReasonVerifyFailed, "", "2 test kırık", "2b kontrol kaldı", "2 test kırık"},
 	} {
@@ -153,4 +155,41 @@ func TestSilence(t *testing.T) {
 	if !f.view("1a").Stale {
 		t.Error("the flag does not depend on notifications")
 	}
+}
+
+func TestLaunchThatNeverReports(t *testing.T) {
+	f, c, got := quiet(t, testPlan)
+	check := func() {
+		t.Helper()
+		if err := f.checkSilence(true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	block := make(chan struct{})
+	f.run.set(func() { f.run.block = block })
+	f.act("1a", snapshot.ActionStartNow)
+	c.add(5 * time.Minute) // a large repository takes its time
+	check()
+	f.expect("1a", state.Ready, state.ReasonLaunching)
+	close(block)
+	eventually(t, "the session", func() bool {
+		task := mustTask(t, f, "1a")
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return task.TmuxName != "" && f.launching[task.ID] == nil
+	})
+	c.add(launchGrace - time.Second)
+	check()
+	f.expect("1a", state.Ready, state.ReasonLaunching)
+	same(t, "too early", got())
+	c.add(time.Second)
+	check()
+	check()
+	f.expect("1a", state.Waiting, state.ReasonNoSignal)
+	same(t, "once", got(), "1a cevap bekliyor")
+	if a := f.view("1a").Attention; a == nil || a.Kind != snapshot.AttentionNoSignal || a.Primary != snapshot.ActionOpenTerminal || a.Secondary != snapshot.ActionStop {
+		t.Errorf("%+v", a)
+	}
+	f.fire("1a", state.Event{Kind: state.SessionStarted}) // the user answered in the terminal
+	f.expect("1a", state.Running, "")
 }

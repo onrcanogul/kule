@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -27,8 +28,23 @@ type Exec interface {
 	LookPath(name string) (string, error)
 }
 
-// System runs real programs with the user's own PATH.
-type System struct{ Path string }
+// System runs real programs in the environment of the user's own shell.
+type System struct {
+	Path string
+	Env  []string
+}
+
+// NewSystem asks the user's shell for its environment.
+func NewSystem(ctx context.Context) System {
+	env := LoginEnv(ctx)
+	s := System{Env: env}
+	for _, e := range env {
+		if path, ok := strings.CutPrefix(e, "PATH="); ok {
+			s.Path = path
+		}
+	}
+	return s
+}
 
 // ExitError carries what a failed program printed.
 type ExitError struct {
@@ -54,7 +70,7 @@ func (s System) Run(ctx context.Context, c Command) (string, error) {
 	}
 	cmd := exec.CommandContext(ctx, path, c.Args[1:]...)
 	cmd.Dir = c.Dir
-	cmd.Env = WithEnv(os.Environ(), "PATH="+s.Path)
+	cmd.Env = s.Env
 	if c.Stdin != "" {
 		cmd.Stdin = strings.NewReader(c.Stdin)
 	}
@@ -82,23 +98,35 @@ func (s System) LookPath(name string) (string, error) {
 	return "", fmt.Errorf("%s %w", name, ErrNotInstalled)
 }
 
-const pathMark = "\x1fkule\x1f"
+const envMark = "\x1fkule\x1f"
 
-// LoginPath asks the user's shell for its PATH. An app opened from Finder gets
-// a bare one, without Homebrew or the agents.
-func LoginPath(ctx context.Context) string {
-	fallback := strings.Join([]string{os.Getenv("PATH"), "/opt/homebrew/bin", "/usr/local/bin", filepath.Join(os.Getenv("HOME"), ".local/bin")}, ":")
+// ownNames are variables that describe the shell that was asked, not the user.
+var ownNames = []string{"_", "PWD", "OLDPWD", "SHLVL", "TMUX", "TMUX_PANE"}
+
+// LoginEnv asks the user's shell for its environment. An app opened from Finder
+// gets a bare one, without Homebrew, the agents, proxies or API keys.
+func LoginEnv(ctx context.Context) []string {
 	shell := os.Getenv("SHELL")
 	if shell == "" {
 		shell = "/bin/zsh"
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, shell, "-ilc", `printf '%s%s%s' '`+pathMark+`' "$PATH" '`+pathMark+`'`)
+	print := `printf '%s' '` + envMark + `'; `
+	cmd := exec.CommandContext(ctx, shell, "-ilc", print+"/usr/bin/env -0; "+print)
 	cmd.WaitDelay = time.Second // a daemon started by the profile may hold the pipe
-	out, _ := cmd.Output()      // what matters is whether the PATH was printed
-	if parts := strings.Split(string(out), pathMark); len(parts) == 3 && parts[1] != "" {
-		return parts[1]
+	out, _ := cmd.Output()      // what matters is whether the variables were printed
+	_, text, begun := strings.Cut(string(out), envMark)
+	text, _, ended := strings.Cut(text, envMark)
+	if !begun || !ended || !strings.Contains("\x00"+text, "\x00PATH=") {
+		path := []string{os.Getenv("PATH"), "/opt/homebrew/bin", "/usr/local/bin", filepath.Join(os.Getenv("HOME"), ".local/bin")}
+		return WithEnv(os.Environ(), "PATH="+strings.Join(path, ":"))
 	}
-	return fallback
+	var set []string
+	for e := range strings.SplitSeq(text, "\x00") {
+		if name, _, ok := strings.Cut(e, "="); ok && !slices.Contains(ownNames, name) {
+			set = append(set, e)
+		}
+	}
+	return WithEnv(os.Environ(), set...)
 }

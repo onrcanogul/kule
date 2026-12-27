@@ -25,10 +25,11 @@ func TestNormalizeSamples(t *testing.T) {
 		"session_start":      {Kind: state.SessionStarted},
 		"user_prompt_submit": {Kind: state.PromptSubmitted},
 		"post_tool_use":      {Kind: state.ToolUsed, Tool: "Bash", Summary: "Bash"},
-		"permission_request": {Kind: state.PermissionRequested, Tool: "Bash", Summary: "docker compose up -d postgres"},
-		"stop":               {Kind: state.TurnCompleted, Message: "bitti: dosya okundu"},
-		"interrupt":          {Kind: state.TurnCompleted},
-		"session_end":        {Kind: state.SessionEnded},
+		"permission_request": {Kind: state.PermissionRequested, Tool: "Bash", Summary: "docker compose up -d postgres",
+			Question: "docker compose up -d postgres\nsandbox_permissions: require_escalated"},
+		"stop":        {Kind: state.TurnCompleted, Message: "bitti: dosya okundu"},
+		"interrupt":   {Kind: state.TurnCompleted},
+		"session_end": {Kind: state.SessionEnded},
 	}
 	files, err := filepath.Glob("../../../testdata/hooks/codex/*.json")
 	if err != nil || len(files) != len(want) {

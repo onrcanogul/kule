@@ -26,6 +26,7 @@ type Plan struct {
 	RunState    string
 	TrustedHash string
 	StartedAt   time.Time
+	Changed     bool // the user has to say what becomes of finished tasks
 }
 
 // Plan run states.
@@ -153,11 +154,11 @@ func (s *Store) exec(q string, args ...any) error {
 
 // --- plans ---
 
-const planColumns = `id, project_id, name, file_hash, max_parallel, auto_advance, auto_verify, run_state, trusted_hash, started_at`
+const planColumns = `id, project_id, name, file_hash, max_parallel, auto_advance, auto_verify, run_state, trusted_hash, started_at, changed`
 
 func scanPlan(row interface{ Scan(...any) error }, p *Plan) error {
 	return row.Scan(&p.ID, &p.ProjectID, &p.Name, &p.FileHash, &p.MaxParallel, &p.AutoAdvance, &p.AutoVerify,
-		&p.RunState, &p.TrustedHash, stamp{&p.StartedAt})
+		&p.RunState, &p.TrustedHash, stamp{&p.StartedAt}, &p.Changed)
 }
 
 func (s *Store) Plan(id int64) (Plan, error) {
@@ -189,6 +190,34 @@ func (s *Store) SetRunState(planID int64, runState string, now time.Time) error 
 	return s.exec(`UPDATE plans SET run_state = ?1,
 		started_at = CASE WHEN ?1 = 'running' THEN COALESCE(started_at, ?2) ELSE started_at END
 		WHERE id = ?3`, runState, FormatTime(now), planID)
+}
+
+// SetPlanChanged opens or closes the question what becomes of finished tasks.
+func (s *Store) SetPlanChanged(planID int64, changed bool) error {
+	return s.exec(`UPDATE plans SET changed = ? WHERE id = ?`, changed, planID)
+}
+
+// AllTasks lists every task the plan ever had, without Needs.
+func (s *Store) AllTasks(planID int64) ([]Task, error) {
+	return query(s.db, func(r *sql.Rows, t *Task) error { return scanTask(r, t) },
+		`SELECT `+taskColumns+` FROM tasks WHERE plan_id = ? ORDER BY id`, planID)
+}
+
+// ForgetProgress puts a plan back to where it was before its first start.
+// Task states change through events; this is the rest.
+func (s *Store) ForgetProgress(planID int64, now time.Time) error {
+	return s.write(func(tx *sql.Tx) error {
+		for _, q := range []string{
+			`UPDATE tasks SET branch = '', base = '', worktree = '', tmux_name = '', agent_override = '' WHERE plan_id = ?`,
+			`DELETE FROM verify_runs WHERE task_id IN (SELECT id FROM tasks WHERE plan_id = ?)`,
+			`UPDATE plans SET changed = 0, run_state = 'idle', started_at = NULL WHERE id = ?`,
+		} {
+			if _, err := tx.Exec(q, planID); err != nil {
+				return err
+			}
+		}
+		return settleDeps(tx, planID, now)
+	})
 }
 
 // Trust records that the user approved the verify commands with this hash.

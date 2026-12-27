@@ -57,6 +57,7 @@ export function ProjectMenu({ snapshot, store }: { snapshot: PlanSnapshot; store
           <Button block onClick={() => pick(() => backend.addProject())}>{t('projects.add')}</Button>
           {project.path && (
             <>
+              {snapshot.phases.length > 0 && <Button block variant="quiet" onClick={() => pick(() => backend.progress('ask'))}>{t('projects.reset')}</Button>}
               <Button block variant="quiet" onClick={() => pick(() => backend.removeProject(project.path))}>{t('projects.remove', { name: project.name })}</Button>
               <p className="menu-text dim">{t('projects.removeNote')}</p>
             </>

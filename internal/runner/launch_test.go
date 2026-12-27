@@ -71,7 +71,7 @@ func launcher(t *testing.T) (Launcher, *world, Job) {
 	t.Helper()
 	w := &world{sessions: map[string]bool{}, script: script{answers: map[string]any{"tmux -V": "tmux 3.8a"}}}
 	l := Launcher{Git: Git{Exec: w}, Tmux: Tmux{Exec: w}, Exec: w, Paths: config.Paths{Dir: "/kule home"}, Home: t.TempDir(), Path: "/usr/bin", Now: time.Now}
-	return l, w, Job{Project: t.TempDir(), Plan: "Plan", PlanID: 7, Key: "1a", Title: "Başlık", Prompt: `it's "x" $HOME` + "\nikinci", Verify: "go test ./...", Agent: "claude"}
+	return l, w, Job{Project: t.TempDir(), Plan: "Plan", PlanID: 7, TaskID: 12, Key: "1a", Title: "Başlık", Prompt: `it's "x" $HOME` + "\nikinci", Verify: "go test ./...", Agent: "claude"}
 }
 
 func TestLaunch(t *testing.T) {
@@ -87,7 +87,7 @@ func TestLaunch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ws.Tmux != "kule-plan-7-1a" || ws.Branch != "task/1a-baslik" || ws.Base != "main" || ws.Path != WorktreePath(j.Project, "1a") {
+	if ws.Tmux != "kule-plan-1a-12" || ws.Branch != "task/1a-baslik" || ws.Base != "main" || ws.Path != WorktreePath(j.Project, "1a") {
 		t.Errorf("%+v", ws)
 	}
 	if got := w.steps(); !slices.Equal(got, []string{"-V", "worktree add", "new-session"}) {

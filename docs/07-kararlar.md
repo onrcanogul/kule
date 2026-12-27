@@ -27,6 +27,12 @@ Bir karar değiştiğinde satırı silme; yeni satır ekle ve eskisine "geçersi
 | K-19 | 2026-12-27 | Oturum adı `kule-<plan>-<plan no>-<görev>` | Aynı adlı iki plan aynı tmux oturumuna düşmesin |
 | K-20 | 2026-12-27 | Prompt ekinde agent'tan işini görev dalında commit etmesi istenir | Bağlı görev bu dalın commit'lerinden açılıyor; commit edilmeyen iş ona geçmez |
 | K-21 | 2026-12-27 | İzin köprüsü varsayılan olarak açık | Claude Code hook beklerken soruyu terminalde de gösteriyor, takılmış görünmüyor |
+| K-22 | 2026-12-27 | Plan adı ya da biten bir görevin prompt'u değişirse kule sorar: sürdür ya da baştan başlat. Cevap gelene kadar yeni görev başlamaz | `1a, 1b` kimlikleri her planda yinelenir; sormadan eşlemek yapılmamış işi bitmiş gösteriyordu |
+| K-23 | 2026-12-27 | Oturum adı `kule-<plan>-<görev>-<görev no>` (K-19'un yerine) | Uzun adlar kesilince iki görev aynı oturuma düşüyor, biri açılırken öbürü kapanıyordu |
+| K-24 | 2026-12-27 | `~/.kule/bin/kulectl` uygulamanın içine bağlantı değil kopyadır; her açılışta tazelenir (K-04'ü uygular) | Uygulama taşınınca, silinince ya da `.dmg` çıkarılınca hook'lar çalışmaya devam etmeli |
+| K-25 | 2026-12-27 | İzin cevabı ekranda görünen isteğin numarasını taşır; istek ekranda eksiksiz ve satır sonlarıyla gösterilir. Soru değiştikten sonraki 1 saniyede "izin ver" yok sayılır | Görülmemiş bir komuta izin verilmesin |
+| K-26 | 2026-12-27 | Agent'lar ve kontroller kullanıcının kabuğundaki bütün ortamı görür | Finder'dan açılan uygulamada `JAVA_HOME`, vekil sunucu ve anahtarlar eksik kalıyordu |
+| K-27 | 2026-12-27 | 60 saniye haber vermeyen açılış `no_signal` olarak sıra sende'ye düşer | Klasöre güven sorusunda bekleyen agent yuvayı sessizce tutuyordu |
 
 ## Varsayılanlar (değiştirmek istersen kodlamadan önce söyle)
 

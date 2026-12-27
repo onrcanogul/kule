@@ -19,7 +19,7 @@ import (
 
 // Verifier runs verify commands, at most one per task.
 type Verifier struct {
-	Path string // PATH given to commands
+	Env []string // what commands get to see; kule's own environment when empty
 
 	mu      sync.Mutex
 	running map[int64]context.CancelFunc
@@ -95,7 +95,7 @@ func (v *Verifier) run(ctx context.Context, c Check) (res CheckResult, err error
 	defer cancel()
 	cmd := exec.CommandContext(limited, "/bin/sh", "-c", c.Command)
 	cmd.Dir = c.Dir
-	cmd.Env = WithEnv(os.Environ(), "PATH="+v.Path)
+	cmd.Env = v.Env
 	cmd.Stdout, cmd.Stderr = log, log // the command writes to the file itself
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	killGroup := func() error {

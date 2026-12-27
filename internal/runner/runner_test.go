@@ -57,11 +57,19 @@ func TestNames(t *testing.T) {
 			t.Errorf("%q: got %q, want %q", c.title, got, c.branch)
 		}
 	}
-	for _, c := range []struct{ plan, key, want string }{
-		{"backend v1.2: şey", "2b", "kule-backend-v1-2-sey-2b"},
-		{"", "2b", "kule-2b"},
+	long := strings.Repeat("çok uzun plan adı ", 5)
+	for _, c := range []struct {
+		plan, key string
+		id        int64
+		want      string
+	}{
+		{"backend v1.2: şey", "2b", 31, "kule-backend-v1-2-sey-2b-31"},
+		{"", "2b", 31, "kule-2b-31"},
+		{"p", "日", 5, "kule-p-5"},
+		{long, "a-very-long-key-of-a-task-frontend", 7, "kule-cok-uzun-plan-a-very-long-key-7"},
+		{long, "a-very-long-key-of-a-task-backend", 8, "kule-cok-uzun-plan-a-very-long-key-8"},
 	} {
-		if got := SessionName(c.plan, c.key); got != c.want {
+		if got := SessionName(c.plan, c.key, c.id); got != c.want {
 			t.Errorf("got %q, want %q", got, c.want)
 		}
 	}
@@ -86,7 +94,7 @@ func TestTmuxCheck(t *testing.T) {
 func TestTmuxCommands(t *testing.T) {
 	s := &script{}
 	tm := Tmux{Exec: s}
-	if err := tm.Start(t.Context(), "kule-x-1a", "/w", []string{"A=1", "PATH=/x"}, []string{"claude", "a b"}); err != nil {
+	if err := tm.Start(t.Context(), "kule-x-1a", "/C#Server/w", []string{"A=1", "PATH=/x"}, []string{"claude", "a b"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := tm.Start(t.Context(), "n", "/w", nil, []string{"claude"}); err != nil {
@@ -99,7 +107,7 @@ func TestTmuxCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"tmux new-session -d -s kule-x-1a -c /w -x 160 -y 48 -e A=1 -- /usr/bin/env PATH=/x claude a b",
+		"tmux new-session -d -s kule-x-1a -c /C##Server/w -x 160 -y 48 -e A=1 -- /usr/bin/env PATH=/x claude a b",
 		"tmux new-session -d -s n -c /w -x 160 -y 48 -- /usr/bin/env claude",
 		"tmux load-buffer -b n -", "tmux paste-buffer -p -d -b n -t =n:", "tmux send-keys -t =n: Enter",
 		"tmux has-session -t =n", "tmux kill-session -t =n",

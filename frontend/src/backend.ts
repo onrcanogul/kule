@@ -6,7 +6,8 @@ export interface Backend {
   getSnapshot(): Promise<PlanSnapshot>;
   onSnapshot(fn: (snap: PlanSnapshot) => void): () => void;
   onSelect(fn: (taskKey: string, action?: ActionId) => void): () => void;
-  act(taskKey: string, action: ActionId): Promise<void>;
+  // permission is the id of the request the user was looking at.
+  act(taskKey: string, action: ActionId, permission?: number): Promise<void>;
   getTaskText(taskKey: string, kind: 'diff' | 'log'): Promise<string>;
   getTaskEvents(taskKey: string, limit: number): Promise<TaskEvent[]>;
   setMaxParallel(n: number): Promise<void>;
@@ -16,6 +17,8 @@ export interface Backend {
   createPlan(): Promise<void>;
   // trustCommands approves exactly the commands the user was shown.
   trustCommands(commands: string[]): Promise<void>;
+  // progress decides what becomes of finished tasks.
+  progress(choice: 'ask' | 'keep' | 'reset'): Promise<void>;
   addProject(): Promise<void>;
   openProject(path: string): Promise<void>;
   removeProject(path: string): Promise<void>;

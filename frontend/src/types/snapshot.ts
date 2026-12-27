@@ -68,6 +68,7 @@ export interface PlanView {
   totalCount: number;
   startedAt?: string;
   finishedAt?: string;
+  changed?: boolean; // do finished tasks belong to this plan? nothing starts before the answer
   pendingCommands?: string[];
 }
 
@@ -104,8 +105,10 @@ export interface TaskEvent {
 }
 
 export interface Attention {
-  kind: 'permission' | 'permission_terminal' | 'turn_ended' | 'session_closed' | 'review' | 'failed';
-  detail?: string;
+  kind: 'permission' | 'permission_terminal' | 'turn_ended' | 'session_closed' | 'no_signal' | 'review' | 'failed';
+  detail?: string; // for a permission: the whole request, line breaks included
+  tool?: string;
+  permissionId?: number; // goes back with the answer
   primary: ActionId;
   secondary: ActionId;
   since: string;

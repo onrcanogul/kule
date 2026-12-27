@@ -16,8 +16,8 @@ type Service struct {
 
 func (s *Service) GetSnapshot() (snapshot.PlanSnapshot, error) { return s.engine.Snapshot() }
 
-func (s *Service) Act(taskKey string, action string) error {
-	return s.engine.Act(taskKey, snapshot.ActionID(action))
+func (s *Service) Act(taskKey string, action string, permission int64) error {
+	return s.engine.Act(taskKey, snapshot.ActionID(action), permission)
 }
 
 func (s *Service) GetTaskEvents(taskKey string, limit int) ([]snapshot.TaskEvent, error) {
@@ -52,6 +52,9 @@ func (s *Service) RemoveProject(path string) error { return s.engine.RemoveProje
 
 // TrustCommands approves the check commands the user was shown.
 func (s *Service) TrustCommands(shown []string) error { return s.engine.TrustCommands(shown) }
+
+// Progress decides about finished tasks: "ask", "keep" or "reset".
+func (s *Service) Progress(choice string) error { return s.engine.Progress(choice) }
 
 func (s *Service) BindSession(id int64, taskKey string) error {
 	return s.engine.BindSession(id, taskKey)
