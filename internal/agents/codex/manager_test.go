@@ -1,6 +1,7 @@
 package codex
 
 import (
+	"errors"
 	"slices"
 	"testing"
 )
@@ -8,7 +9,8 @@ import (
 func TestAskCommand(t *testing.T) {
 	first := Adapter{}.AskCommand("codex", "", "/p", "/s.json")
 	next := Adapter{}.AskCommand("codex", "t1", "/p", "/s.json")
-	for name, args := range map[string][]string{"new": first, "resumed": next} {
+	copied := Adapter{}.CopyCommand("codex", "t1", "/s.json")
+	for name, args := range map[string][]string{"new": first, "resumed": next, "copied": copied} {
 		// Codex may read but never change anything, and kule's hooks stay out.
 		if i := slices.Index(args, "--sandbox"); i < 0 || args[i+1] != "read-only" || !slices.Contains(args, "hooks") || args[len(args)-1] != "-" {
 			t.Errorf("%s: %q", name, args)
@@ -16,6 +18,9 @@ func TestAskCommand(t *testing.T) {
 	}
 	if slices.Contains(first, "resume") || !slices.Contains(next, "resume") || next[len(next)-2] != "t1" {
 		t.Errorf("%q\n%q", first, next)
+	}
+	if slices.Contains(copied, "resume") || !slices.Contains(copied, "fork") || copied[len(copied)-2] != "t1" {
+		t.Errorf("%q", copied)
 	}
 }
 
@@ -46,6 +51,24 @@ func TestConversations(t *testing.T) {
 	for _, bad := range []string{"", `{"id":2,"error":{"message":"signed out"}}`} {
 		if _, err := (Adapter{}).Conversations(bad); err == nil {
 			t.Errorf("%q must fail", bad)
+		}
+	}
+}
+
+func TestInUse(t *testing.T) {
+	busy := errors.New("codex exec: Error: thread/resume: thread/resume failed: thread t1 already has an active writer (code -32600)")
+	for name, c := range map[string]struct {
+		printed string
+		err     error
+		want    bool
+	}{
+		"open elsewhere":  {"", busy, true},
+		"said in a line":  {`{"type":"error","message":"thread t1 already has an active writer"}`, nil, true},
+		"another failure": {"", errors.New("not signed in"), false},
+		"fine":            {"{}", nil, false},
+	} {
+		if got := (Adapter{}).InUse(c.printed, c.err); got != c.want {
+			t.Errorf("%s: %v", name, got)
 		}
 	}
 }

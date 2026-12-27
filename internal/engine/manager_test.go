@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -359,5 +360,45 @@ func TestWebChatIsCarriedByTheUser(t *testing.T) {
 	}
 	if q, err := f.ManagerQuestion(); err != nil || !strings.Contains(q, "came later") || strings.Contains(q, "the lobby works") {
 		t.Errorf("%s %v", q, err)
+	}
+}
+
+func TestChatOpenElsewhereGoesOnInACopy(t *testing.T) {
+	f, x := managedBy(t, nil)
+	f.run.set(func() {
+		f.run.answers = func(string, string) (string, error) {
+			args := f.run.lastArgs()
+			id := args[len(args)-2]
+			if slices.Contains(args, "resume") && id == "in-app" {
+				return "", errors.New("codex exec: thread in-app already has an active writer (code -32600)")
+			}
+			return `{"type":"thread.started","thread_id":"copy"}` + "\n" + `{"type":"item.completed","item":{"type":"agent_message","text":"{\"note\":\"fine\",\"messages\":[]}"}}`, nil
+		}
+	})
+	if err := f.ConnectManager("in-app", "game", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	thread := func() string {
+		p, err := f.following()
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := f.store.Manager(p.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m.Thread
+	}
+	eventually(t, "the copy", func() bool { return thread() == "copy" })
+	if m := f.snap().Manager; m.Name != "game" || m.Error != "" {
+		t.Errorf("%+v", m)
+	}
+	f.ends(x.ID, "the lobby works")
+	eventually(t, "the next question", func() bool { return f.snap().Manager.AskedAt == "" && len(f.run.argsOfAll()) == 3 })
+	all := f.run.argsOfAll()
+	for i, want := range [][2]string{{"resume", "in-app"}, {"fork", "in-app"}, {"resume", "copy"}} {
+		if !slices.Contains(all[i], want[0]) || !slices.Contains(all[i], want[1]) {
+			t.Errorf("%d: %q", i, all[i])
+		}
 	}
 }

@@ -315,7 +315,7 @@ export const tr: Record<keyof typeof en, string> = {
   'manager.webName': 'chatgpt.com sohbeti',
   'manager.webNote': 'chatgpt.com başka programların sohbete yazmasına izin vermiyor. bir oturum bitince kule soruyu kopyalayıp sohbeti açar; sen yapıştırır, cevabı kopyalarsın, kule de oturumlara iletir.',
   'manager.newNote': 'projenin belgelerini kendisi okur. her şey kendi kendine yürüsün istiyorsan bunu seç.',
-  'manager.ownNote': 'bildikleriyle kaldığı yerden devam eder.',
+  'manager.ownNote': 'bildikleriyle kaldığı yerden devam eder. sohbet chatgpt uygulamasında açıksa kule onun bir kopyasıyla sürdürür.',
   'manager.link': 'sohbetin adresi (isteğe bağlı)',
   'manager.privacyWeb': 'soruda oturumlarının son mesajları olur. göndermeden önce görürsün.',
   'manager.carry': 'yöneticiye sor',

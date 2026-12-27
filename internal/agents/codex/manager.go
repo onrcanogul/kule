@@ -20,11 +20,28 @@ func (Adapter) Programs() []string {
 // kule's own hooks stay out of it.
 // Reference: https://developers.openai.com/codex/noninteractive
 func (Adapter) AskCommand(program, thread, dir, schemaFile string) []string {
-	args := []string{program, "exec", "--sandbox", "read-only", "--disable", "hooks", "--config", `approval_policy="never"`}
+	args := ask(program)
 	if thread == "" {
 		return append(args, "-C", dir, "--json", "--skip-git-repo-check", "--output-schema", schemaFile, "-")
 	}
 	return append(args, "resume", "--json", "--skip-git-repo-check", "--output-schema", schemaFile, thread, "-")
+}
+
+func ask(program string) []string {
+	return []string{program, "exec", "--sandbox", "read-only", "--disable", "hooks", "--config", `approval_policy="never"`}
+}
+
+// CopyCommand asks in a copy of the conversation, which knows everything said
+// so far and has an id of its own.
+func (Adapter) CopyCommand(program, thread, schemaFile string) []string {
+	return append(ask(program), "fork", "--json", "--skip-git-repo-check", "--output-schema", schemaFile, thread, "-")
+}
+
+// InUse tells whether the conversation could not be continued because it is
+// open elsewhere, for example in the ChatGPT app: only one program may write.
+func (Adapter) InUse(printed string, err error) bool {
+	const mark = "already has an active writer"
+	return strings.Contains(printed, mark) || err != nil && strings.Contains(err.Error(), mark)
 }
 
 // Answer takes the conversation's id and the last thing said out of what

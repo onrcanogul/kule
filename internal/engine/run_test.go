@@ -19,6 +19,7 @@ import (
 // fakeRunner opens no sessions; it remembers what it was asked to do.
 type fakeRunner struct {
 	asked    []string                               // texts given to Ask
+	askArgs  [][]string                             // with what each question was asked
 	answers  func(dir, text string) (string, error) // nil waits until it is cancelled
 	lacks    map[string]bool                        // programs the shell does not find
 	mu       sync.Mutex
@@ -373,6 +374,7 @@ func (r *fakeRunner) Talk(_ context.Context, text, mark string, args ...string) 
 func (r *fakeRunner) Ask(ctx context.Context, dir, text string, args ...string) (string, error) {
 	r.mu.Lock()
 	r.asked = append(r.asked, text)
+	r.askArgs = append(r.askArgs, args)
 	answer := r.answers
 	r.mu.Unlock()
 	if answer == nil {
@@ -380,4 +382,15 @@ func (r *fakeRunner) Ask(ctx context.Context, dir, text string, args ...string) 
 		return "", ctx.Err()
 	}
 	return answer(dir, text)
+}
+
+func (r *fakeRunner) argsOfAll() [][]string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.askArgs)
+}
+
+func (r *fakeRunner) lastArgs() []string {
+	all := r.argsOfAll()
+	return all[len(all)-1]
 }

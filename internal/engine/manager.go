@@ -431,7 +431,12 @@ func (e *Engine) askManager(ctx context.Context, p store.Project) (more bool, er
 	asked := e.now()
 	limited, cancel := context.WithTimeout(ctx, managerTimeout)
 	defer cancel()
-	printed, runErr := r.Ask(limited, p.Path, managerQuestion(sessions, news, refused), agents.Manager.AskCommand(program, m.Thread, p.Path, schema)...)
+	question := managerQuestion(sessions, news, refused)
+	printed, runErr := r.Ask(limited, p.Path, question, agents.Manager.AskCommand(program, m.Thread, p.Path, schema)...)
+	if m.Thread != "" && agents.Manager.InUse(printed, runErr) {
+		e.log.Info("the manager's conversation is open elsewhere, going on in a copy", "project", p.Path)
+		printed, runErr = r.Ask(limited, p.Path, question, agents.Manager.CopyCommand(program, m.Thread, schema)...)
+	}
 	if ctx.Err() != nil {
 		return false, ctx.Err()
 	}

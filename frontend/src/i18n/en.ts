@@ -316,7 +316,7 @@ export const en = {
   'manager.webName': 'chat on chatgpt.com',
   'manager.webNote': 'chatgpt.com does not let other programs write into a chat. when a session finishes, kule copies the question and opens the chat; you paste it, copy the answer, and kule passes it on to the sessions.',
   'manager.newNote': 'it reads the documents of the project itself. use this if everything should run on its own.',
-  'manager.ownNote': 'it goes on with what it already knows.',
+  'manager.ownNote': 'it goes on with what it already knows. while the chat is open in the chatgpt app, kule goes on in a copy of it.',
   'manager.link': 'address of the chat (optional)',
   'manager.privacyWeb': 'the question holds the last messages of your sessions. you see it before you send it.',
   'manager.carry': 'ask the manager',
