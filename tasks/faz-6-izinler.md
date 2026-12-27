@@ -38,7 +38,7 @@ Amaç: terminale gitmeden karar verebilmek. Bu faz bittiğinde sürüm 2 tamamd�
 - **Not:** Gerçek Codex 0.180.0 ve yerel sahte modelle, iki paralel istekte önce izin ver sonra reddet uygulamadan çalıştı. Codex girişi bu makinede geçersiz olduğu için gerçek modelle denenmedi.
 
 ### 6c · Görev eylemleri
-- **Durum:** bekliyor
+- **Durum:** bitti
 - **Bağlı:** 5d
 - **Dal:** `task/6c-actions`
 - **Oku:** `docs/05-agent-entegrasyonu.md` (bölüm 4 eylemler tablosu), `docs/04-durum-makinesi.md` (`user_action` satırları)
@@ -56,7 +56,7 @@ Amaç: terminale gitmeden karar verebilmek. Bu faz bittiğinde sürüm 2 tamamd�
   - `stop` worktree ve dalı silmez.
   - `retry` yaşayan oturuma mesaj yollar, ölü oturumda yenisini açar (ikisi de test edilmiştir).
 - **Doğrula:** `go test -race ./internal/...`
-- **Not:**
+- **Not:** Eylem tablosu `internal/engine/act_test.go` içinde. Aynı görevin oturum işleri sırayla yürür; "durdur, hemen yeniden başlat" yeni oturumu öldürmesin. Kule dışında açılmış oturumda `terminale git` ve `tekrar dene` anlaşılır hata verir.
 
 ### 6d · Eylemleri arayüze bağla
 - **Durum:** bekliyor

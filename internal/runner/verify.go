@@ -190,9 +190,9 @@ func Summary(output io.Reader, exitCode int) (string, error) {
 	return fmt.Sprintf("çıkış kodu %d", exitCode), nil
 }
 
-// Tail returns the last lines of a file, without terminal colors.
-func Tail(path string, lines int) (string, error) {
-	const limit = 64 << 10
+// Tail returns the last lines of a file, at most limit bytes, without terminal
+// colors.
+func Tail(path string, lines int, limit int64) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return "", err

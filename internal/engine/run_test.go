@@ -306,3 +306,12 @@ func TestEditedPlanKeepsRunning(t *testing.T) {
 	f.expect("1a", state.Done, "")
 	f.expect("1b", state.Ready, state.ReasonLaunching)
 }
+
+func (r *fakeRunner) OpenTerminal(_ context.Context, j runner.Job, terminal string) error {
+	r.note("terminal "+terminal, j)
+	return nil
+}
+
+func (r *fakeRunner) Diff(_ context.Context, project, worktree, base, branch string) (string, error) {
+	return strings.Join([]string{"diff", base, branch}, " "), nil
+}

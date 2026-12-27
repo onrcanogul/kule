@@ -90,7 +90,7 @@ Tablo hali (testler bu tablodan yazılır):
 | `done` | `user_action rerun` | | `running` | | `Launch` |
 
 | `blocked` | `session_started`, `user_action start` | kullanıcı bağımlılığı atladı | `running` / `ready` | - / `launching` | - / `Launch` |
-| `ready`, `queued` | `user_action start` | | `ready` | `launching` | `Launch` |
+| `ready`, `queued` | `user_action start` | neden `launching` değil | `ready` | `launching` | `Launch` |
 | `ready`, `running` | `launch_failed` | `ready` için yalnızca `launching` | `ready` | `launch_failed` | `Schedule` |
 | `waiting` | `tool_used` | neden `permission` | `running` | | izin terminalde verildi |
 | `waiting` | `session_started` | neden `session_closed` | `running` | | |

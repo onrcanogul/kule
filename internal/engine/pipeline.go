@@ -231,14 +231,15 @@ func (e *Engine) perform(a store.Applied, ev state.Event, at time.Time) {
 			e.schedule(a.Task.PlanID)
 		case state.EffectLaunch:
 			e.opening(a.Task.ID)
-			e.background(func() { e.launch(a.Task) })
+			e.inOrder(a.Task.ID, func() { e.launch(a.Task) })
 		case state.EffectSendPrompt:
 			e.opening(a.Task.ID)
-			e.background(func() { e.sendFailure(a.Task) })
+			e.inOrder(a.Task.ID, func() { e.sendFailure(a.Task) })
 		case state.EffectRunVerify:
 			e.background(func() { e.verify(a.Task) })
 		case state.EffectKillSession:
-			e.background(func() { e.kill(a.Task) })
+			e.interrupt(a.Task.ID)
+			e.inOrder(a.Task.ID, func() { e.kill(a.Task) })
 		}
 	}
 }

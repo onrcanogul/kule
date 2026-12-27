@@ -117,7 +117,7 @@ func TestVerifierLargeOutput(t *testing.T) {
 	if info, err := os.Stat(k.Log); err != nil || info.Size() < 10<<20 {
 		t.Error(info, err)
 	}
-	if tail, err := Tail(k.Log, 1); err != nil || tail != "--- FAIL: TestA" {
+	if tail, err := Tail(k.Log, 1, 4096); err != nil || tail != "--- FAIL: TestA" {
 		t.Errorf("%.80q %v", tail, err)
 	}
 }

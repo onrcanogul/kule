@@ -130,7 +130,7 @@ var Transitions = []Transition{
 	{From: from(Queued), On: SlotReleased, To: Ready},
 
 	{From: from(Blocked, Ready, Queued), On: SessionStarted, To: Running},
-	{From: from(Blocked, Ready, Queued), On: UserAction, Action: Start, To: Ready, Reason: ReasonLaunching, Effects: effects(EffectLaunch)},
+	{From: from(Blocked, Ready, Queued), On: UserAction, Action: Start, Reasons: because("", ReasonStopped, ReasonLaunchFailed), To: Ready, Reason: ReasonLaunching, Effects: effects(EffectLaunch)},
 	{From: from(Ready), On: LaunchFailed, Reasons: because(ReasonLaunching), To: Ready, Reason: ReasonLaunchFailed, Effects: effects(EffectSchedule)},
 	{From: from(Running), On: LaunchFailed, To: Ready, Reason: ReasonLaunchFailed, Effects: effects(EffectSchedule)},
 

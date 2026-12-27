@@ -213,10 +213,11 @@ Eylemler:
 
 | Eylem | Ne yapar |
 |---|---|
-| terminale git | Terminal uygulamasında `tmux attach -t kule-<plan>-<no>-<görev>` açar |
+| terminale git | `config.yaml` içindeki `terminal` uygulamasında `tmux attach` açar. `Terminal`, `iTerm`, `Ghostty`, `Alacritty`, `kitty`, `WezTerm` tanınır; başka bir ad `open -a <ad>` ile, `{command}` içeren bir değer komut şablonu olarak çalışır |
 | durdur | `tmux kill-session`; worktree ve dal kalır |
 | tekrar dene | Aynı oturuma `tmux send-keys` ile "kontrol kaldı, çıktı şu: ..." mesajını yollar; oturum kapanmışsa yenisini açar |
-| diff'i aç | `git diff <taban>...<dal>` çıktısını uygulama içinde gösterir |
+| diff'i aç | Görev dalının tabandan farkını, commit edilmemiş işle birlikte uygulama içinde gösterir. Worktree'siz (kule dışında açılmış) görevde projenin commit edilmemiş değişiklikleri |
+| agent değiştir | Başlamamış görevde sıradaki agent'a geçer. Yalnızca kule'nin veritabanında tutulur, `kule.yaml` değişmez |
 | kontrolü çalıştır | Kontrol komutunu worktree içinde `sh -c` ile çalıştırır, çıktıyı `.kule/verify/` altına yazar |
 
 Sürüm 1'de runner yoktur; aynı eşlemeyi sağlayan basit komut:

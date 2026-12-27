@@ -53,12 +53,18 @@ type Job struct {
 	Verify  string
 	Agent   string
 	Base    string   // branch to start from; the main branch when empty or gone
+	Tmux    string   // name of the session opened earlier, if any
 	Command []string // argument template from config.yaml; empty means the agent's default
 	Wait    time.Duration
 }
 
 // Session names the job's tmux session.
-func (j Job) Session() string { return SessionName(j.Plan+" "+strconv.FormatInt(j.PlanID, 10), j.Key) }
+func (j Job) Session() string {
+	if j.Tmux != "" { // the plan may have been renamed since
+		return j.Tmux
+	}
+	return SessionName(j.Plan+" "+strconv.FormatInt(j.PlanID, 10), j.Key)
+}
 
 // Workspace is where a job runs.
 type Workspace struct {

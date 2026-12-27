@@ -21,11 +21,14 @@ type Runner interface {
 	Sessions(ctx context.Context) (map[string]bool, error)
 	Verify(ctx context.Context, project string, c runner.Check) (runner.CheckResult, error)
 	CancelVerify(taskID int64)
+	OpenTerminal(ctx context.Context, j runner.Job, terminal string) error
+	Diff(ctx context.Context, project, worktree, base, branch string) (string, error)
 }
 
 const (
 	sessionStep  = 15 * time.Second // how often tmux is asked which sessions live
 	failureLines = 40               // of verify output sent back to the agent
+	failureBytes = 8 << 10
 )
 
 // schedule starts and queues tasks of a plan as far as its settings allow.
@@ -93,7 +96,7 @@ func (e *Engine) job(t store.Task) (runner.Job, error) {
 	e.mu.Unlock()
 	return runner.Job{
 		Project: project.Path, Plan: plan.Name, PlanID: plan.ID, Key: t.Key, Title: t.Title, Prompt: t.Prompt,
-		Verify: t.VerifyCmd, Agent: t.Agent, Base: base, Command: cfg.Agents[t.Agent].Command, Wait: cfg.PermissionWait,
+		Verify: t.VerifyCmd, Agent: t.Agent, Base: base, Tmux: t.TmuxName, Command: cfg.Agents[t.Agent].Command, Wait: cfg.PermissionWait,
 	}, nil
 }
 
@@ -114,7 +117,7 @@ func (e *Engine) sendFailure(t store.Task) {
 	text := "Kontrol komutu geçmedi. Sorunu bul, düzelt ve işin bitince yeniden bildir: kulectl task done"
 	run, err := e.store.LastVerify(t.ID)
 	if err == nil {
-		if tail, err := runner.Tail(run.LogPath, failureLines); err == nil {
+		if tail, err := runner.Tail(run.LogPath, failureLines, failureBytes); err == nil {
 			text += "\n\nKomut: " + run.Command + "\nÇıktının sonu:\n" + tail
 		}
 	} else if !errors.Is(err, store.ErrNotFound) {
@@ -122,6 +125,37 @@ func (e *Engine) sendFailure(t store.Task) {
 	}
 	e.open(t, func(ctx context.Context, r Runner, j runner.Job) (runner.Workspace, bool, error) {
 		return r.SendPrompt(ctx, j, text)
+	})
+}
+
+// inOrder runs session work of one task strictly one after the other, so that
+// "stop, then start again" never ends with the new session being killed.
+func (e *Engine) inOrder(taskID int64, fn func()) {
+	done := make(chan struct{})
+	e.mu.Lock()
+	previous := e.last[taskID]
+	e.last[taskID] = done
+	e.mu.Unlock()
+	e.background(func() {
+		defer close(done)
+		if previous != nil {
+			<-previous
+		}
+		fn()
+	})
+}
+
+// interrupt cuts short whatever would keep a stop from taking effect at once.
+func (e *Engine) interrupt(taskID int64) {
+	e.mu.Lock()
+	if cancel := e.launching[taskID]; cancel != nil {
+		cancel() // the launch cleans up after itself
+	}
+	e.mu.Unlock()
+	e.background(func() {
+		if r, err := e.runner(); err == nil {
+			r.CancelVerify(taskID)
+		}
 	})
 }
 
@@ -176,17 +210,11 @@ func (e *Engine) open(t store.Task, step func(context.Context, Runner, runner.Jo
 
 // kill closes whatever the task has running.
 func (e *Engine) kill(t store.Task) {
-	e.mu.Lock()
-	if cancel := e.launching[t.ID]; cancel != nil {
-		cancel() // the launch cleans up after itself
-	}
-	e.mu.Unlock()
 	r, err := e.runner()
 	if err != nil {
 		e.log.Error("session not closed", "task", t.Key, "error", err)
 		return
 	}
-	r.CancelVerify(t.ID)
 	j, err := e.job(t)
 	if err == nil {
 		err = errors.Join(e.store.EndTaskSessions(t.ID, e.now()), r.Kill(e.ctx, j))

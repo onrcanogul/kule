@@ -4,10 +4,8 @@ import (
 	"errors"
 	"fmt"
 
-	"kule/internal/collector"
 	"kule/internal/plan"
 	"kule/internal/snapshot"
-	"kule/internal/state"
 	"kule/internal/store"
 )
 
@@ -77,29 +75,4 @@ func (e *Engine) task(key string) (store.Task, error) {
 		return t, fmt.Errorf("planda %s görevi yok", key)
 	}
 	return t, err
-}
-
-// Act performs a user action on a task.
-func (e *Engine) Act(key string, action snapshot.ActionID) error {
-	t, err := e.task(key)
-	if err != nil {
-		return err
-	}
-	switch action {
-	case snapshot.ActionAllow:
-		return e.answer(t, collector.Allow)
-	case snapshot.ActionDeny:
-		return e.answer(t, collector.Deny)
-	case snapshot.ActionAskInTerminal:
-		return e.answer(t, collector.Ask)
-	}
-	if action != snapshot.ActionMarkDone {
-		return errors.New("bu eylem henüz yok")
-	}
-	ev := state.Event{Kind: state.UserAction, Action: state.MarkDone, Summary: string(action)}
-	if state.Match(t.State, ev) == nil {
-		return errors.New("bu görevde şu an yapılamaz")
-	}
-	_, err = e.emit(t.ID, ev)
-	return err
 }
