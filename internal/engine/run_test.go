@@ -394,3 +394,43 @@ func (r *fakeRunner) lastArgs() []string {
 	all := r.argsOfAll()
 	return all[len(all)-1]
 }
+
+func TestLaunchIsNotTakenForDeadWhileItStarts(t *testing.T) {
+	f := online(t, testPlan)
+	id := mustTask(t, f, "1a").ID
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				if err := f.findDead(); err != nil {
+					t.Error(err)
+					return
+				}
+			}
+		}
+	}()
+	defer func() { close(stop); <-stopped }()
+	for range 15 {
+		if _, err := f.emit(id, state.Event{Kind: state.UserAction, Action: state.Start}); err != nil {
+			t.Fatal(err)
+		}
+		eventually(t, "the launch to end", func() bool {
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			return f.launching[id] == nil
+		})
+		if x := mustTask(t, f, "1a"); x.State.Reason == state.ReasonLaunchFailed {
+			t.Fatalf("a session that was starting was taken for dead: %+v", x.State)
+		}
+		if _, err := f.emit(id, state.Event{Kind: state.UserAction, Action: state.Reset}); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.store.SetWorkspace(id, "", "", "", ""); err != nil { // as before the first start
+			t.Fatal(err)
+		}
+	}
+}

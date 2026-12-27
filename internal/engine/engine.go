@@ -56,6 +56,7 @@ type Engine struct {
 
 	events     sync.Mutex // held while one hook event is interpreted
 	scheduling sync.Mutex // held during one scheduling round
+	starting   sync.Mutex // held while a task is recorded as starting and marked so
 	delivering sync.Mutex // held while messages are handed to a session
 	runner     func() (Runner, error)
 
